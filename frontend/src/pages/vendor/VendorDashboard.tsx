@@ -254,7 +254,17 @@ function StandCard({ application, onDownload }: { application: VendorApplication
           {paid ? (
             <Link to={`/vendor/applications/${application.id}/staff`} className="vendor-button rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Manage staff</Link>
           ) : application.invoice && (
-            <button type="button" onClick={onDownload} className="rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Download PDF</button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onDownload} className="rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Download PDF</button>
+              {application.status === 'APPROVED' && application.invoice.status !== 'VOID' && (
+                <Link
+                  to={`/vendor/payment/simulate?invoiceId=${encodeURIComponent(application.invoice.id)}`}
+                  className="rounded bg-[#800020] px-3 py-1.5 font-bold text-white transition-colors hover:bg-[#5f0018]"
+                >
+                  Pay Now
+                </Link>
+              )}
+            </div>
           )}
         </div>
       </div>

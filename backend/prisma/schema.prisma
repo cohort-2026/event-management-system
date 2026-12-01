@@ -96,6 +96,20 @@ enum VendorInvoiceStatus {
   ISSUED
   PAID
   VOID
+  OVERDUE
+}
+
+enum VendorPaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  OVERDUE
+}
+
+enum VendorPaymentType {
+  SIMULATED
 }
 
 enum VendorInvoiceEmailStatus {
@@ -137,6 +151,7 @@ model User {
   vendorApplicationDecisions VendorApplication[] @relation("VendorApplicationDecider")
   vendorProfile       VendorProfile?
   vendorDocuments     VendorDocument[]
+  vendorPayments      VendorPayment[]
   reviewedVendorDocuments VendorDocument[] @relation("VendorDocumentReviewer")
   auditEvents         AuditLog[] @relation("AuditActor")
   notifications       Notification[] @relation("NotificationRecipient")
@@ -445,8 +460,29 @@ model VendorInvoice {
   issuedAt      DateTime           @default(now()) @map("issued_at")
   dueAt         DateTime           @map("due_at")
   application   VendorApplication?
+  vendorPayment VendorPayment?
 
   @@map("vendor_invoices")
+}
+
+model VendorPayment {
+  id                 String              @id @default(uuid())
+  invoiceId          String              @unique @map("invoice_id")
+  vendorId           String              @map("vendor_id")
+  paymentReference   String              @unique @map("payment_reference")
+  amount             Decimal             @db.Decimal(14, 2)
+  currency           String              @default("ZAR")
+  status             VendorPaymentStatus @default(UNPAID)
+  paymentType        VendorPaymentType   @default(SIMULATED) @map("payment_type")
+  transactionDate    DateTime?           @map("transaction_date")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  invoice VendorInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  vendor  User          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  @@index([vendorId, status, createdAt])
+  @@map("vendor_payments")
 }
 
 model VendorProfile {

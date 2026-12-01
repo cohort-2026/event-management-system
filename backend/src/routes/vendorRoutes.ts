@@ -1164,7 +1164,7 @@ router.post('/applications', requireAuth, requireRole('VENDOR'), (req, res) => s
 
 const vendorApplicationView = {
 	event: { select: { id: true, title: true, date: true, startTime: true, endTime: true, venue: true, status: true } },
-	invoice: true,
+	invoice: { include: { vendorPayment: true } },
 	staffMembers: true,
 	decidedBy: { select: { firstname: true, lastname: true } },
 } satisfies Prisma.VendorApplicationInclude;

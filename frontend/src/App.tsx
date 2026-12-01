@@ -54,6 +54,8 @@ import ApplyForStand from '@/pages/vendor/ApplyForStand';
 import MyApplications from '@/pages/vendor/MyApplications';
 import StaffManagement from '@/pages/vendor/StaffManagement';
 import VendorNotifications from '@/pages/vendor/VendorNotifications';
+import VendorPayment from '@/pages/vendor/VendorPayment';
+import PaymentHistory from '@/pages/vendor/PaymentHistory';
 
 // Admin
 import AdminDashboard from '@/pages/admin/AdminDashboard';
@@ -129,6 +131,8 @@ export default function App() {
             <Route path="/vendor/profile"                  element={<VendorProfilePage />} />
             <Route path="/vendor/staff"                    element={<StaffManagement />} />
             <Route path="/vendor/notifications"             element={<VendorNotifications />} />
+            <Route path="/vendor/payments"                  element={<PaymentHistory />} />
+            <Route path="/vendor/payment/simulate"          element={<VendorPayment />} />
             <Route path="/vendor/events/:id/apply"         element={<ApplyForStand />} />
             <Route path="/vendor/applications"             element={<MyApplications />} />
             <Route path="/vendor/applications/:id/staff"   element={<StaffManagement />} />
