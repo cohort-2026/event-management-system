@@ -1,5 +1,6 @@
 import OrganizerEventSearch from '@/components/layout/OrganizerEventSearch';
 import OrganizerNotificationsLink from '@/components/layout/OrganizerNotificationsLink';
+import { DashboardMenuButton } from '@/components/layout/RoleSidebar';
 
 export default function OrganizerTopBar({
   title,
@@ -26,6 +27,7 @@ export default function OrganizerTopBar({
 }) {
   return (
     <header className="organizer-topbar flex min-h-16 flex-wrap items-center gap-3 border-b border-neutral-200 bg-white px-4 py-3 text-neutral-900 sm:flex-nowrap sm:px-6">
+      <DashboardMenuButton />
       {showTitle && (
         <div className="min-w-0 flex-1">
           <span className="block text-sm font-bold text-neutral-600">Organizer</span>

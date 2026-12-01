@@ -4,6 +4,7 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
+import StatCard from '@/components/app/StatCard';
 import { useAuth } from '@/context/useAuth';
 import { getNotifications } from '@/services/notificationService';
 import { getAllMyApplications, getVendorProfile } from '@/services/vendorService';
@@ -196,18 +197,7 @@ export default function VendorDashboard() {
 }
 
 function StatTile({ icon, label, value, note }: { icon: 'stands' | 'review' | 'payments' | 'passes'; label: string; value: string; note?: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-[#e5e5e5] bg-white p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-[#555]">{label}</p>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-700">
-          <StatIcon name={icon} />
-        </span>
-      </div>
-      <p className="mt-1 break-words text-2xl font-extrabold leading-tight">{value}</p>
-      {note && <p className="mt-1 text-xs font-semibold text-[#c54821]">{note}</p>}
-    </div>
-  );
+  return <StatCard label={label} value={value} sub={note} icon={<StatIcon name={icon} />} />;
 }
 
 function StatIcon({ name }: { name: 'stands' | 'review' | 'payments' | 'passes' }) {
