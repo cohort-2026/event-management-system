@@ -6,8 +6,11 @@ import {
   Prisma,
   TicketStatus,
   VendorApplicationStatus,
+  WaitlistStatus,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { completeElapsedEvents } from '../services/eventCompletion';
+import { registrationsByWeek } from '../utils/registrationWeeks';
 
 const REPORT_QUERY_KEYS = new Set(['page', 'limit', 'startDate', 'endDate']);
 
@@ -332,6 +335,7 @@ export const getFinalEventReport = async (req: Request, res: Response, next: Nex
       return;
     }
 
+    await completeElapsedEvents(new Date(), { organizerId: req.user!.id, id });
     const outcome = await prisma.$transaction(async transaction => {
       const event = await transaction.event.findFirst({
         where: { id, organizerId: req.user!.id },
@@ -358,7 +362,7 @@ export const getFinalEventReport = async (req: Request, res: Response, next: Nex
       if (!event) return { kind: 'not_found' as const };
       if (event.status !== EventStatus.COMPLETED) return { kind: 'not_completed' as const };
 
-      const [bookingRows, ticketRows, paymentRows, applications, checkedInTicketRows] = await Promise.all([
+      const [bookingRows, ticketRows, paymentRows, applications, checkedInTicketRows, waitlistedAttendees, confirmedBookings] = await Promise.all([
         transaction.booking.groupBy({
           by: ['status'],
           where: { eventId: id },
@@ -397,6 +401,15 @@ export const getFinalEventReport = async (req: Request, res: Response, next: Nex
           where: { eventId: id, status: TicketStatus.USED, checkedInAt: { not: null } },
           select: { checkedInAt: true },
           orderBy: { checkedInAt: 'asc' },
+        }),
+        transaction.waitlistEntry.findMany({
+          where: { eventId: id, status: { not: WaitlistStatus.CANCELLED } },
+          select: { attendeeId: true },
+          distinct: ['attendeeId'],
+        }),
+        transaction.booking.findMany({
+          where: { eventId: id, status: BookingStatus.CONFIRMED },
+          select: { createdAt: true, quantity: true },
         }),
       ]);
 
@@ -452,14 +465,15 @@ export const getFinalEventReport = async (req: Request, res: Response, next: Nex
             totalConfirmedBookings: bookingCounts.get(BookingStatus.CONFIRMED) ?? 0,
             totalRegisteredAttendees: Number(bookingRows.find(row => row.status === BookingStatus.CONFIRMED)?._sum.quantity ?? 0),
             totalCancellations: bookingCounts.get(BookingStatus.CANCELLED) ?? 0,
-            totalWaitlistedAttendees: 0,
-            waitlistTrackingAvailable: false,
+            totalWaitlistedAttendees: waitlistedAttendees.length,
+            waitlistTrackingAvailable: true,
             totalTicketsIssued: validIssuedTickets + (ticketCounts.get(TicketStatus.CANCELLED) ?? 0),
             totalAttendeesCheckedIn: checkedInAttendees,
             totalNoShows: noShowAttendees,
             noShowRate: percentage(noShowAttendees, validIssuedTickets),
             attendanceRate: percentage(checkedInAttendees, validIssuedTickets),
             checkInsByHour,
+            registrationsByWeek: registrationsByWeek(confirmedBookings),
           },
           vendors: {
             totalApplications: applications.length,

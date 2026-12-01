@@ -537,7 +537,7 @@ export default function EventDetail() {
                     )}
                     {waitlistMessage && <p role="status" className="mt-2 text-xs text-emerald-700">{waitlistMessage}</p>}
                   </>
-                <p className="mt-2 text-center text-[9px] text-neutral-500">Free cancellation until the event starts</p>
+                <p className="mt-2 text-center text-[9px] text-neutral-500">Cancel at least 7 days before the event starts. Simulated payments are not refunded.</p>
               </>
             )}
           </section>

@@ -10,10 +10,10 @@ import { getEventRegistrations, getMyEvents, type EventRegistration } from '@/se
 import type { Event, EventStatus } from '@/types/event';
 
 const statuses: Array<{ status: EventStatus; label: string; color: string }> = [
-  { status: 'PUBLISHED', label: 'Published', color: '#a3cc85' },
-  { status: 'DRAFT', label: 'Draft', color: '#8faadb' },
-  { status: 'COMPLETED', label: 'Completed', color: '#fbe165' },
-  { status: 'CANCELLED', label: 'Cancelled', color: '#ffbd00' },
+  { status: 'PUBLISHED', label: 'Published', color: '#103276' },
+  { status: 'DRAFT', label: 'Draft', color: '#0669f5' },
+  { status: 'COMPLETED', label: 'Completed', color: '#5d8ff7' },
+  { status: 'CANCELLED', label: 'Cancelled', color: '#9fb3d9' },
 ];
 
 const monthKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}`;
@@ -88,18 +88,6 @@ function EventCalendar({ events }: { events: Event[] }) {
             </div>
           );
         })}
-      </div>
-      <div className="mt-3 border-t border-[#6b1834] pt-2">
-        {monthEvents.length === 0 ? <p className="text-sm text-rose-100">No events start this month.</p> : (
-          <ul className="divide-y divide-[#6b1834]">
-            {monthEvents.map(({ event, date }) => (
-              <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <Link to={`/organizer/events/${event.id}`} className="font-semibold text-rose-200 hover:underline">{event.title}</Link>
-                <span className="text-neutral-300">{date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} · {date.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })} · {event.status}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );
@@ -201,6 +189,7 @@ function BookingHeatmapCalendar({
 }
 
 function StatusChart({ events }: { events: Event[] }) {
+  const [selected, setSelected] = useState<EventStatus | null>(null);
   const counts = statuses.map(item => {
     const count = events.filter(event => event.status === item.status).length;
     const percent = events.length ? count / events.length * 100 : 0;
@@ -210,7 +199,7 @@ function StatusChart({ events }: { events: Event[] }) {
     const previous = result[result.length - 1];
     return [...result, { ...item, start: previous ? previous.start + previous.angle : 0 }];
   }, []);
-  const segments = slices.map(item => `${item.color} ${item.start}deg ${item.start + item.angle}deg`);
+  const selectedSlice = counts.find(item => item.status === selected);
 
   return (
     <section className="min-w-0" aria-labelledby="report-status">
@@ -218,75 +207,43 @@ function StatusChart({ events }: { events: Event[] }) {
       <p className="mt-1 text-sm text-neutral-500">All events by their current status. Total: {events.length}.</p>
       {events.length === 0 ? <p className="mt-6 text-sm text-neutral-500">No events to report yet.</p> : (
         <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row">
-          <div aria-hidden="true" className="relative h-[116px] w-48 shrink-0">
-            <div className="absolute left-0 top-0 h-48 w-48 rounded-full" style={{ background: `conic-gradient(${segments.join(', ')})`, transform: 'translateY(20px) scaleY(0.5)', transformOrigin: 'top', filter: 'brightness(0.6)' }} />
-            <div className="absolute left-0 top-0 h-48 w-48 rounded-full" style={{ background: `conic-gradient(${segments.join(', ')})`, transform: 'scaleY(0.5)', transformOrigin: 'top' }} />
-            <svg viewBox="0 0 192 116" className="absolute inset-0 h-full w-full">
-              {slices.filter(item => item.angle >= 36).map(item => {
-                const radians = (item.start + item.angle / 2) * Math.PI / 180;
-                const radius = slices.length === 1 ? 0 : 62;
-                return <text key={item.status} x={96 + radius * Math.sin(radians)} y={48 - radius / 2 * Math.cos(radians)} textAnchor="middle" dominantBaseline="middle" fill="#171717" className="text-xs font-bold">{formatPercent(item.percent)}</text>;
+          <div className="relative w-56 max-w-full shrink-0">
+            <svg viewBox="0 0 200 200" className="block w-full" aria-label="Events by status">
+              {slices.map(item => {
+                const start = (item.start - 90) * Math.PI / 180;
+                const end = (item.start + item.angle - 90) * Math.PI / 180;
+                const path = `M 100 100 L ${100 + 98 * Math.cos(start)} ${100 + 98 * Math.sin(start)} A 98 98 0 ${item.angle > 180 ? 1 : 0} 1 ${100 + 98 * Math.cos(end)} ${100 + 98 * Math.sin(end)} Z`;
+                const label = `${item.label}: ${item.count} (${formatPercent(item.percent)})`;
+                const interaction = {
+                  onMouseEnter: () => setSelected(item.status),
+                  onMouseLeave: () => setSelected(null),
+                  onFocus: () => setSelected(item.status),
+                  onBlur: () => setSelected(null),
+                };
+                const mid = (item.start + item.angle / 2 - 90) * Math.PI / 180;
+                const radius = slices.length === 1 ? 0 : 65;
+                return (
+                  <g key={item.status}>
+                    {slices.length === 1
+                      ? <circle cx="100" cy="100" r="98" fill={item.color} tabIndex={0} role="img" aria-label={label} {...interaction} />
+                      : <path d={path} fill={item.color} tabIndex={0} role="img" aria-label={label} {...interaction} />}
+                    {item.percent >= 4 && <text x={100 + radius * Math.cos(mid)} y={100 + radius * Math.sin(mid)} textAnchor="middle" dominantBaseline="middle" fill="white" fontSize="12" fontWeight="bold" pointerEvents="none">{formatPercent(item.percent)}</text>}
+                  </g>
+                );
               })}
             </svg>
+            {selectedSlice && (
+              <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded bg-[#071523] px-3 py-2 text-xs text-white shadow-lg">
+                <p className="font-bold">{selectedSlice.label}</p>
+                <p className="mt-1 flex items-center gap-1"><span className="inline-block h-3 w-3 border border-white" style={{ backgroundColor: selectedSlice.color }} />{selectedSlice.label}: {selectedSlice.count} ({formatPercent(selectedSlice.percent)})</p>
+              </div>
+            )}
           </div>
           <ul className="w-full space-y-3">
-            {counts.map(item => <li key={item.status} className="flex items-center justify-between gap-3 text-sm text-neutral-700"><span className="flex items-center gap-2"><span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ backgroundColor: item.color }} />{item.label}</span><span className="font-bold">{item.count} <span className="font-normal">({formatPercent(item.percent)})</span></span></li>)}
+            {counts.map(item => <li key={item.status} className="flex items-center justify-between gap-3 text-sm text-neutral-700"><span className="flex items-center gap-2"><span aria-hidden="true" className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span><span className="font-bold">{item.count} <span className="font-normal">({formatPercent(item.percent)})</span></span></li>)}
           </ul>
         </div>
       )}
-    </section>
-  );
-}
-
-function EventBookingScatter({ events }: { events: Event[] }) {
-  const points = events.map(event => ({
-    event,
-    capacity: Math.max(0, event.capacity),
-    booked: Math.max(0, event.capacity - event.availableCapacity),
-  }));
-  const minimumCapacity = Math.min(0, ...points.map(point => point.capacity));
-  const maximumCapacity = Math.max(1, ...points.map(point => point.capacity));
-  const capacityRange = Math.max(1, maximumCapacity - minimumCapacity);
-  const maximumBooked = Math.max(1, ...points.map(point => point.booked));
-  const colorForStatus: Record<EventStatus, string> = {
-    PUBLISHED: '#596aff',
-    DRAFT: '#ffdd57',
-    COMPLETED: '#ff654d',
-    CANCELLED: '#ff654d',
-  };
-
-  return (
-    <section aria-labelledby="report-booking-scatter" className="mt-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="report-booking-scatter" className="text-sm font-bold text-neutral-900">Event capacity and bookings</h2>
-          <p className="mt-1 text-xs text-neutral-500">Each point represents one event. Point colors show event status.</p>
-        </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-600" aria-label="Event status colors">
-          {[['PUBLISHED', 'Published'], ['DRAFT', 'Draft'], ['COMPLETED', 'Completed / cancelled']].map(([status, label]) => (
-            <li key={status} className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colorForStatus[status as EventStatus] }} />{label}</li>
-          ))}
-        </ul>
-      </div>
-      <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
-        <svg viewBox="0 0 480 172" role="img" aria-label={`Scatter plot of event capacity and booked places for ${points.length} events.`} className="block h-auto w-full">
-          <rect x="5.5" y="4.5" width="469" height="163" fill="#ffffff" stroke="#d1d5db" />
-          <g stroke="#64748b" strokeOpacity=".45" strokeDasharray="1 5" strokeLinecap="round">
-            {Array.from({ length: 7 }, (_, index) => <line key={`v-${index}`} x1={6 + index * 78} y1="5" x2={6 + index * 78} y2="167" />)}
-            {Array.from({ length: 5 }, (_, index) => <line key={`h-${index}`} x1="6" y1={5 + index * 40.5} x2="474" y2={5 + index * 40.5} />)}
-          </g>
-          {points.map(({ event, capacity, booked }) => {
-            const x = 14 + ((capacity - minimumCapacity) / capacityRange) * 452;
-            const y = 158 - (booked / maximumBooked) * 140;
-            return (
-              <circle key={event.id} cx={x} cy={y} r="3.6" fill={colorForStatus[event.status]}>
-                <title>{`${event.title}: ${booked} booked places / ${capacity} capacity (${event.status.toLowerCase()})`}</title>
-              </circle>
-            );
-          })}
-        </svg>
-      </div>
-      <div className="mt-2 flex justify-between text-[11px] text-neutral-500"><span>Lower capacity</span><span>Higher capacity</span></div>
     </section>
   );
 }
@@ -348,86 +305,6 @@ function CategoryChart({ events }: { events: Event[] }) {
           </div>
         </div>
       )}
-    </section>
-  );
-}
-
-function areaPath(points: Array<{ x: number; y: number }>, baseline: number) {
-  const first = points[0];
-  const last = points[points.length - 1];
-  const curve = points.slice(1).map((point, index) => {
-    const previous = points[index];
-    const step = (point.x - previous.x) / 3;
-    return `C ${previous.x + step} ${previous.y} ${point.x - step} ${point.y} ${point.x} ${point.y}`;
-  }).join(' ');
-  return `M ${first.x} ${baseline} L ${first.x} ${first.y} ${curve} L ${last.x} ${baseline} Z`;
-}
-
-function linePath(points: Array<{ x: number; y: number }>) {
-  const first = points[0];
-  const curve = points.slice(1).map((point, index) => {
-    const previous = points[index];
-    const step = (point.x - previous.x) / 3;
-    return `C ${previous.x + step} ${previous.y} ${point.x - step} ${point.y} ${point.x} ${point.y}`;
-  }).join(' ');
-  return `M ${first.x} ${first.y} ${curve}`;
-}
-
-function EventTrendsAreaChart({ events }: { events: Event[] }) {
-  const months = getMonthlyEventSummary(events);
-  const maximum = Math.max(1, ...months.map(month => month.total));
-  const step = Math.max(1, Math.ceil(maximum / 4));
-  const tickCount = Math.ceil(maximum / step);
-  const scaleMaximum = tickCount * step;
-  const ticks = Array.from({ length: tickCount + 1 }, (_, index) => index * step);
-  const left = 42;
-  const right = 550;
-  const top = 24;
-  const bottom = 190;
-  const points = months.map((month, index) => ({
-    ...month,
-    x: left + index * (right - left) / (months.length - 1),
-    totalY: bottom - month.total / scaleMaximum * (bottom - top),
-    publishedY: bottom - month.published / scaleMaximum * (bottom - top),
-  }));
-  const totalPoints = points.map(({ x, totalY }) => ({ x, y: totalY }));
-  const publishedPoints = points.map(({ x, publishedY }) => ({ x, y: publishedY }));
-  const startLabel = months[0].fullLabel;
-  const endLabel = months[months.length - 1].fullLabel;
-
-  return (
-    <section className="min-w-0" aria-labelledby="report-event-trends">
-      <h2 id="report-event-trends" className="font-bold text-neutral-900" style={{ fontSize: '0.875rem', lineHeight: 1.25 }}>Event trends</h2>
-      <p className="mt-1 text-sm text-neutral-500">Total and published events created each month from {startLabel} through {endLabel}.</p>
-      <div className="mt-4 overflow-x-auto">
-        <svg viewBox="0 0 580 258" className="block w-full min-w-[520px]" role="img" aria-label={`Area chart of total and published events from ${startLabel} through ${endLabel}`}>
-          <text x={left} y="14" fontSize="11" fill="#64748b">Events</text>
-          {ticks.map(tick => {
-            const y = bottom - tick / scaleMaximum * (bottom - top);
-            return (
-              <g key={tick}>
-                <line x1={left} y1={y} x2={right} y2={y} stroke="#e5e7eb" />
-                <text x={left - 8} y={y} textAnchor="end" dominantBaseline="middle" fontSize="10" fill="#64748b">{tick}</text>
-              </g>
-            );
-          })}
-          <path d={areaPath(totalPoints, bottom)} fill="#f3ad45" fillOpacity="0.76" />
-          <path d={areaPath(publishedPoints, bottom)} fill="#72c77a" fillOpacity="0.88" />
-          <path d={linePath(totalPoints)} fill="none" stroke="#e7a03a" strokeWidth="2" />
-          <path d={linePath(publishedPoints)} fill="none" stroke="#58b968" strokeWidth="2" />
-          <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#cbd5e1" />
-          {points.map(point => (
-            <g key={point.key}>
-              <title>{`${point.fullLabel}: ${point.total} total events, ${point.published} published`}</title>
-              <text x={point.x} y={bottom + 18} textAnchor="middle" fontSize="10" fill="#64748b">{point.label}</text>
-            </g>
-          ))}
-          <circle cx="206" cy="236" r="5" fill="#f3ad45" />
-          <text x="217" y="240" fontSize="10" fill="#475569">All events</text>
-          <circle cx="308" cy="236" r="5" fill="#72c77a" />
-          <text x="319" y="240" fontSize="10" fill="#475569">Published</text>
-        </svg>
-      </div>
     </section>
   );
 }
@@ -604,17 +481,13 @@ export default function OrganizerReports() {
                     <EventCalendar events={events} />
                   </div>
                 </div>
-                <div className="mt-4 grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
-                  <div className="min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white p-3">
-                    <EventTrendsAreaChart events={events} />
-                  </div>
+                <div className="mt-4">
                   <BookingHeatmapCalendar
                     registrations={registrations}
                     loading={!registrations && !bookingError}
                     unavailable={Boolean(bookingError)}
                   />
                 </div>
-                <EventBookingScatter events={events} />
                 {bookingError && (
                   <div role="alert" className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-rose-800">
                     <p>{bookingError}</p><Button type="button" className="mt-3" onClick={retry}>Try again</Button>

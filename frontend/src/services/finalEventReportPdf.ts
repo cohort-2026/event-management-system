@@ -17,7 +17,6 @@ function createPdf(lines: string[]): Blob {
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${3 + pageLines.length * 2} 0 R >> >> /Contents ${contentId} 0 R >>`);
     objects.push(`<< /Length ${commands.length} >>\nstream\n${commands}\nendstream`);
   });
-  const fontId = 3 + pageLines.length * 2;
   objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
 
   let pdf = '%PDF-1.4\n';
@@ -38,7 +37,10 @@ export function downloadFinalEventReportPdf(report: FinalEventReport) {
     '', 'ATTENDANCE', `Ticket capacity: ${report.attendance.totalTicketCapacity}`,
     `Registered attendees: ${report.attendance.totalRegisteredAttendees}`, `Confirmed bookings: ${report.attendance.totalConfirmedBookings}`,
     `Cancellations: ${report.attendance.totalCancellations}`, `Checked in: ${report.attendance.totalAttendeesCheckedIn}`,
+    `Waitlisted attendees: ${report.attendance.totalWaitlistedAttendees}`,
     `Attendance rate: ${report.attendance.attendanceRate}%`, `No shows: ${report.attendance.totalNoShows} (${report.attendance.noShowRate}%)`,
+    '', 'REGISTRATIONS BY WEEK (Monday start, South Africa time)',
+    ...(report.attendance.registrationsByWeek.length ? report.attendance.registrationsByWeek.map(row => `Week ${row.week} (starting ${row.startDate}): ${row.count}`) : ['No confirmed registrations']),
     '', 'CHECK-INS BY HOUR', ...(report.attendance.checkInsByHour.length ? report.attendance.checkInsByHour.map(row => `${row.label}: ${row.count}`) : ['No check-ins recorded']),
     '', 'VENDOR PARTICIPATION', `Applications: ${report.vendors.totalApplications} | Approved: ${report.vendors.approved} | Pending: ${report.vendors.pending} | Rejected: ${report.vendors.rejected}`,
     'Approved stand allocations:', ...(report.vendors.standAllocations.length ? report.vendors.standAllocations.map(row => `${row.companyName} | Stand ${row.stand || 'Not recorded'} | ${row.standSize}, ${row.areaSqm.toFixed(2)} m2 | ${money(row.quotedAmount)} | Invoice ${row.invoiceNumber || 'none'}`) : ['No stands allocated']),

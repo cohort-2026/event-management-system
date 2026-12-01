@@ -45,6 +45,7 @@ export const downloadVendorReviewDocument = (id: string) =>
 	api.get<Blob>(`/vendors/admin/documents/${encodeURIComponent(id)}/download`, { responseType: 'blob' });
 
 export const applyForStand      = (data: CreateVendorApplicationDto)              => api.post<ApiResponse<VendorApplication>>('/vendors/apply', data);
+export const withdrawVendorApplication = (id: string) => api.patch<ApiResponse<null>>(`/vendors/applications/${encodeURIComponent(id)}/withdraw`);
 export const getVendorEvents    = (params?: { search?: string; category?: string; location?: string; page?: number; limit?: number }) =>
 	api.get<ApiResponse<VendorEvent[]>>('/vendors/events', { params });
 export interface PaginatedVendorApplications extends ApiResponse<VendorApplication[]> {

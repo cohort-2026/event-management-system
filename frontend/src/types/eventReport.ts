@@ -33,6 +33,7 @@ export interface FinalEventReport {
     noShowRate: number;
     attendanceRate: number;
     checkInsByHour: Array<{ hour: number; label: string; count: number }>;
+    registrationsByWeek: Array<{ week: number; startDate: string; count: number }>;
   };
   vendors: {
     totalApplications: number;

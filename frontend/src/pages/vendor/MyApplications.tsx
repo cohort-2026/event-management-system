@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import { Link } from 'react-router-dom';
 import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
-import { getAllMyApplications } from '@/services/vendorService';
+import { getAllMyApplications, withdrawVendorApplication } from '@/services/vendorService';
 import { downloadInvoicePdf } from '@/services/vendorInvoicePdf';
 import type { VendorApplication } from '@/types/vendor';
 
@@ -19,6 +20,28 @@ export default function MyApplications() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+
+  const withdraw = async (application: VendorApplication) => {
+    const paid = application.invoice?.status === 'PAID';
+    if (!window.confirm(`Withdraw from ${application.event?.title ?? 'this event'}? ${paid ? 'The organizer will be notified that a manual refund is required.' : 'Any unpaid invoice will be voided.'}`)) return;
+    setWithdrawingId(application.id);
+    setActionError('');
+    setNotice('');
+    try {
+      const response = await withdrawVendorApplication(application.id);
+      setNotice(response.data.message ?? 'Application withdrawn.');
+      setApplications(await getAllMyApplications());
+    } catch (actionError) {
+      setActionError(axios.isAxiosError<{ message?: string }>(actionError)
+        ? actionError.response?.data?.message ?? 'Could not withdraw the application. Please refresh and try again.'
+        : 'Could not refresh applications. Please reload this page.');
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -140,6 +163,9 @@ export default function MyApplications() {
                 <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search applications or events..." className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" />
               </label>
               <h2 className="mb-3 text-sm font-bold text-slate-800">Your applications</h2>
+              <p className="mb-3 text-xs text-slate-500">Applications can be withdrawn at least 7 days before the event starts.</p>
+              {actionError && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{actionError}</p>}
+              {notice && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">{notice}</p>}
 
               {loading ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500" role="status">
@@ -182,6 +208,8 @@ export default function MyApplications() {
                             key={application.id}
                             application={application}
                             index={index}
+                            onWithdraw={() => void withdraw(application)}
+                            withdrawing={withdrawingId === application.id}
                           />
                         ))}
                       </div>
@@ -258,7 +286,7 @@ function ApplicationsTable({
   );
 }
 
-function MobileApplicationCard({ application, index }: { application: VendorApplication; index: number }) {
+function MobileApplicationCard({ application, index, onWithdraw, withdrawing }: { application: VendorApplication; index: number; onWithdraw: () => void; withdrawing: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const paid = application.invoice?.status === 'PAID';
   const pending = application.status === 'PENDING_REVIEW';
@@ -315,7 +343,7 @@ function MobileApplicationCard({ application, index }: { application: VendorAppl
             {expanded ? 'Hide details' : 'Application details'}
           </button>
         )}
-        {paid ? (
+        {paid && application.status === 'APPROVED' ? (
           <Link
             to={`/vendor/applications/${application.id}/staff`}
             className="vendor-button rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -330,11 +358,12 @@ function MobileApplicationCard({ application, index }: { application: VendorAppl
           >
             Download invoice
           </button>
-        ) : pending ? (
-          <button type="button" disabled title="Withdrawing applications is not available yet." className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-400">
-            Withdraw
-          </button>
         ) : null}
+        {(application.status === 'PENDING_REVIEW' || application.status === 'APPROVED') && application.event?.status === 'PUBLISHED' && application.event.startTime && new Date(application.event.startTime).getTime() - Date.now() >= 7 * 24 * 60 * 60 * 1000 && (
+          <button type="button" disabled={withdrawing} onClick={onWithdraw} className="rounded border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+            {withdrawing ? 'Withdrawing…' : 'Withdraw'}
+          </button>
+        )}
       </div>
 
       {application.assignedStand && expanded && (
@@ -615,6 +644,7 @@ function formatCurrency(value: number | string, currency = 'ZAR') {
 }
 
 function getStatusLabel(application: VendorApplication, paid: boolean) {
+  if (application.status === 'WITHDRAWN') return 'Withdrawn';
   if (application.status === 'REJECTED') return 'Rejected';
   if (application.status === 'PENDING_REVIEW') return 'Applied';
   if (paid) return 'Paid';
@@ -623,6 +653,7 @@ function getStatusLabel(application: VendorApplication, paid: boolean) {
 }
 
 function getStatusClass(application: VendorApplication, paid: boolean) {
+  if (application.status === 'WITHDRAWN') return 'bg-slate-100 text-slate-600';
   if (application.status === 'REJECTED') return 'bg-rose-50 text-rose-700';
   if (application.status === 'PENDING_REVIEW') return 'bg-amber-50 text-amber-800';
   if (paid) return 'bg-emerald-50 text-emerald-700';

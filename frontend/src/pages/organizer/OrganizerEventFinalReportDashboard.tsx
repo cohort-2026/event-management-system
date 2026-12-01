@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { CalendarDays, Download } from 'lucide-react';
 import PageWrapper from '@/components/layout/PageWrapper';
 import { DashboardHeader } from '@/components/layout/DashboardSidebar';
 import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
@@ -11,7 +12,9 @@ import { downloadFinalEventReportPdf } from '@/services/finalEventReportPdf';
 import type { FinalEventReport } from '@/types/eventReport';
 
 const money = (value: number): string => `R ${value.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const formatDate = (value: string): string => new Date(value).toLocaleString('en-ZA', { dateStyle: 'long', timeStyle: 'short' });
+const summaryMoney = (value: number): string => `R ${value.toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
+const eventDate = (value: string): string => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+const eventTime = (value: string): string => new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' });
 
 function Kpi({ label, value, note }: { label: string; value: string | number; note?: string }) {
   return (
@@ -20,6 +23,51 @@ function Kpi({ label, value, note }: { label: string; value: string | number; no
       <p className="mt-1 text-4xl font-semibold tracking-tight text-[#f2f1ef]">{value}</p>
       {note && <p className="mt-1 text-xs text-[#96948f]">{note}</p>}
     </div>
+  );
+}
+
+function RegistrationChart({ rows }: { rows: FinalEventReport['attendance']['registrationsByWeek'] }) {
+  const width = Math.max(900, rows.length * 100 + 64);
+  const height = 300;
+  const plot = { left: 48, top: 18, right: 16, bottom: 44 };
+  const plotWidth = width - plot.left - plot.right;
+  const plotHeight = height - plot.top - plot.bottom;
+  const maxValue = Math.max(1, ...rows.map(row => row.count));
+  const tickStep = Math.max(1, Math.ceil(maxValue / 5));
+  const topTick = Math.ceil(maxValue / tickStep) * tickStep;
+  const ticks = Array.from({ length: topTick / tickStep + 1 }, (_, index) => index * tickStep);
+  const bandWidth = plotWidth / Math.max(rows.length, 1);
+  const barWidth = Math.min(42, bandWidth * 0.48);
+
+  return (
+    <section aria-labelledby="registrations-by-week-title">
+      <h2 id="registrations-by-week-title" className="text-lg font-semibold text-[#ecebe8]">Registrations by week</h2>
+      <p className="mt-1 flex items-center gap-2 text-sm text-[#bdbbb6]"><span className="inline-block h-3.5 w-3.5 rounded-sm bg-[#3478d1]" />Registrations</p>
+      {rows.length === 0 ? (
+        <p className="mt-5 rounded-lg bg-[#252525] p-5 text-sm text-[#aaa8a2]">No confirmed registrations for this event.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <svg viewBox={`0 0 ${width} ${height}`} style={{ minWidth: `${Math.max(620, rows.length * 100 + 64)}px` }} className="block w-full" role="img" aria-label="Confirmed registered attendees by week">
+            {ticks.map(tick => {
+              const y = plot.top + plotHeight - tick / topTick * plotHeight;
+              return <g key={tick}><line x1={plot.left} y1={y} x2={width - plot.right} y2={y} stroke="#383838" /><text x={plot.left - 8} y={y + 4} textAnchor="end" fill="#8f8d88" fontSize="13">{tick}</text></g>;
+            })}
+            {rows.map((row, index) => {
+              const barHeight = row.count / topTick * plotHeight;
+              const x = plot.left + bandWidth * index + (bandWidth - barWidth) / 2;
+              const y = plot.top + plotHeight - barHeight;
+              return (
+                <g key={row.startDate}>
+                  <rect x={x} y={y} width={barWidth} height={barHeight} rx="5" fill="#3478d1"><title>{`Week ${row.week}, starting ${row.startDate}: ${row.count} registrations`}</title></rect>
+                  <text x={x + barWidth / 2} y={height - 14} textAnchor="middle" fill="#8f8d88" fontSize="13">{`Week ${row.week}`}</text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+      {rows.length > 0 && <p className="mt-1 text-xs text-[#85837e]">Weeks start on Monday in South Africa time. Week 1 starts {rows[0].startDate}. Counts include currently confirmed attendees.</p>}
+    </section>
   );
 }
 
@@ -70,23 +118,22 @@ function CheckInChart({ rows }: { rows: FinalEventReport['attendance']['checkIns
 
 export default function OrganizerEventFinalReportDashboard() {
   const { id = '' } = useParams<{ id: string }>();
-  const [report, setReport] = useState<FinalEventReport | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<{ id: string; report: FinalEventReport | null; error: string } | null>(null);
+  const loading = result?.id !== id;
+  const report = loading ? null : result.report;
+  const error = loading ? '' : result.error;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
     getFinalEventReport(id)
-      .then(response => { if (active) setReport(response.data.data); })
+      .then(response => { if (active) setResult({ id, report: response.data.data, error: '' }); })
       .catch(loadError => {
         if (!active) return;
-        setError(axios.isAxiosError<{ message?: string }>(loadError)
+        const message = axios.isAxiosError<{ message?: string }>(loadError)
           ? loadError.response?.data?.message ?? 'The final event report could not be loaded.'
-          : 'The final event report could not be loaded.');
-      })
-      .finally(() => { if (active) setLoading(false); });
+          : 'The final event report could not be loaded.';
+        setResult({ id, report: null, error: message });
+      });
     return () => { active = false; };
   }, [id]);
 
@@ -98,7 +145,6 @@ export default function OrganizerEventFinalReportDashboard() {
           <DashboardHeader title="Final event report" topBarSubtitle="Completed event performance." showNavigation={false} />
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Link to="/organizer/reports" className="text-sm font-semibold text-neutral-700 hover:text-neutral-950">← Back to reports</Link>
-            {report && <Button type="button" variant="secondary" onClick={() => downloadFinalEventReportPdf(report)}>Download PDF</Button>}
           </div>
           {loading ? (
             <div role="status" className="flex items-center gap-3 py-12 text-neutral-700"><Spinner /> Loading final report…</div>
@@ -108,21 +154,26 @@ export default function OrganizerEventFinalReportDashboard() {
             <main className="space-y-6 rounded-2xl bg-[#191919] p-4 text-white sm:p-6 print:bg-white print:text-black">
               <header className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#66bd8a]">Final event report · completed</p>
-                  <h1 className="mt-1 text-2xl font-bold text-[#f2f1ef] print:text-black">{report.event.title}</h1>
-                  <p className="mt-2 text-sm text-[#bdbbb6] print:text-neutral-700">{formatDate(report.event.startTime)} · {report.event.venue} · {report.event.eventType.replace('_', ' ').toLowerCase()}</p>
-                  <p className="mt-1 text-xs text-[#96948f] print:text-neutral-600">{report.event.category} · Organizer: {report.event.organizer.organizationName || `${report.event.organizer.firstname} ${report.event.organizer.lastname}`}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="text-2xl font-bold text-[#f2f1ef] print:text-black">{report.event.title}</h1>
+                    <span className="rounded-full bg-[#102d14] px-3 py-1 text-sm font-medium text-[#2bc13d]">Completed</span>
+                  </div>
+                  <p className="mt-2 flex items-center gap-2 text-sm text-[#bdbbb6] print:text-neutral-700">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    <span>{eventDate(report.event.startTime)}, {eventTime(report.event.startTime)} to {eventDate(report.event.startTime) !== eventDate(report.event.endTime) ? `${eventDate(report.event.endTime)}, ` : ''}{eventTime(report.event.endTime)} · Report generated {eventDate(report.generatedAt)}</span>
+                  </p>
                 </div>
-                <p className="text-xs text-[#96948f] print:text-neutral-600">Generated {formatDate(report.generatedAt)}</p>
+                <Button type="button" variant="ghost" className="border border-[#484848] !text-[#ecebe8]" onClick={() => downloadFinalEventReportPdf(report)}><Download size={18} aria-hidden="true" /> Download PDF</Button>
               </header>
 
               <section aria-label="Event performance summary" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Kpi label="Registered" value={report.attendance.totalRegisteredAttendees} note={`${report.attendance.totalConfirmedBookings} confirmed bookings`} />
-                <Kpi label="Attended" value={report.attendance.totalAttendeesCheckedIn} note="Tickets checked in" />
-                <Kpi label="Attendance rate" value={`${report.attendance.attendanceRate}%`} note="Of non-cancelled tickets" />
-                <Kpi label="Satisfaction" value="N/A" note="No attendee satisfaction ratings are recorded" />
+                <Kpi label="Registered" value={report.attendance.totalRegisteredAttendees} />
+                <Kpi label="Attended" value={report.attendance.totalAttendeesCheckedIn} />
+                <Kpi label="Attendance rate" value={`${report.attendance.attendanceRate.toFixed(1)}%`} />
+                <Kpi label="Revenue" value={summaryMoney(report.revenue.totalRevenue)} />
               </section>
 
+              <RegistrationChart rows={report.attendance.registrationsByWeek} />
               <CheckInChart rows={report.attendance.checkInsByHour} />
 
               <section aria-labelledby="capacity-bookings-title">
@@ -131,7 +182,7 @@ export default function OrganizerEventFinalReportDashboard() {
                   <Kpi label="Ticket capacity" value={report.attendance.totalTicketCapacity} />
                   <Kpi label="Confirmed bookings" value={report.attendance.totalConfirmedBookings} />
                   <Kpi label="Cancellations" value={report.attendance.totalCancellations} />
-                  <Kpi label="Waitlisted" value={report.attendance.totalWaitlistedAttendees} note="Waitlist tracking unavailable" />
+                  <Kpi label="Waitlisted attendees" value={report.attendance.totalWaitlistedAttendees} note={report.attendance.waitlistTrackingAvailable ? 'Distinct attendees who joined the waitlist' : 'Waitlist tracking unavailable'} />
                   <Kpi label="Checked in" value={report.attendance.totalAttendeesCheckedIn} />
                   <Kpi label="No-shows" value={report.attendance.totalNoShows} note={`${report.attendance.noShowRate}% of valid tickets`} />
                 </dl>

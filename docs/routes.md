@@ -32,6 +32,17 @@ Required role: `ORGANIZER`
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
 | `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
+| `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Reports including links to completed events |
+| `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Final report for an organizer's completed event |
+
+Final reports are generated from current data when opened, not stored as fixed
+snapshots. Published events are completed after their end time by the server
+job, or when the organizer opens their event list or final report if the job is
+not running (for example on a serverless deployment). The weekly chart counts
+attendees in currently confirmed bookings by booking creation date; weeks run
+Monday through Sunday in South Africa time. Revenue includes simulated paid
+ticket transactions and paid vendor invoices. The PDF download includes the
+same weekly counts and additional report details.
 
 Camera lookup requires browser camera permission and a secure context (HTTPS or
 localhost). The scanner prefers the rear camera and falls back to the default
