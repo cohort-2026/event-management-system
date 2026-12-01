@@ -161,10 +161,11 @@ function NavbarVisibility() {
   const { pathname } = useLocation();
   const { user, loading } = useAuth();
   const navbarPages = ['/landing', '/upcoming', '/for/attendees', '/for/organisers', '/for/vendors'];
-  const isEventBrowsePage = pathname === '/events' || pathname.startsWith('/events/');
+  const isEventBrowsePage = pathname === '/events';
+  const isEventDetailPage = pathname.startsWith('/events/');
   if (isEventBrowsePage && (loading || user?.role === 'ATTENDEE')) return null;
   if (pathname.startsWith('/events/') && user?.role === 'VENDOR') return null;
-  if (!navbarPages.includes(pathname) && !isEventBrowsePage) return null;
+  if (!navbarPages.includes(pathname) && !isEventBrowsePage && !isEventDetailPage) return null;
   return <Navbar />;
 }
 

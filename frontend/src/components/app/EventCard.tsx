@@ -11,7 +11,7 @@ const categoryThemes: Record<string, { banner: string; accent: string }> = {
   other: { banner: 'from-fuchsia-600 via-pink-600 to-rose-600', accent: 'border-fuchsia-300' },
 };
 
-export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean }) {
+export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false, fromUpcoming = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean; fromUpcoming?: boolean }) {
   const date = new Date(event.startTime ?? event.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
   const time = new Date(event.startTime).toLocaleTimeString('en-ZA', { hour: 'numeric', minute: '2-digit' });
   const now = new Date();
@@ -31,10 +31,13 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
     : 0;
 
   return (
-    <Link
-      to={`/events/${event.id}`}
-      className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-    >
+    <div className="h-full">
+      <Link
+        to={vendorView || vendorPublicView
+          ? `/events/${event.id}?vendor=true${fromUpcoming ? '&from=upcoming' : ''}`
+          : `/events/${event.id}${fromUpcoming ? '?from=upcoming' : ''}`}
+        className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+      >
       <div className={`flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-neutral-200 border-t-4 ${theme.accent} bg-white shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-lg`}>
         <div className={`relative h-28 overflow-hidden bg-gradient-to-br ${theme.banner}`}>
           {event.bannerImageUrl && <img src={event.bannerImageUrl} alt={`${event.title} banner`} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />}
@@ -104,8 +107,14 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
               <span className="text-xs font-semibold text-neutral-500">{vendorView ? `${event.availableVendorStands} stands left` : `${event.availableCapacity} tickets left`}</span>
             </div>
           </div>
+          {vendorView && applicationsOpen && event.availableVendorStands > 0 && (
+            <p className="pt-1 text-right text-sm font-bold text-rose-700">
+              {vendorApproved ? 'Apply for a stand →' : 'Approval required to apply'}
+            </p>
+          )}
         </div>
       </div>
-    </Link>
+      </Link>
+    </div>
   );
 }
