@@ -56,6 +56,7 @@ export interface VendorApplication {
   tablesAndChairsAmount: number | string;
   extensionCordAmount: number | string;
   quotedAmount: number | string;
+  allocatedStaffPasses: number;
   assignedStand?: string | null;
   status: VendorApplicationStatus;
   decidedById?: string | null;
@@ -154,6 +155,13 @@ export interface VendorStaffWithEvent extends VendorStaffMember {
       venue: string;
     };
   };
+}
+
+export interface VendorStaffPassAllocationRule {
+  standType: string;
+  minStandAreaSqm: number | string;
+  maxStandAreaSqm: number | string | null;
+  maxStaffPasses: number;
 }
 
 export interface VendorDocument {
