@@ -68,10 +68,16 @@ export default function VendorDashboard() {
     .map(application => application.invoice?.dueAt)
     .filter((date): date is string => Boolean(date))
     .sort()[0];
-  const staffCount = data?.applications.reduce((count, application) =>
-    count + (application.status === 'APPROVED' && application.invoice?.status === 'PAID'
-      ? application.staffMembers?.length ?? 0
-      : 0), 0) ?? 0;
+  const approvedApplications = data?.applications.filter(application => application.status === 'APPROVED') ?? [];
+  const staffCount = approvedApplications.reduce(
+    (count, application) => count + (application.staffMembers?.length ?? 0),
+    0,
+  );
+  const allocatedStaffPasses = approvedApplications.reduce(
+    (count, application) => count + application.allocatedStaffPasses,
+    0,
+  );
+  const remainingStaffPasses = Math.max(0, allocatedStaffPasses - staffCount);
 
   const downloadInvoice = (application: VendorApplication) => {
     setActionError('');
@@ -129,7 +135,12 @@ export default function VendorDashboard() {
                     <StatTile icon="stands" label="Upcoming stands" value={String(upcomingStands.length)} />
                     <StatTile icon="review" label="Under review" value={String(underReview.length)} />
                     <StatTile icon="payments" label="Outstanding payments" value={totalDue} note={nextDue ? `Due ${formatDate(nextDue)}` : undefined} />
-                    <StatTile icon="passes" label="Staff passes" value={String(staffCount)} />
+                    <StatTile
+                      icon="passes"
+                      label="Staff passes"
+                      value={`${staffCount} / ${allocatedStaffPasses}`}
+                      note={`${remainingStaffPasses} remaining`}
+                    />
                     </div>
                   </section>
 
