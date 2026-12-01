@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
 import {
   notifyAttendeeBookingConfirmed,
+  notifyOrganizerIfCapacityReached,
 } from '../services/notificationService';
 import { TicketsAlreadyIssuedError, issueTicketsForBooking } from '../services/ticketService';
 import { sendBookingConfirmationOnce } from '../services/bookingConfirmationService';
@@ -224,7 +225,7 @@ const processPaymentTransaction = async (
   `;
   const event = await transaction.event.findUnique({
     where: { id: booking.eventId },
-      select: { title: true, status: true, startTime: true, availableCapacity: true },
+      select: { title: true, organizerId: true, status: true, startTime: true, availableCapacity: true },
   });
   if (!event || event.status !== EventStatus.PUBLISHED || event.startTime <= new Date()) {
     await setFailed(transaction, bookingId, payment.id, `SIMULATED-${outcome}-EVENT-UNAVAILABLE`);
@@ -309,6 +310,7 @@ const processPaymentTransaction = async (
       await setFailed(transaction, bookingId, payment.id, 'SIMULATED-SUCCESS-CAPACITY-UNAVAILABLE');
       return { kind: 'capacity_unavailable', data: await paymentView(transaction, bookingId), repeated: false };
     }
+    await notifyOrganizerIfCapacityReached(transaction, booking.eventId);
   }
 
   const paymentUpdate = await transaction.payment.updateMany({
@@ -354,6 +356,8 @@ const processPaymentTransaction = async (
     attendeeId,
     event.title,
     booking.reference,
+    booking.eventId,
+    event.organizerId,
   );
   return {
     kind: 'success',

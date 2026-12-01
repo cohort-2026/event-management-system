@@ -1121,6 +1121,24 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 				link: `/organizer/events/${eventId}/vendors`,
 			},
 		});
+		await transaction.notification.create({
+			data: {
+				recipientId: userId,
+				title: 'Stand application submitted',
+				message: `Your stand application for ${event.title} was submitted for review.`,
+				link: '/vendor/applications',
+			},
+		});
+		if (staffMembers.length === 20) {
+			await transaction.notification.create({
+				data: {
+					recipientId: userId,
+					title: 'Staff-pass allocation reached',
+					message: `Your application for ${event.title} has reached the limit of 20 staff members.`,
+					link: `/vendor/applications/${application.id}/staff`,
+				},
+			});
+		}
 		return {
 			application,
 			eventTitle: event.title,
@@ -1438,6 +1456,7 @@ router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) =
 			},
 			select: {
 				id: true,
+				event: { select: { title: true } },
 				_count: { select: { staffMembers: true } },
 			},
 		});
@@ -1449,16 +1468,25 @@ router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) =
 		});
 		if (duplicate) return { error: 'duplicate' as const };
 
-		return {
-			staff: await transaction.vendorStaffMember.create({
+		const staff = await transaction.vendorStaffMember.create({
+			data: {
+				applicationId,
+				name,
+				email,
+				entryPassId: `VND-${randomUUID().slice(0, 8).toUpperCase()}`,
+			},
+		});
+		if (application._count.staffMembers === 19) {
+			await transaction.notification.create({
 				data: {
-					applicationId,
-					name,
-					email,
-					entryPassId: `VND-${randomUUID().slice(0, 8).toUpperCase()}`,
+					recipientId: vendorId,
+					title: 'Staff-pass allocation reached',
+					message: `Your application for ${application.event.title} has reached the limit of 20 staff members.`,
+					link: `/vendor/applications/${applicationId}/staff`,
 				},
-			}),
-		};
+			});
+		}
+		return { staff };
 	});
 
 	if ('error' in result) {
@@ -1741,6 +1769,14 @@ const decideVendorApplication = async (
 					link: '/vendor/applications',
 				},
 			});
+			await transaction.notification.create({
+				data: {
+					recipientId: userId,
+					title: `Vendor application ${decision.status.toLowerCase()}`,
+					message: `The stand application from ${application.companyName} for ${application.event.title} was ${decision.status.toLowerCase()}.`,
+					link: `/organizer/events/${application.event.id}/vendors`,
+				},
+			});
 			return 'updated' as const;
 		});
 
@@ -1870,7 +1906,7 @@ router.patch('/:id/invoice/paid', requireAuth, requireRole('ORGANIZER'), require
 				vendorId: true,
 				status: true,
 				invoice: { select: { id: true, invoiceNumber: true, amount: true, currency: true } },
-				event: { select: { title: true } },
+				event: { select: { id: true, title: true } },
 				vendor: { select: { email: true, firstname: true } },
 			},
 		});
@@ -1908,6 +1944,14 @@ router.patch('/:id/invoice/paid', requireAuth, requireRole('ORGANIZER'), require
 				title: 'Vendor invoice marked paid',
 				message: `Invoice ${application.invoice.invoiceNumber} for ${application.event.title} was marked paid. Your staff passes are available.`,
 				link: `/vendor/applications/${applicationId}/staff`,
+			},
+		});
+		await transaction.notification.create({
+			data: {
+				recipientId: organizerId,
+				title: 'Vendor invoice payment recorded',
+				message: `Invoice ${application.invoice.invoiceNumber} for ${application.event.title} was marked paid.`,
+				link: `/organizer/events/${application.event.id}/vendors`,
 			},
 		});
 		return { kind: 'paid' as const, vendorEmailDetails };

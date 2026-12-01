@@ -33,13 +33,42 @@ export const notifyAttendeeBookingConfirmed = async (
   attendeeId: string,
   eventTitle: string,
   bookingReference: string,
+  eventId: string,
+  organizerId: string,
 ): Promise<void> => {
   await transaction.notification.create({
     data: {
       recipientId: attendeeId,
       title: 'Booking confirmed',
-      message: `Your booking for ${eventTitle} is confirmed. Booking reference: ${bookingReference}.`,
+      message: `Your booking for ${eventTitle} is confirmed and your tickets are ready. Booking reference: ${bookingReference}.`,
       link: '/attendee/bookings',
+    },
+  });
+  await transaction.notification.create({
+    data: {
+      recipientId: organizerId,
+      title: 'New event booking',
+      message: `Booking ${bookingReference} for ${eventTitle} has been confirmed.`,
+      link: `/organizer/events/${eventId}/registrations`,
+    },
+  });
+};
+
+export const notifyOrganizerIfCapacityReached = async (
+  transaction: Prisma.TransactionClient,
+  eventId: string,
+): Promise<void> => {
+  const event = await transaction.event.findUniqueOrThrow({
+    where: { id: eventId },
+    select: { title: true, organizerId: true, availableCapacity: true },
+  });
+  if (event.availableCapacity !== 0) return;
+  await transaction.notification.create({
+    data: {
+      recipientId: event.organizerId,
+      title: 'Event capacity reached',
+      message: `${event.title} has reached its available capacity.`,
+      link: `/organizer/events/${eventId}/registrations`,
     },
   });
 };

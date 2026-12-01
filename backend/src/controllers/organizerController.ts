@@ -259,6 +259,14 @@ export const rejectOrganizerProfile = async (req: Request, res: Response, next: 
           outcome: 'rejected',
         },
       });
+      await transaction.notification.create({
+        data: {
+          recipientId: organizerId,
+          title: 'Organizer profile needs attention',
+          message: `Your organizer profile was rejected. Reason: ${reason}`,
+          link: '/organizer/profile',
+        },
+      });
       return { error: null as null };
     });
 

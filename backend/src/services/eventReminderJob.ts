@@ -35,10 +35,19 @@ export async function sendUpcomingEventReminders(now = new Date()): Promise<numb
     const ticket = booking.tickets[0];
     if (!ticket) continue;
 
-    // The unique booking ID claims delivery before email is sent, preventing concurrent or later runs from duplicating it.
     try {
-      await prisma.eventReminderDelivery.create({
-        data: { bookingId: booking.id, eventId: booking.event.id, status: ReminderDeliveryStatus.PENDING },
+      await prisma.$transaction(async transaction => {
+        await transaction.eventReminderDelivery.create({
+          data: { bookingId: booking.id, eventId: booking.event.id, status: ReminderDeliveryStatus.PENDING },
+        });
+        await transaction.notification.create({
+          data: {
+            recipientId: booking.attendeeId,
+            title: 'Event reminder',
+            message: `${booking.event.title} starts within 24 hours.`,
+            link: `/attendee/tickets/${ticket.id}`,
+          },
+        });
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;

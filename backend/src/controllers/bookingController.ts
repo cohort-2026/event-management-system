@@ -6,6 +6,7 @@ import { isUuid } from '../middleware/requestValidation';
 import {
   notifyAttendeeBookingConfirmed,
   notifyOrganizerBookingCancelled,
+  notifyOrganizerIfCapacityReached,
 } from '../services/notificationService';
 
 import { issueTicketsForBooking } from '../services/ticketService';
@@ -111,7 +112,7 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
             { OR: [{ registrationClosesAt: null }, { registrationClosesAt: { gt: now } }] },
           ],
         },
-        select: { id: true, title: true, availableCapacity: true },
+        select: { id: true, title: true, organizerId: true, availableCapacity: true },
       });
       if (!event) throw new EventUnavailableError();
 
@@ -158,6 +159,7 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
           data: { availableQuantity: { decrement: quantity } },
         });
         if (ticketCapacity.count !== 1) throw new CapacityUnavailableError();
+        await notifyOrganizerIfCapacityReached(transaction, eventId);
       }
 
       const createdBooking = await transaction.booking.create({
@@ -198,6 +200,8 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
           req.user!.id,
           event.title,
           createdBooking.reference,
+          eventId,
+          event.organizerId,
         );
       }
 
@@ -393,6 +397,14 @@ export const cancelBooking = async (req: Request, res: Response, next: NextFunct
         booking.reference,
         reason,
       );
+      await transaction.notification.create({
+        data: {
+          recipientId: req.user!.id,
+          title: 'Booking cancelled',
+          message: `Your booking ${booking.reference} for ${booking.event.title} was cancelled.`,
+          link: '/attendee/bookings',
+        },
+      });
       return {
         kind: 'cancelled' as const,
         booking: await transaction.booking.findUniqueOrThrow({ where: { id }, include: bookingInclude }),

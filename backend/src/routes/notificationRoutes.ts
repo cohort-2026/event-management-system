@@ -16,6 +16,7 @@ router.get('/', requireAuth, async (req, res) => {
   const [notifications, unreadCount, total] = await Promise.all([
     prisma.notification.findMany({
       where: { recipientId },
+      select: { id: true, recipientId: true, title: true, message: true, link: true, readAt: true, createdAt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit,

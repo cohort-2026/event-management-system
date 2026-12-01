@@ -2,7 +2,7 @@ import { BookingStatus, EventStatus, PaymentStatus, Prisma, TypeOfTickets, Waitl
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import { issueTicketsForBooking } from './ticketService';
-import { notifyAttendeeBookingConfirmed } from './notificationService';
+import { notifyAttendeeBookingConfirmed, notifyOrganizerIfCapacityReached } from './notificationService';
 import { sendWaitlistOfferNotification } from './emailService';
 
 const activeStatuses = [WaitlistStatus.WAITING, WaitlistStatus.OFFERED];
@@ -96,11 +96,12 @@ export const offerNextWaitlist = async (eventId: string, ticketTypeId: string, q
       if (ticketReserved.count !== 1 || eventReserved.count !== 1) {
         throw new Error('Ticket inventory could not be reserved for the waitlist offer');
       }
+      await notifyOrganizerIfCapacityReached(transaction, eventId);
       await transaction.notification.create({ data: {
         recipientId: next.attendeeId,
         title: 'A waitlist ticket is available',
         message: `A ${next.ticketType.name} ticket for ${next.event.title} is available. Claim it before ${expiresAt.toISOString()}.`,
-        link: '/attendee/dashboard',
+        link: '/attendee',
       } });
       return { ...next, expiresAt };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -134,7 +135,7 @@ export const claimWaitlistOffer = async (entryId: string, attendeeId: string) =>
   const entry = await transaction.waitlistEntry.findUnique({
     where: { id: entryId },
     include: {
-      event: { select: { id: true, title: true, status: true, startTime: true } },
+      event: { select: { id: true, title: true, organizerId: true, status: true, startTime: true } },
       ticketType: { select: { id: true, name: true, price: true } },
       booking: { select: { id: true, reference: true, status: true, paymentStatus: true } },
     },
@@ -176,7 +177,7 @@ export const claimWaitlistOffer = async (entryId: string, attendeeId: string) =>
   if (isFree) {
     await issueTicketsForBooking(transaction, { id: booking.id, eventId: entry.eventId, holderId: attendeeId, quantity: 1, type: TypeOfTickets.FREE });
     await transaction.waitlistEntry.update({ where: { id: entry.id }, data: { status: WaitlistStatus.CLAIMED, claimedAt: new Date() } });
-    await notifyAttendeeBookingConfirmed(transaction, attendeeId, entry.event.title, booking.reference);
+    await notifyAttendeeBookingConfirmed(transaction, attendeeId, entry.event.title, booking.reference, entry.eventId, entry.event.organizerId);
     return { kind: 'claimed' as const, booking: { id: booking.id, reference: booking.reference, status: booking.status, paymentStatus: booking.paymentStatus } };
   }
   return { kind: 'payment_required' as const, booking: { id: booking.id, reference: booking.reference, status: booking.status, paymentStatus: booking.paymentStatus } };
@@ -232,7 +233,7 @@ export const expireWaitlistOffers = async (batchSize = 50): Promise<number> => {
       }
       await transaction.eventTicketType.update({ where: { id: current.ticketTypeId }, data: { availableQuantity: { increment: 1 } } });
       await transaction.event.update({ where: { id: current.eventId }, data: { availableCapacity: { increment: 1 } } });
-      await transaction.notification.create({ data: { recipientId: current.attendeeId, title: 'Waitlist offer expired', message: 'Your 24-hour waitlist offer has expired.', link: '/attendee/dashboard' } });
+      await transaction.notification.create({ data: { recipientId: current.attendeeId, title: 'Waitlist offer expired', message: 'Your 24-hour waitlist offer has expired.', link: '/attendee' } });
       return { eventId: current.eventId, ticketTypeId: current.ticketTypeId };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (result) {

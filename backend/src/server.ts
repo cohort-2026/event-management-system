@@ -5,6 +5,7 @@ import { disconnectPrisma, prisma } from './lib/prisma';
 import { expireWaitlistOffers, recoverAvailableWaitlistOffers } from './services/waitlistService';
 import { startEventReminderJob } from './services/eventReminderJob';
 import { startEventCompletionJob } from './services/eventCompletion';
+import { startWorkflowReminderJob } from './services/workflowReminderJob';
 
 async function startServer(): Promise<void> {
   await prisma.$connect();
@@ -22,6 +23,7 @@ async function startServer(): Promise<void> {
   expirationTimer.unref();
 
   const eventReminderTimer = startEventReminderJob();
+  const workflowReminderTimer = startWorkflowReminderJob();
   const eventCompletionJob = startEventCompletionJob();
   const server = app.listen(config.port, () => {
     console.log(`Server running on http://localhost:${config.port}`);
@@ -33,6 +35,7 @@ async function startServer(): Promise<void> {
     shuttingDown = true;
     clearInterval(expirationTimer);
     clearInterval(eventReminderTimer);
+    clearInterval(workflowReminderTimer);
     clearInterval(eventCompletionJob);
     server.close(() => {
       disconnectPrisma().then(
