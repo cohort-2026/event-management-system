@@ -17,6 +17,7 @@ const statusVariant: Record<VendorApplication['status'], BadgeVariant> = {
   APPROVED: 'success',
   PENDING_REVIEW: 'warning',
   REJECTED: 'danger',
+  WITHDRAWN: 'default',
 };
 
 const responseMessage = (error: unknown, fallback: string): string => (

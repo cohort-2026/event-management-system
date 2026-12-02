@@ -1,4 +1,4 @@
-export type VendorApplicationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+export type VendorApplicationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
 
 export interface VendorApplication {
   id: string;
