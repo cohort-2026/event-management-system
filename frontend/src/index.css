@@ -944,6 +944,12 @@ main.dashboard-shell-light {
   box-shadow: 0 20px 60px rgb(15 23 42 / 0.1);
 }
 
+main.dashboard-shell.dashboard-shell-light {
+  background-color: #fff !important;
+  background-image: none !important;
+  color: #111827 !important;
+}
+
 main.organizer-shell {
   width: 100%;
   max-width: none;
