@@ -65,14 +65,15 @@ const { user, loading, setUser, logout } = useAuth();
 
 ```ts
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api'),
   withCredentials: true,
 });
 ```
 
-`withCredentials: true` tells the browser to include the `auth_token` cookie
-on every cross-origin request. This is required for the httpOnly cookie to
-work with a separate frontend/backend origin.
+Production uses the same-origin `/api` proxy configured in `vercel.json`, so
+Safari can store and send the `auth_token` as a first-party cookie. Remove any
+absolute production `VITE_API_URL` override or set it to `/api`, then redeploy.
+`withCredentials: true` also supports the separate local frontend/backend origins.
 
 The backend must have `credentials: true` in its CORS config (already set).
 

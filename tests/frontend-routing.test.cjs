@@ -7,11 +7,13 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 
-test('both Vercel frontend configurations exclude the API namespace', () => {
+test('both Vercel frontend configurations proxy API requests and exclude them from the SPA fallback', () => {
   const configs = ['vercel.json', path.join('frontend', 'vercel.json')]
     .map(file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8')));
   assert.deepEqual(configs[0], configs[1]);
-  const rule = configs[0].rewrites[0];
+  const [api, rule] = configs[0].rewrites;
+  assert.equal(api.source, '/api/:path*');
+  assert.equal(api.destination, 'https://event-management-system-2ebu.vercel.app/api/:path*');
   assert.equal(rule.destination, '/index.html');
   assert.match(rule.source, /^\/:path\(.+\)$/);
   const matches = new RegExp(`^/${rule.source.slice('/:path('.length, -1)}$`);

@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://event-management-system-2ebu.vercel.app/api/:path*" },
     { "source": "/:path((?!api(?:/|$)).*)", "destination": "/index.html" }
   ]
 }

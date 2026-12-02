@@ -10,18 +10,24 @@ a retry instead of treating the user as logged out.
 ## Vercel deployment
 
 Set the frontend project's root directory to `frontend` and framework preset to
-Vite. The frontend `vercel.json` rewrites client routes to `index.html`, except
-`/api` and `/api/*`; the repository-root configuration provides the same rule
-if the project is configured to build the frontend from the repository root.
-The backend is a separate deployment: set `VITE_API_URL` at frontend build time
-to its absolute HTTPS API URL ending in `/api`. Set the backend `CLIENT_URL` to
-the frontend origin and use production cookie settings. A request to `/api` on
-the frontend host is not a backend proxy; API clients must use the configured
-backend URL. Redeploy after changing project settings or environment variables.
+Vite. The frontend `vercel.json` proxies `/api` and `/api/*` to the linked
+backend deployment, and rewrites other client routes to `index.html`. The
+repository-root configuration provides the same rules if the project builds
+the frontend from the repository root. Production defaults to the same-origin
+`/api`; remove an existing absolute `VITE_API_URL` setting or set it to `/api`
+and redeploy. This allows Safari to use the session cookie as a first-party
+cookie. Set the backend `CLIENT_URL` to the frontend origin and use production
+cookie settings. The proxy points to the linked production backend, including
+on preview deployments; change it for environments using another backend.
+Redeploy after changing project settings or environment variables.
 
 Unknown frontend paths render the client-side 404 page after the SPA loads.
 The SPA fallback returns the HTML shell with HTTP 200; it does not produce an
 HTTP 404 for unknown client routes. Unknown backend API routes return JSON 404.
+
+The current Tailwind CSS version supports Safari 16.4 and newer. Older iPhones
+limited to iOS 15, including the iPhone 6s Plus, are not yet supported; they
+require a separate styling compatibility migration and testing on the device.
 
 ---
 
