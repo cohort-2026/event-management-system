@@ -1,6 +1,6 @@
 import api from '@/services/api';
 import type { ApiResponse } from '@/types/api';
-import type { VendorApplication, CreateVendorApplicationDto, AddStaffMemberDto, VendorStaffMember, VendorStaffWithEvent, VendorProfile, UpdateVendorProfileDto, VendorDocument, PendingVendorProfile, VendorInvoice } from '@/types/vendor';
+import type { VendorApplication, CreateVendorApplicationDto, AddStaffMemberDto, VendorStaffMember, VendorStaffWithEvent, VendorStaffPassAllocationRule, VendorProfile, UpdateVendorProfileDto, VendorDocument, PendingVendorProfile, VendorInvoice } from '@/types/vendor';
 
 export const getVendorProfile     = () => api.get<ApiResponse<VendorProfile>>('/vendors/profile');
 export const updateVendorProfile  = (data: UpdateVendorProfileDto, submitForReview = false) => {
@@ -45,6 +45,7 @@ export const downloadVendorReviewDocument = (id: string) =>
 	api.get<Blob>(`/vendors/admin/documents/${encodeURIComponent(id)}/download`, { responseType: 'blob' });
 
 export const applyForStand      = (data: CreateVendorApplicationDto)              => api.post<ApiResponse<VendorApplication>>('/vendors/apply', data);
+export const withdrawVendorApplication = (id: string) => api.patch<ApiResponse<null>>(`/vendors/applications/${encodeURIComponent(id)}/withdraw`);
 export const getVendorEvents    = (params?: { search?: string; category?: string; location?: string; page?: number; limit?: number }) =>
 	api.get<ApiResponse<VendorEvent[]>>('/vendors/events', { params });
 export interface PaginatedVendorApplications extends ApiResponse<VendorApplication[]> {
@@ -65,6 +66,8 @@ export const getVendorApplication = (id: string)                                
 export const getVendorInvoices  = (params?: { page?: number; limit?: number })   => api.get<ApiResponse<VendorInvoice[]>>('/vendors/invoices', { params });
 export const getVendorInvoice   = (id: string)                                   => api.get<ApiResponse<VendorInvoice>>(`/vendors/invoices/${encodeURIComponent(id)}`);
 export const getMyStaffMembers  = ()                                               => api.get<ApiResponse<VendorStaffWithEvent[]>>('/vendors/staff');
+export const getStaffPassAllocations = () =>
+	api.get<ApiResponse<VendorStaffPassAllocationRule[]>>('/vendors/staff-pass-allocations');
 export const getEventApplications = (eventId: string)                             => api.get<ApiResponse<VendorApplication[]>>(`/events/${eventId}/vendors`);
 export const approveApplication = (id: string, assignedStand: string, standRatePerSqm: number) =>
 	api.patch<{ success: boolean; message: string; invoiceEmailSent?: boolean; invoiceNumber: string; dueAt: string }>(`/vendors/${id}/approve`, { assignedStand, standRatePerSqm });

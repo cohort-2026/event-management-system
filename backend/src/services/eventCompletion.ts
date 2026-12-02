@@ -4,9 +4,9 @@ import { prisma } from '../lib/prisma';
 const COMPLETION_INTERVAL_MS = 60_000;
 
 /** Atomically closes every published event whose scheduled end time has passed. */
-export async function completeElapsedEvents(now = new Date()): Promise<number> {
+export async function completeElapsedEvents(now = new Date(), scope: { organizerId?: string; id?: string } = {}): Promise<number> {
   const result = await prisma.event.updateMany({
-    where: { status: EventStatus.PUBLISHED, endTime: { lte: now } },
+    where: { ...scope, status: EventStatus.PUBLISHED, endTime: { lte: now } },
     data: { status: EventStatus.COMPLETED, closedAt: now },
   });
   return result.count;
