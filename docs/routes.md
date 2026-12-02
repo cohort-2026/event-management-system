@@ -2,7 +2,26 @@
 
 All routes are defined in `frontend/src/App.tsx` using React Router v7 (`react-router-dom`).
 
-Protected routes use `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`), which redirects unauthenticated users to `/login` and users without the required role to `/events`.
+Protected routes wait for cookie session restoration. Unauthenticated users are
+sent to `/login` and returned to their requested path after signing in; users
+without the required role are redirected to `/`. A session service error offers
+a retry instead of treating the user as logged out.
+
+## Vercel deployment
+
+Set the frontend project's root directory to `frontend` and framework preset to
+Vite. The frontend `vercel.json` rewrites client routes to `index.html`, except
+`/api` and `/api/*`; the repository-root configuration provides the same rule
+if the project is configured to build the frontend from the repository root.
+The backend is a separate deployment: set `VITE_API_URL` at frontend build time
+to its absolute HTTPS API URL ending in `/api`. Set the backend `CLIENT_URL` to
+the frontend origin and use production cookie settings. A request to `/api` on
+the frontend host is not a backend proxy; API clients must use the configured
+backend URL. Redeploy after changing project settings or environment variables.
+
+Unknown frontend paths render the client-side 404 page after the SPA loads.
+The SPA fallback returns the HTML shell with HTTP 200; it does not produce an
+HTTP 404 for unknown client routes. Unknown backend API routes return JSON 404.
 
 ---
 

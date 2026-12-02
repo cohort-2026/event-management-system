@@ -32,6 +32,8 @@ backed by an **httpOnly cookie** set by the backend — no tokens are stored in
 ### What it does
 
 - On mount, calls `GET /api/auth/me` to restore the session from the cookie.
+- A 401 means the session is absent or expired; other failures show a retry
+  message on authentication-dependent routes rather than redirecting to login.
 - Exposes `loading: boolean` — `true` until the `/me` call resolves.
 - Exposes `setUser(user)` — called after a successful login or registration.
 - Exposes `logout()` — calls `POST /api/auth/logout` to clear the cookie, then sets `user` to `null`.
@@ -127,7 +129,9 @@ A server error banner appears above the form.
 
 ### On success
 
-Calls `setUser(res.data.data)` then navigates to `/`.
+Calls `setUser(res.data.data)` then returns to the protected URL that prompted
+login, including its query string and fragment. Otherwise it navigates to `/`.
+If a password change is required, the return URL is used after that step.
 
 ---
 

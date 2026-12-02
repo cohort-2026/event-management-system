@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/primitives/input";
 import { Label } from "@/components/ui/label";
 import { CalendarDays, Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import axios from "axios";
+import { getReturnPath } from "@/lib/returnPath";
 
 interface FieldErrors {
   email?: string;
@@ -46,7 +47,12 @@ export default function Login() {
     try {
       const response = await login({ email, password });
       setUser(response.data.data);
-      navigate(response.data.data.mustChangePassword ? "/change-password" : "/");
+      const returnPath = getReturnPath(location.state);
+      if (response.data.data.mustChangePassword) {
+        navigate("/change-password", { replace: true, state: location.state });
+      } else {
+        navigate(returnPath ?? "/", { replace: true });
+      }
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const message = error.response?.data?.message;

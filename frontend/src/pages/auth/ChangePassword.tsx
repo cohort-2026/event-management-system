@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import AuthCard from '@/components/auth/AuthCard';
 import Input from '@/components/legacy/Input';
@@ -7,6 +7,7 @@ import Button from '@/components/legacy/Button';
 import { useAuth } from '@/context/useAuth';
 import { changePassword } from '@/services/authService';
 import { LockKeyhole } from 'lucide-react';
+import { getReturnPath } from '@/lib/returnPath';
 
 const PERMANENT_PASSWORD_RULES = [
   { label: 'At least 8 characters', test: (value: string) => value.length >= 8 },
@@ -19,6 +20,7 @@ const PERMANENT_PASSWORD_RULES = [
 export default function ChangePassword() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -45,7 +47,7 @@ export default function ChangePassword() {
     try {
       const response = await changePassword({ currentPassword, newPassword });
       setUser(response.data.data);
-      navigate('/', { replace: true });
+      navigate(getReturnPath(location.state) ?? '/', { replace: true });
     } catch (err) {
       setError(axios.isAxiosError(err)
         ? (err.response?.data?.message ?? 'Your password could not be changed.')
