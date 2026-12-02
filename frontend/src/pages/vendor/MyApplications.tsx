@@ -323,13 +323,23 @@ function MobileApplicationCard({ application, index }: { application: VendorAppl
             Staff passes
           </Link>
         ) : application.invoice && application.invoice.status !== 'VOID' ? (
-          <button
-            type="button"
-            onClick={() => downloadInvoicePdf(application)}
-            className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Download invoice
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => downloadInvoicePdf(application)}
+              className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Download invoice
+            </button>
+            {application.status === 'APPROVED' && (
+              <Link
+                to={`/vendor/payment/simulate?invoiceId=${encodeURIComponent(application.invoice.id)}`}
+                className="rounded bg-[#800020] px-2.5 py-1.5 text-xs font-bold text-white"
+              >
+                Pay Now
+              </Link>
+            )}
+          </div>
         ) : pending ? (
           <button type="button" disabled title="Withdrawing applications is not available yet." className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-400">
             Withdraw

@@ -9,6 +9,7 @@ const items = [
   { label: 'Find events', to: '/vendor/events', icon: <CalendarIcon /> },
   { label: 'My applications', to: '/vendor/applications', icon: <DocumentIcon /> },
   { label: 'Staff passes', to: '/vendor/staff', icon: <UsersIcon /> },
+  { label: 'Payment history', to: '/vendor/payments', icon: <PaymentIcon /> },
   { label: 'Business profile', to: '/vendor/profile', icon: <ProfileIcon /> },
   { label: 'Notifications', to: '/vendor/notifications', icon: <BellIcon /> },
 ];
@@ -189,6 +190,10 @@ function ProfileIcon() {
 
 function BellIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>;
+}
+
+function PaymentIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="18" height="14" rx="2" /><path strokeLinecap="round" d="M3 10h18M7 15h3" /></svg>;
 }
 
 function LogoutIcon() {

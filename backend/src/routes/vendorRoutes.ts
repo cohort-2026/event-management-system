@@ -74,6 +74,26 @@ interface VendorProfileRecord extends VendorProfileInput {
 }
 
 const routeId = (value: string | string[] | undefined): string => typeof value === 'string' ? value : '';
+const findStaffPassAllocationRule = async (
+	transaction: Prisma.TransactionClient,
+	standType: string,
+	standAreaSqm: number,
+) => {
+	const area = new Prisma.Decimal(standAreaSqm);
+	const areaFilter = {
+		minStandAreaSqm: { lte: area },
+		OR: [{ maxStandAreaSqm: null }, { maxStandAreaSqm: { gt: area } }],
+	};
+	const matchingType = await transaction.vendorStaffPassAllocationRule.findFirst({
+		where: { standType: { equals: standType, mode: 'insensitive' }, ...areaFilter },
+		orderBy: { minStandAreaSqm: 'desc' },
+	});
+	if (matchingType) return matchingType;
+	return transaction.vendorStaffPassAllocationRule.findFirst({
+		where: { standType: '*', ...areaFilter },
+		orderBy: { minStandAreaSqm: 'desc' },
+	});
+};
 const documentStoragePath = (storageName: string): string | null => {
 	if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i.test(storageName)) {
 		return null;
@@ -1012,8 +1032,8 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 	if (standWidth <= 0 || standDepth <= 0 || standWidth > 100 || standDepth > 100) {
 		return res.status(400).json({ success: false, message: 'Stand width and depth must be greater than zero and no more than 100 metres' });
 	}
-	if (!Array.isArray(staffInput) || staffInput.length > 20) {
-		return res.status(400).json({ success: false, message: 'Add no more than 20 staff members' });
+	if (!Array.isArray(staffInput)) {
+		return res.status(400).json({ success: false, message: 'Staff members must be provided as a list' });
 	}
 	const staffMembers: Array<{ name: string; email: string }> = [];
 	const staffEmails = new Set<string>();
@@ -1078,6 +1098,11 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 			select: { id: true },
 		});
 		if (existing) return { error: 'duplicate' as const };
+		const allocationRule = await findStaffPassAllocationRule(transaction, requestedStandType, standAreaSqm);
+		if (!allocationRule) return { error: 'allocation_missing' as const };
+		if (staffMembers.length > allocationRule.maxStaffPasses) {
+			return { error: 'staff_limit' as const, maxStaffPasses: allocationRule.maxStaffPasses };
+		}
 
 		const standRatePerSqm = Number(event.vendorStandRatePerSqm);
 		const tablesAndChairsAmount = body.tablesAndChairsIncluded === true ? 2000 : 0;
@@ -1100,6 +1125,7 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 				tablesAndChairsAmount,
 				extensionCordAmount,
 				quotedAmount,
+				allocatedStaffPasses: allocationRule.maxStaffPasses,
 				staffMembers: {
 					create: staffMembers.map(member => ({
 						...member,
@@ -1136,6 +1162,12 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 		if (result.error === 'full') return res.status(409).json({ success: false, message: 'No vendor stands are currently available' });
 		if (result.error === 'profile_unapproved') return res.status(403).json({ success: false, message: 'An approved vendor profile is required to apply' });
 		if (result.error === 'profile_incomplete') return res.status(400).json({ success: false, message: 'Complete your business profile before applying for a stand' });
+		if (result.error === 'staff_limit') {
+			return res.status(409).json({ success: false, message: `This stand allocation allows up to ${result.maxStaffPasses} staff passes` });
+		}
+		if (result.error === 'allocation_missing') {
+			return res.status(500).json({ success: false, message: 'No staff-pass allocation rule is configured for this stand' });
+		}
 		return res.status(409).json({ success: false, message: 'You already have an active application for this event' });
 	}
 
@@ -1164,7 +1196,7 @@ router.post('/applications', requireAuth, requireRole('VENDOR'), (req, res) => s
 
 const vendorApplicationView = {
 	event: { select: { id: true, title: true, date: true, startTime: true, endTime: true, venue: true, status: true } },
-	invoice: true,
+	invoice: { include: { vendorPayment: true } },
 	staffMembers: true,
 	decidedBy: { select: { firstname: true, lastname: true } },
 } satisfies Prisma.VendorApplicationInclude;
@@ -1414,6 +1446,13 @@ router.get('/staff', requireAuth, requireRole('VENDOR'), async (req, res) => {
 	return res.json({ success: true, data: staffMembers });
 });
 
+router.get('/staff-pass-allocations', requireAuth, requireRole('VENDOR'), async (_req, res) => {
+	const rules = await prisma.vendorStaffPassAllocationRule.findMany({
+		orderBy: [{ standType: 'asc' }, { minStandAreaSqm: 'asc' }],
+	});
+	return res.json({ success: true, data: rules });
+});
+
 router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) => {
 	const vendorId = req.user?.id;
 	const applicationId = routeId(req.params.id);
@@ -1433,16 +1472,23 @@ router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) =
 			where: {
 				id: applicationId,
 				vendorId,
-				status: 'APPROVED',
-				event: { is: { startTime: { gt: new Date() } } },
 			},
 			select: {
 				id: true,
+				status: true,
+				allocatedStaffPasses: true,
+				invoice: { select: { status: true } },
+				event: { select: { status: true, startTime: true } },
 				_count: { select: { staffMembers: true } },
 			},
 		});
 		if (!application) return { error: 'not_found' as const };
-		if (application._count.staffMembers >= 20) return { error: 'limit' as const };
+		if (application.status !== 'APPROVED') return { error: 'ineligible' as const };
+		if (application.event.status !== 'PUBLISHED' || application.event.startTime <= new Date()) {
+			return { error: 'event_unavailable' as const };
+		}
+		if (application.invoice?.status !== 'PAID') return { error: 'invoice_unpaid' as const };
+		if (application._count.staffMembers >= application.allocatedStaffPasses) return { error: 'limit' as const };
 		const duplicate = await transaction.vendorStaffMember.findFirst({
 			where: { applicationId, email },
 			select: { id: true },
@@ -1462,9 +1508,20 @@ router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) =
 	});
 
 	if ('error' in result) {
-		if (result.error === 'limit') return res.status(409).json({ success: false, message: 'An application can have no more than 20 staff members' });
+		if (result.error === 'limit') {
+			return res.status(409).json({ success: false, message: 'All staff passes allocated to this stand have been used' });
+		}
 		if (result.error === 'duplicate') return res.status(409).json({ success: false, message: 'This email is already assigned to staff on the application' });
-		return res.status(404).json({ success: false, message: 'Approved application not found or the event has started' });
+		if (result.error === 'ineligible') {
+			return res.status(409).json({ success: false, message: 'Staff cannot be registered for an application that is not approved' });
+		}
+		if (result.error === 'event_unavailable') {
+			return res.status(409).json({ success: false, message: 'Staff cannot be registered for a cancelled event or after the event has started' });
+		}
+		if (result.error === 'invoice_unpaid') {
+			return res.status(409).json({ success: false, message: 'Staff passes are available after the stand invoice has been paid' });
+		}
+		return res.status(404).json({ success: false, message: 'Approved application not found' });
 	}
 	return res.status(201).json({ success: true, data: result.staff });
 });

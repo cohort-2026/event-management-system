@@ -96,6 +96,20 @@ enum VendorInvoiceStatus {
   ISSUED
   PAID
   VOID
+  OVERDUE
+}
+
+enum VendorPaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  OVERDUE
+}
+
+enum VendorPaymentType {
+  SIMULATED
 }
 
 enum VendorInvoiceEmailStatus {
@@ -137,6 +151,7 @@ model User {
   vendorApplicationDecisions VendorApplication[] @relation("VendorApplicationDecider")
   vendorProfile       VendorProfile?
   vendorDocuments     VendorDocument[]
+  vendorPayments      VendorPayment[]
   reviewedVendorDocuments VendorDocument[] @relation("VendorDocumentReviewer")
   auditEvents         AuditLog[] @relation("AuditActor")
   notifications       Notification[] @relation("NotificationRecipient")
@@ -411,6 +426,7 @@ model VendorApplication {
   tablesAndChairsAmount Decimal             @default(0) @map("tables_and_chairs_amount") @db.Decimal(10, 2)
   extensionCordAmount Decimal               @default(0) @map("extension_cord_amount") @db.Decimal(10, 2)
   quotedAmount      Decimal                 @default(0) @map("quoted_amount") @db.Decimal(14, 2)
+  allocatedStaffPasses Int                   @default(2) @map("allocated_staff_passes")
   assignedStand      String?                 @map("assigned_stand")
   status             VendorApplicationStatus @default(PENDING_REVIEW)
   decidedById        String?                 @map("decided_by_id")
@@ -432,6 +448,16 @@ model VendorApplication {
   @@map("vendor_applications")
 }
 
+model VendorStaffPassAllocationRule {
+  standType        String  @map("stand_type")
+  minStandAreaSqm  Decimal @default(0) @map("min_stand_area_sqm") @db.Decimal(10, 2)
+  maxStandAreaSqm  Decimal? @map("max_stand_area_sqm") @db.Decimal(10, 2)
+  maxStaffPasses   Int     @map("max_staff_passes")
+
+  @@id([standType, minStandAreaSqm])
+  @@map("vendor_staff_pass_allocation_rules")
+}
+
 model VendorInvoice {
   id            String             @id @default(uuid())
   invoiceNumber String             @unique @map("invoice_number")
@@ -445,8 +471,29 @@ model VendorInvoice {
   issuedAt      DateTime           @default(now()) @map("issued_at")
   dueAt         DateTime           @map("due_at")
   application   VendorApplication?
+  vendorPayment VendorPayment?
 
   @@map("vendor_invoices")
+}
+
+model VendorPayment {
+  id                 String              @id @default(uuid())
+  invoiceId          String              @unique @map("invoice_id")
+  vendorId           String              @map("vendor_id")
+  paymentReference   String              @unique @map("payment_reference")
+  amount             Decimal             @db.Decimal(14, 2)
+  currency           String              @default("ZAR")
+  status             VendorPaymentStatus @default(UNPAID)
+  paymentType        VendorPaymentType   @default(SIMULATED) @map("payment_type")
+  transactionDate    DateTime?           @map("transaction_date")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  invoice VendorInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  vendor  User          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  @@index([vendorId, status, createdAt])
+  @@map("vendor_payments")
 }
 
 model VendorProfile {

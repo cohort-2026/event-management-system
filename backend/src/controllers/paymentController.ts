@@ -1,5 +1,6 @@
-import { BookingStatus, EventStatus, PaymentStatus, Prisma, TypeOfTickets } from '@prisma/client';
+import { BookingStatus, EventStatus, PaymentStatus, Prisma, TypeOfTickets, VendorInvoiceStatus } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import {
   notifyAttendeeBookingConfirmed,
@@ -544,6 +545,360 @@ export const listMyPayments = async (
           simulated: payment.provider === 'SIMULATED',
           createdAt: payment.createdAt,
         },
+      })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+type VendorSimulatedOutcome = 'SUCCESS' | 'FAILED' | 'CANCELLED';
+
+const vendorInvoiceView = async (
+  client: Prisma.TransactionClient | typeof prisma,
+  invoiceId: string,
+  vendorId: string,
+) => {
+  const invoice = await client.vendorInvoice.findFirst({
+    where: {
+      id: invoiceId,
+      application: { is: { vendorId, status: 'APPROVED' } },
+    },
+    include: {
+      application: {
+        select: {
+          id: true,
+          status: true,
+          assignedStand: true,
+          requestedStandType: true,
+          requestedStandSize: true,
+          vendorId: true,
+          vendor: {
+            select: {
+              id: true,
+              firstname: true,
+              lastname: true,
+              email: true,
+              organizationName: true,
+              vendorProfile: { select: { businessName: true, contactPerson: true, contactEmail: true, contactPhone: true } },
+            },
+          },
+          event: { select: { id: true, title: true, venue: true, date: true, startTime: true, organizerId: true } },
+        },
+      },
+      vendorPayment: true,
+    },
+  });
+  if (!invoice?.application) return null;
+
+  const overdue = invoice.status === VendorInvoiceStatus.ISSUED && invoice.dueAt <= new Date();
+  return {
+    invoice: {
+      id: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+      amount: Number(invoice.amount),
+      taxRate: Number(invoice.taxRate),
+      taxAmount: Number(invoice.taxAmount),
+      currency: invoice.currency,
+      status: overdue ? 'OVERDUE' : invoice.status,
+      issuedAt: invoice.issuedAt,
+      dueAt: invoice.dueAt,
+    },
+    event: invoice.application.event,
+    application: {
+      id: invoice.application.id,
+      assignedStand: invoice.application.assignedStand,
+      requestedStandType: invoice.application.requestedStandType,
+      requestedStandSize: invoice.application.requestedStandSize,
+    },
+    vendor: invoice.application.vendor,
+    payment: invoice.vendorPayment
+      ? {
+        id: invoice.vendorPayment.id,
+        paymentReference: invoice.vendorPayment.paymentReference,
+        amount: Number(invoice.vendorPayment.amount),
+        currency: invoice.vendorPayment.currency,
+        status: overdue && invoice.vendorPayment.status === 'UNPAID' ? 'OVERDUE' : invoice.vendorPayment.status,
+        paymentType: invoice.vendorPayment.paymentType,
+        transactionDate: invoice.vendorPayment.transactionDate,
+        createdAt: invoice.vendorPayment.createdAt,
+        updatedAt: invoice.vendorPayment.updatedAt,
+      }
+      : null,
+    simulated: true,
+  };
+};
+
+const getVendorInvoiceId = (req: Request): string =>
+  typeof req.params.invoiceId === 'string' ? req.params.invoiceId.trim() : '';
+
+export const getVendorInvoicePayment = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  const invoiceId = getVendorInvoiceId(req);
+  if (!invoiceId) {
+    res.status(400).json({ success: false, message: 'A valid invoice ID is required' });
+    return;
+  }
+  try {
+    const data = await vendorInvoiceView(prisma, invoiceId, req.user!.id);
+    if (!data) {
+      res.status(404).json({ success: false, message: 'Invoice not found' });
+      return;
+    }
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const processVendorInvoicePayment = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  const invoiceId = getVendorInvoiceId(req);
+  const body = req.body as Record<string, unknown>;
+  const keys = Object.keys(body ?? {});
+  if (
+    !invoiceId ||
+    keys.length !== 2 ||
+    body.confirmed !== true ||
+    !['SUCCESS', 'FAILED', 'CANCELLED'].includes(String(body.outcome))
+  ) {
+    res.status(400).json({
+      success: false,
+      message: 'Confirm the simulated transaction and provide only outcome: SUCCESS, FAILED or CANCELLED.',
+    });
+    return;
+  }
+  const outcome = body.outcome as VendorSimulatedOutcome;
+
+  try {
+    const result = await prisma.$transaction(async transaction => {
+      await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "vendor_invoices" WHERE "id" = ${invoiceId} FOR UPDATE
+      `;
+      const invoice = await transaction.vendorInvoice.findFirst({
+        where: {
+          id: invoiceId,
+          application: { is: { vendorId: req.user!.id, status: 'APPROVED' } },
+        },
+        include: {
+          application: { select: { id: true, vendorId: true, status: true } },
+          vendorPayment: true,
+        },
+      });
+      if (!invoice?.application) return { kind: 'not_found' as const };
+      if (invoice.status === VendorInvoiceStatus.PAID ||
+        invoice.vendorPayment?.status === 'PAID') {
+        return { kind: 'already_paid' as const };
+      }
+      if (invoice.status === VendorInvoiceStatus.VOID) {
+        return { kind: 'not_eligible' as const };
+      }
+
+      const existing = invoice.vendorPayment;
+      if (
+        existing &&
+        ((outcome === 'SUCCESS' && existing.status === 'FAILED') ||
+          (outcome === 'FAILED' && existing.status === 'FAILED') ||
+          (outcome === 'CANCELLED' && existing.status === 'CANCELLED'))
+      ) {
+        if (outcome === 'FAILED' || outcome === 'CANCELLED') {
+          return { kind: 'repeated' as const, payment: existing };
+        }
+      }
+
+      const reference = existing?.paymentReference ?? `SIMULATED-VND-${randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase()}`;
+      const now = new Date();
+      let payment;
+      if (existing) {
+        payment = await transaction.vendorPayment.update({
+          where: { id: existing.id },
+          data: {
+            status: outcome === 'SUCCESS' ? 'PAID' : outcome === 'FAILED' ? 'FAILED' : 'CANCELLED',
+            paymentReference: reference,
+            amount: invoice.amount,
+            currency: invoice.currency,
+            transactionDate: now,
+          },
+        });
+      } else {
+        payment = await transaction.vendorPayment.create({
+          data: {
+            invoiceId: invoice.id,
+            vendorId: req.user!.id,
+            paymentReference: reference,
+            amount: invoice.amount,
+            currency: invoice.currency,
+            status: outcome === 'SUCCESS' ? 'PAID' : outcome === 'FAILED' ? 'FAILED' : 'CANCELLED',
+            paymentType: 'SIMULATED',
+            transactionDate: now,
+          },
+        });
+      }
+
+      if (outcome === 'SUCCESS') {
+        const invoiceUpdate = await transaction.vendorInvoice.updateMany({
+          where: { id: invoice.id, status: { in: [VendorInvoiceStatus.ISSUED, VendorInvoiceStatus.OVERDUE] } },
+          data: { status: VendorInvoiceStatus.PAID },
+        });
+        if (invoiceUpdate.count !== 1) throw new Error('Invoice state changed during simulated vendor payment');
+      }
+      return { kind: outcome === 'SUCCESS' ? 'success' as const : outcome === 'FAILED' ? 'failed' as const : 'cancelled' as const, payment };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    if (result.kind === 'not_found') {
+      res.status(404).json({ success: false, message: 'Invoice not found or not owned by this vendor' });
+      return;
+    }
+    if (result.kind === 'already_paid') {
+      res.status(409).json({ success: false, message: 'This invoice has already been paid' });
+      return;
+    }
+    if (result.kind === 'not_eligible') {
+      res.status(409).json({ success: false, message: 'This invoice is not eligible for payment' });
+      return;
+    }
+    if (result.kind === 'repeated') {
+      const data = await vendorInvoiceView(prisma, invoiceId, req.user!.id);
+      res.json({
+        success: true,
+        message: 'The existing simulated result was returned; no duplicate transaction was created.',
+        data,
+      });
+      return;
+    }
+    const data = await vendorInvoiceView(prisma, invoiceId, req.user!.id);
+    const message =
+      result.kind === 'success' ? 'Simulated vendor payment succeeded.' :
+      result.kind === 'failed' ? 'Simulated vendor payment failed.' :
+      'Simulated vendor payment was cancelled.';
+    res.json({ success: true, message, data });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+      res.status(409).json({ success: false, message: 'Invoice changed concurrently; reload and try again' });
+      return;
+    }
+    next(error);
+  }
+};
+
+export const listMyVendorPayments = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 20);
+    const where = { vendorId: req.user!.id };
+    const [payments, total] = await Promise.all([
+      prisma.vendorPayment.findMany({
+        where,
+        include: {
+          invoice: {
+            include: {
+              application: {
+                select: {
+                  id: true,
+                  assignedStand: true,
+                  event: { select: { id: true, title: true, venue: true, date: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.vendorPayment.count({ where }),
+    ]);
+    res.json({
+      success: true,
+      data: payments.map(payment => ({
+        id: payment.id,
+        paymentReference: payment.paymentReference,
+        invoiceNumber: payment.invoice.invoiceNumber,
+        eventName: payment.invoice.application?.event.title ?? 'Event',
+        amount: Number(payment.amount),
+        currency: payment.currency,
+        status: payment.status,
+        paymentType: payment.paymentType,
+        transactionDate: payment.transactionDate,
+        createdAt: payment.createdAt,
+      })),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const listOrganizerVendorPayments = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 20);
+    const eventId = typeof req.query.eventId === 'string' ? req.query.eventId : undefined;
+    const where = {
+      invoice: {
+        application: {
+          is: {
+            event: {
+              is: eventId
+                ? { id: eventId, organizerId: req.user!.id }
+                : { organizerId: req.user!.id },
+            },
+          },
+        },
+      },
+    };
+    const [payments, total] = await Promise.all([
+      prisma.vendorPayment.findMany({
+        where,
+        include: {
+          vendor: { select: { id: true, firstname: true, lastname: true, email: true } },
+          invoice: {
+            include: {
+              application: {
+                select: {
+                  id: true,
+                  assignedStand: true,
+                  event: { select: { id: true, title: true, venue: true, date: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.vendorPayment.count({ where }),
+    ]);
+    res.json({
+      success: true,
+      data: payments.map(payment => ({
+        id: payment.id,
+        paymentReference: payment.paymentReference,
+        invoiceNumber: payment.invoice.invoiceNumber,
+        eventName: payment.invoice.application?.event.title ?? 'Event',
+        vendor: payment.vendor,
+        amount: Number(payment.amount),
+        currency: payment.currency,
+        status: payment.status,
+        paymentType: payment.paymentType,
+        transactionDate: payment.transactionDate,
+        createdAt: payment.createdAt,
       })),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });

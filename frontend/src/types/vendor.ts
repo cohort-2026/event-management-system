@@ -56,6 +56,7 @@ export interface VendorApplication {
   tablesAndChairsAmount: number | string;
   extensionCordAmount: number | string;
   quotedAmount: number | string;
+  allocatedStaffPasses: number;
   assignedStand?: string | null;
   status: VendorApplicationStatus;
   decidedById?: string | null;
@@ -107,11 +108,33 @@ export interface VendorInvoice {
   taxRate: number | string;
   taxAmount: number | string;
   currency: string;
-  status: 'ISSUED' | 'PAID' | 'VOID';
+  status: 'ISSUED' | 'PAID' | 'VOID' | 'OVERDUE';
   emailStatus?: 'PENDING' | 'SENT' | 'FAILED';
   emailSentAt?: string | null;
   issuedAt: string;
   dueAt: string;
+  vendorPayment?: {
+    id: string;
+    paymentReference: string;
+    status: VendorPaymentStatus;
+    paymentType: 'SIMULATED';
+    transactionDate?: string | null;
+  } | null;
+}
+
+export type VendorPaymentStatus = 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'OVERDUE';
+
+export interface VendorPayment {
+  id: string;
+  paymentReference: string;
+  invoiceNumber: string;
+  eventName: string;
+  amount: number | string;
+  currency: string;
+  status: VendorPaymentStatus;
+  paymentType: 'SIMULATED';
+  transactionDate?: string | null;
+  createdAt: string;
 }
 
 export interface VendorStaffMember {
@@ -132,6 +155,13 @@ export interface VendorStaffWithEvent extends VendorStaffMember {
       venue: string;
     };
   };
+}
+
+export interface VendorStaffPassAllocationRule {
+  standType: string;
+  minStandAreaSqm: number | string;
+  maxStandAreaSqm: number | string | null;
+  maxStaffPasses: number;
 }
 
 export interface VendorDocument {
