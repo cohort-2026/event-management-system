@@ -62,33 +62,39 @@ function EventCalendar({ events }: { events: Event[] }) {
     .sort((a, b) => a.date.getTime() - b.date.getTime());
   const counts = new Map<number, number>();
   for (const { date } of monthEvents) counts.set(date.getDate(), (counts.get(date.getDate()) ?? 0) + 1);
+  const cells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+  const monthName = month.toLocaleDateString('en-ZA', { month: 'long' });
 
   return (
-    <section aria-labelledby="report-event-calendar" className="min-w-0 rounded-lg border border-[#6b1834] bg-[#090909] p-3" style={{ backgroundImage: 'radial-gradient(ellipse at 72% 20%, #81132f 0%, #4d0b1c 30%, #090909 70%)' }}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="report-event-calendar" className="text-sm font-bold text-white">Event calendar</h2>
-          <p className="mt-1 text-sm text-rose-100">Event start dates, including all statuses.</p>
+    <section aria-labelledby="report-event-calendar" className="min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+      <h2 id="report-event-calendar" className="sr-only">Event calendar</h2>
+      <div className="relative flex min-h-24 items-center justify-between gap-2 overflow-hidden bg-white px-3 py-3 sm:min-h-28 sm:px-4">
+        <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">‹</button>
+        <div className="relative min-w-0 flex-1 text-center" aria-live="polite">
+          <p className="truncate font-serif text-3xl font-semibold italic leading-none text-neutral-950 sm:text-4xl">{monthName}</p>
+          <p className="mt-1 text-sm font-bold tracking-widest text-neutral-800">{month.getFullYear()}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-lg border border-[#9f3556] bg-[#6b1834] px-3 py-1 text-white hover:bg-[#842746]">‹</button>
-          <span aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-white">{month.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}</span>
-          <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-lg border border-[#9f3556] bg-[#6b1834] px-3 py-1 text-white hover:bg-[#842746]">›</button>
-        </div>
+        <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">›</button>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-1 text-center text-xs">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <span key={day} className="py-1 font-semibold text-rose-200">{day}</span>)}
-        {Array.from({ length: firstDay }, (_, index) => <span key={`empty-${index}`} />)}
-        {Array.from({ length: daysInMonth }, (_, index) => {
-          const day = index + 1;
+      <div className="grid grid-cols-7 bg-[#37314d] text-center text-[10px] font-semibold uppercase tracking-wide text-white">
+        {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
+          <span key={day} className="py-1.5"><span className="hidden sm:inline">{day}</span><span className="sm:hidden">{day.slice(0, 3)}</span></span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 border-l border-t border-neutral-300">
+        {Array.from({ length: cells }, (_, index) => {
+          const day = index - firstDay + 1;
+          if (day < 1 || day > daysInMonth) return <div key={`empty-${index}`} aria-hidden="true" className="min-h-14 border-b border-r border-neutral-300 bg-neutral-50/40 sm:min-h-20" />;
           const count = counts.get(day) ?? 0;
           return (
-            <div key={day} aria-label={`${day}: ${count} ${count === 1 ? 'event' : 'events'}`} className={`rounded-lg py-1 ${count ? 'bg-yellow-200 font-semibold text-yellow-950' : 'text-neutral-100'}`}>
-              {day}{count > 0 && <span aria-hidden="true" className="block text-[10px]">{count} {count === 1 ? 'event' : 'events'}</span>}
+            <div key={day} aria-label={`${day} ${monthName} ${month.getFullYear()}: ${count} ${count === 1 ? 'event' : 'events'}`} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-white p-1 text-left sm:min-h-20 sm:p-1.5">
+              <span className="block text-xs font-semibold text-neutral-900">{day}</span>
+              {count > 0 && <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-orange-50 px-1 py-0.5 text-[10px] font-semibold leading-tight text-orange-800">{count} {count === 1 ? 'event' : 'events'}</span>}
             </div>
           );
         })}
       </div>
+      <p className="px-3 py-2 text-xs text-neutral-500">Event start dates, including all statuses.</p>
     </section>
   );
 }
@@ -314,9 +320,8 @@ function EventSummaryChart({ events, booked, capacity }: { events: Event[]; book
 
   const maximum = Math.max(1, ...months.map(month => month.total));
   const step = Math.max(1, Math.ceil(maximum / 4));
-  const tickCount = Math.ceil(maximum / step);
-  const scaleMaximum = tickCount * step;
-  const ticks = Array.from({ length: tickCount + 1 }, (_, index) => index * step);
+  const scaleMaximum = 4 * step;
+  const ticks = Array.from({ length: 5 }, (_, index) => index * step);
   const left = 42;
   const right = 430;
   const top = 28;
@@ -325,8 +330,13 @@ function EventSummaryChart({ events, booked, capacity }: { events: Event[]; book
     ...month,
     x: left + index * (right - left) / (months.length - 1),
     totalY: bottom - month.total / scaleMaximum * (bottom - top),
-    publishedY: bottom - month.published / scaleMaximum * (bottom - top),
   }));
+  const line = points.map((point, index) => {
+    if (index === 0) return `M ${point.x} ${point.totalY}`;
+    const previous = points[index - 1];
+    const middle = (previous.x + point.x) / 2;
+    return `C ${middle} ${previous.totalY}, ${middle} ${point.totalY}, ${point.x} ${point.totalY}`;
+  }).join(' ');
   const totalEvents = events.length;
   const publishedEvents = events.filter(event => event.status === 'PUBLISHED').length;
   const startLabel = months[0].fullLabel;
@@ -335,9 +345,9 @@ function EventSummaryChart({ events, booked, capacity }: { events: Event[]; book
   return (
     <section aria-labelledby="report-summary" className="min-w-0 xl:col-span-3">
       <h2 id="report-summary" className="font-bold text-neutral-900" style={{ fontSize: '0.875rem', lineHeight: 1.25 }}>Event summary</h2>
-      <p className="mt-1 text-xs text-neutral-500">Monthly event totals and published events from {startLabel} through {endLabel}.</p>
+      <p className="mt-1 text-xs text-neutral-500">Events created each month from {startLabel} through {endLabel}.</p>
       <div className="mt-3 overflow-x-auto">
-        <svg viewBox="0 0 460 244" className="block w-full min-w-[400px]" role="img" aria-label={`Scatter plot of total and published events by month from ${startLabel} through ${endLabel}`}>
+        <svg viewBox="0 0 460 210" className="block w-full min-w-[400px]" role="img" aria-label={`Line chart of events created by month from ${startLabel} through ${endLabel}`}>
           <text x={left} y="14" fontSize="10" fill="#64748b">Events</text>
           {ticks.map(tick => {
             const y = bottom - tick / scaleMaximum * (bottom - top);
@@ -348,24 +358,20 @@ function EventSummaryChart({ events, booked, capacity }: { events: Event[]; book
               </g>
             );
           })}
-          <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#cbd5e1" />
+          <path d={line} fill="none" stroke="#65d900" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           {points.map(point => (
             <g key={point.key}>
               <text x={point.x} y={bottom + 17} textAnchor="middle" fontSize="10" fill="#64748b">{point.label}</text>
-              <circle cx={point.x - 4} cy={point.totalY} r="5" fill="#f3ad45">
-                <title>{`${point.label}: ${point.total} total events`}</title>
-              </circle>
-              <circle cx={point.x + 4} cy={point.publishedY} r="4" fill="#58b968">
-                <title>{`${point.label}: ${point.published} published events`}</title>
+              <circle cx={point.x} cy={point.totalY} r="8" fill="transparent">
+                <title>{`${point.fullLabel}: ${point.total} total events, ${point.published} currently published`}</title>
               </circle>
             </g>
           ))}
-          <circle cx="132" cy="226" r="5" fill="#f3ad45" />
-          <text x="143" y="230" fontSize="10" fill="#475569">All events</text>
-          <circle cx="232" cy="226" r="5" fill="#58b968" />
-          <text x="243" y="230" fontSize="10" fill="#475569">Published</text>
         </svg>
       </div>
+      <ul className="sr-only">
+        {months.map(month => <li key={month.key}>{month.fullLabel}: {month.total} total events, {month.published} currently published</li>)}
+      </ul>
       <dl className="mt-2 divide-y divide-neutral-200">
         <div className="flex items-center justify-between gap-3 py-2">
           <dt className="text-sm text-neutral-600">Total events</dt>
@@ -481,7 +487,7 @@ export default function OrganizerReports() {
                     <EventCalendar events={events} />
                   </div>
                 </div>
-                <div className="mt-4">
+                <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2">
                   <BookingHeatmapCalendar
                     registrations={registrations}
                     loading={!registrations && !bookingError}
