@@ -41,8 +41,10 @@ job, or when the organizer opens their event list or final report if the job is
 not running (for example on a serverless deployment). The weekly chart counts
 attendees in currently confirmed bookings by booking creation date; weeks run
 Monday through Sunday in South Africa time. Revenue includes simulated paid
-ticket transactions and paid vendor invoices. The PDF download includes the
-same weekly counts and additional report details.
+ticket transactions and paid vendor invoices. Use **Download PDF** on a completed
+event's final report to download a blue-and-white report containing the event
+details, summary cards, attendance charts, weekly counts, vendors, revenue, and
+payment limitations.
 
 Camera lookup requires browser camera permission and a secure context (HTTPS or
 localhost). The scanner prefers the rear camera and falls back to the default

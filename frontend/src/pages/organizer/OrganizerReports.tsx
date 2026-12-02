@@ -8,6 +8,7 @@ import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import { getEventRegistrations, getMyEvents, type EventRegistration } from '@/services/eventService';
 import type { Event, EventStatus } from '@/types/event';
+import calendarEventImage from '@/assets/calendar-event.avif';
 
 const statuses: Array<{ status: EventStatus; label: string; color: string }> = [
   { status: 'PUBLISHED', label: 'Published', color: '#103276' },
@@ -54,27 +55,32 @@ function EventCalendar({ events }: { events: Event[] }) {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const firstDay = month.getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const monthEvents = events
     .map(event => ({ event, date: new Date(event.startTime) }))
     .filter(({ date }) => Number.isFinite(date.getTime()) && date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth())
     .sort((a, b) => a.date.getTime() - b.date.getTime());
-  const counts = new Map<number, number>();
-  for (const { date } of monthEvents) counts.set(date.getDate(), (counts.get(date.getDate()) ?? 0) + 1);
   const cells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
   const monthName = month.toLocaleDateString('en-ZA', { month: 'long' });
+  const selectedEvents = monthEvents.filter(({ date }) => date.getDate() === selectedDay);
+
+  function changeMonth(offset: number) {
+    setMonth(current => new Date(current.getFullYear(), current.getMonth() + offset, 1));
+    setSelectedDay(null);
+  }
 
   return (
     <section aria-labelledby="report-event-calendar" className="min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
       <h2 id="report-event-calendar" className="sr-only">Event calendar</h2>
       <div className="relative flex min-h-24 items-center justify-between gap-2 overflow-hidden bg-white px-3 py-3 sm:min-h-28 sm:px-4">
-        <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">‹</button>
+        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">‹</button>
         <div className="relative min-w-0 flex-1 text-center" aria-live="polite">
           <p className="truncate font-serif text-3xl font-semibold italic leading-none text-neutral-950 sm:text-4xl">{monthName}</p>
           <p className="mt-1 text-sm font-bold tracking-widest text-neutral-800">{month.getFullYear()}</p>
         </div>
-        <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">›</button>
+        <button type="button" aria-label="Next month" onClick={() => changeMonth(1)} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">›</button>
       </div>
       <div className="grid grid-cols-7 bg-[#37314d] text-center text-[10px] font-semibold uppercase tracking-wide text-white">
         {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
@@ -85,16 +91,56 @@ function EventCalendar({ events }: { events: Event[] }) {
         {Array.from({ length: cells }, (_, index) => {
           const day = index - firstDay + 1;
           if (day < 1 || day > daysInMonth) return <div key={`empty-${index}`} aria-hidden="true" className="min-h-14 border-b border-r border-neutral-300 bg-neutral-50/40 sm:min-h-20" />;
-          const count = counts.get(day) ?? 0;
-          return (
-            <div key={day} aria-label={`${day} ${monthName} ${month.getFullYear()}: ${count} ${count === 1 ? 'event' : 'events'}`} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-white p-1 text-left sm:min-h-20 sm:p-1.5">
+          const dayEvents = monthEvents.filter(({ date }) => date.getDate() === day);
+          const count = dayEvents.length;
+          const label = `${day} ${monthName} ${month.getFullYear()}: ${count} ${count === 1 ? 'event' : 'events'}`;
+          if (dayEvents.length === 1) {
+            const event = dayEvents[0].event;
+            return (
+              <Link key={day} to={`/organizer/events/${event.id}`} aria-label={`${label}. View ${event.title}`} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-green-50 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-20 sm:p-1.5">
+                <span className="block text-xs font-semibold text-neutral-900">{day}</span>
+                <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">1 event</span>
+                <img src={calendarEventImage} alt="" className="mt-1 h-5 max-w-full object-contain sm:h-8" />
+              </Link>
+            );
+          }
+          if (count > 0) return (
+            <button key={day} type="button" aria-label={label} aria-expanded={selectedDay === day} aria-controls="calendar-event-details" onClick={() => setSelectedDay(current => current === day ? null : day)} className={`flex min-h-14 min-w-0 flex-col items-start justify-start border-b border-r border-neutral-300 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-20 sm:p-1.5 ${selectedDay === day ? 'bg-green-200' : 'bg-green-50'}`}>
               <span className="block text-xs font-semibold text-neutral-900">{day}</span>
-              {count > 0 && <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-orange-50 px-1 py-0.5 text-[10px] font-semibold leading-tight text-orange-800">{count} {count === 1 ? 'event' : 'events'}</span>}
+              <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">{count} {count === 1 ? 'event' : 'events'}</span>
+              <img src={calendarEventImage} alt="" className="mt-1 h-5 max-w-full object-contain sm:h-8" />
+            </button>
+          );
+          return (
+            <div key={day} aria-label={label} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-white p-1 text-left sm:min-h-20 sm:p-1.5">
+              <span className="block text-xs font-semibold text-neutral-900">{day}</span>
             </div>
           );
         })}
       </div>
-      <p className="px-3 py-2 text-xs text-neutral-500">Event start dates, including all statuses.</p>
+      <p className="px-3 py-2 text-xs text-neutral-500">Select a date to view its event details. Dates with multiple events let you choose an event. All statuses are included.</p>
+      <div id="calendar-event-details" aria-live="polite">
+        {selectedDay !== null && (
+          <div className="border-t border-neutral-200 px-3 py-3 sm:px-4">
+            <h3 className="text-sm font-bold text-neutral-900">Choose an event on {selectedDay} {monthName} {month.getFullYear()}</h3>
+            {selectedEvents.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No events on this date.</p> : (
+              <ul className="mt-2 space-y-3">
+                {selectedEvents.map(({ event }) => (
+                  <li key={event.id}>
+                    <Link to={`/organizer/events/${event.id}`} className="block rounded-lg border border-neutral-200 p-3 text-sm hover:border-green-500 hover:bg-green-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">
+                      <h4 className="font-semibold text-neutral-900">{event.title}</h4>
+                      <p className="mt-1 text-neutral-600">{new Date(event.startTime).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })} – {new Date(event.endTime).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                      <p className="mt-1 text-neutral-600">{event.venue} · {event.status}</p>
+                      <p className="mt-2 whitespace-pre-wrap text-neutral-600">{event.description}</p>
+                      <span className="mt-2 inline-block font-semibold text-brand-700">View event details<span className="sr-only"> for {event.title}</span></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
