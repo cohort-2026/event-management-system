@@ -82,7 +82,7 @@ function EventStatusPage({ title, children }: { title: string; children: ReactNo
       <div className="flex flex-col lg:flex-row">
         <OrganizerSidebar />
         <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <DashboardHeader title={title} showNavigation={false} />
+          <DashboardHeader title={title} topBarPageTitle={title === 'Create event'} showNavigation={false} />
           {children}
         </section>
       </div>
@@ -576,7 +576,7 @@ export default function CreateEvent() {
     return (
       <EventStatusPage title="Create event">
         <div className="mx-auto max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-6">
-          <h1 className="text-xl font-bold text-neutral-900">Event creation unavailable</h1>
+          <h2 className="text-xl font-bold text-neutral-900">Event creation unavailable</h2>
           <p role={profileCheckError ? 'alert' : 'status'} className="mt-3 text-sm text-amber-900">
             {profileCheckError || 'Please complete your organizer profile and wait for its approval before creating events.'}
           </p>
@@ -585,7 +585,7 @@ export default function CreateEvent() {
           )}
           {!profileCheckError && profileApprovalStatus === 'REJECTED' && profileRejectionReason && (
             <section className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4">
-              <h2 className="font-bold text-rose-900">Admin feedback</h2>
+              <h3 className="font-bold text-rose-900">Admin feedback</h3>
               <p className="mt-1 whitespace-pre-line text-sm text-rose-800">{profileRejectionReason}</p>
             </section>
           )}
@@ -616,6 +616,7 @@ export default function CreateEvent() {
         <section className="min-w-0 flex-1 p-4 sm:p-6">
           <DashboardHeader
             title={isEditing ? 'Edit event' : 'Create event'}
+            topBarPageTitle={!isEditing}
             subtitle={isEditing ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
             topBarSubtitle={!isEditing ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
             showNavigation={isEditing}
