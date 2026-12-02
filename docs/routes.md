@@ -28,7 +28,7 @@ Required role: `ORGANIZER`
 | `/organizer` | `pages/organizer/OrganizerDashboard.tsx` | Overview of own events |
 | `/organizer/notifications` | `pages/organizer/OrganizerDashboard.tsx` | In-app inbox and current organization activity |
 | `/organizer/events/new` | `pages/organizer/CreateEvent.tsx` | Create event details and ticket tiers; save a draft or submit for approval |
-| `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Correct a draft or rejected event and resubmit it |
+| `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Edit an existing draft or published event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
 | `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
@@ -45,6 +45,10 @@ ticket transactions and paid vendor invoices. Use **Download PDF** on a complete
 event's final report to download a blue-and-white report containing the event
 details, summary cards, attendance charts, weekly counts, vendors, revenue, and
 payment limitations.
+
+After an event is created, continuing to edit it uses its existing event ID.
+Published events remain published when edited. Once an event has started, its
+original start time may be retained, but a changed start time must be in the future.
 
 Camera lookup requires browser camera permission and a secure context (HTTPS or
 localhost). The scanner prefers the rear camera and falls back to the default
