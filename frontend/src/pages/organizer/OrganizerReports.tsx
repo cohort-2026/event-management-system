@@ -480,19 +480,19 @@ export default function OrganizerReports() {
                   <div className="min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white p-3 xl:col-span-3">
                     <StatusChart events={events} />
                   </div>
-                  <div className="min-w-0 rounded-lg border border-neutral-200 bg-white p-3 xl:col-span-3">
-                    <EventSummaryChart events={events} booked={booked} capacity={capacity} />
+                  <div className="min-w-0 space-y-2 xl:col-span-3">
+                    <div className="min-w-0 rounded-lg border border-neutral-200 bg-white p-3">
+                      <EventSummaryChart events={events} booked={booked} capacity={capacity} />
+                    </div>
+                    <BookingHeatmapCalendar
+                      registrations={registrations}
+                      loading={!registrations && !bookingError}
+                      unavailable={Boolean(bookingError)}
+                    />
                   </div>
                   <div className="min-w-0 xl:col-span-3">
                     <EventCalendar events={events} />
                   </div>
-                </div>
-                <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2">
-                  <BookingHeatmapCalendar
-                    registrations={registrations}
-                    loading={!registrations && !bookingError}
-                    unavailable={Boolean(bookingError)}
-                  />
                 </div>
                 {bookingError && (
                   <div role="alert" className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm text-rose-800">
