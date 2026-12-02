@@ -98,6 +98,13 @@ const asLocalDateTime = (iso: string): string => {
 const formDate = (value: string, original?: string | null): Date =>
   new Date(original && value === asLocalDateTime(original) ? original : value);
 
+function isSavedResult(value: unknown): value is { eventId: string; completed: boolean; message: string } {
+  return value !== null && typeof value === 'object' &&
+    'eventId' in value && typeof value.eventId === 'string' &&
+    'completed' in value && typeof value.completed === 'boolean' &&
+    'message' in value && typeof value.message === 'string';
+}
+
 const formatReviewDate = (value: string): string => {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -146,11 +153,7 @@ export default function CreateEvent() {
   const savingRef = useRef(false);
   const createdEventId = useRef<string | null>(null);
   const state: unknown = location.state;
-  const savedResult = state !== null && typeof state === 'object' &&
-    'eventId' in state && state.eventId === id && 'completed' in state && typeof state.completed === 'boolean' &&
-    'message' in state && typeof state.message === 'string'
-    ? state
-    : null;
+  const savedResult = isSavedResult(state) && state.eventId === id ? state : null;
   const [form, setForm] = useState<EventForm>(EMPTY_FORM);
   const [bannerImageFile, setBannerImageFile] = useState<File | null>(null);
   const [bannerPreviewUrl, setBannerPreviewUrl] = useState('');
