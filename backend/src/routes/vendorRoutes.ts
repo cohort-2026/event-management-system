@@ -18,7 +18,6 @@ import {
 import { prisma } from '../lib/prisma';
 import { VENDOR_INVOICE_TAX_RATE } from '../services/vendorPricing';
 import { validateUuidParam } from '../middleware/requestValidation';
-import { canCancelBeforeEvent } from '../utils/cancellationDeadline';
 
 const router = Router();
 router.param('id', validateUuidParam);
@@ -1221,8 +1220,8 @@ router.patch('/applications/:id/withdraw', requireAuth, requireRole('VENDOR'), a
 				},
 			});
 			if (!application) return 'not_found' as const;
-			if (application.status !== 'PENDING_REVIEW' && application.status !== 'APPROVED') return 'inactive' as const;
-			if (application.event.status !== 'PUBLISHED' || !canCancelBeforeEvent(application.event.startTime, new Date())) return 'deadline' as const;
+			if (application.status === 'APPROVED') return 'approved' as const;
+			if (application.status !== 'PENDING_REVIEW') return 'inactive' as const;
 
 			let paidInvoice = false;
 			if (application.invoiceId) {
@@ -1234,7 +1233,7 @@ router.patch('/applications/:id/withdraw', requireAuth, requireRole('VENDOR'), a
 				}
 			}
 			const updated = await transaction.vendorApplication.updateMany({
-				where: { id: applicationId, vendorId, status: { in: ['PENDING_REVIEW', 'APPROVED'] } },
+				where: { id: applicationId, vendorId, status: 'PENDING_REVIEW' },
 				data: { status: 'WITHDRAWN', assignedStand: null },
 			});
 			if (updated.count !== 1) throw new Error('Vendor application changed during withdrawal');
@@ -1256,7 +1255,7 @@ router.patch('/applications/:id/withdraw', requireAuth, requireRole('VENDOR'), a
 		}, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 		if (result === 'not_found') return res.status(404).json({ success: false, message: 'Stand request not found' });
 		if (result === 'inactive') return res.status(409).json({ success: false, message: 'This stand request cannot be withdrawn' });
-		if (result === 'deadline') return res.status(409).json({ success: false, message: 'Applications must be withdrawn at least 7 days before the event starts' });
+		if (result === 'approved') return res.status(409).json({ success: false, message: 'Approved applications cannot be withdrawn. Use Pay Now to pay the issued invoice.' });
 		return res.json({ success: true, message: result.paidInvoice
 			? 'Application withdrawn. The organizer has been notified that a manual refund is required.'
 			: 'Application withdrawn. Any unpaid invoice has been voided.' });
