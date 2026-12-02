@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/context/useAuth';
 import { useDashboardNavigation } from '@/components/layout/dashboardNavigationState';
@@ -16,10 +16,10 @@ export interface RoleNavigationItem {
 export function DashboardMenuButton({ className = '' }: { className?: string }) {
   const navigation = useDashboardNavigation();
   if (!navigation) return null;
-  const expanded = navigation.isDesktop ? !navigation.collapsed : navigation.mobileOpen;
+  const expanded = navigation.mobileOpen;
   return (
-    <button type="button" onClick={navigation.toggle} aria-label={expanded ? 'Collapse navigation' : 'Open navigation'} aria-expanded={expanded} aria-controls="role-dashboard-navigation" className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 ${className}`}>
-      <Menu size={19} aria-hidden="true" />
+    <button type="button" onClick={navigation.toggle} aria-label={expanded ? 'Close navigation' : 'Open navigation'} aria-expanded={expanded} aria-controls="role-dashboard-navigation" className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 lg:hidden ${className}`}>
+      Menu
     </button>
   );
 }
@@ -53,7 +53,8 @@ export default function RoleSidebar({ role, items, profileTo, accountSubtitle, c
   return (
     <>
       {mobileOpen && <button type="button" aria-label="Close navigation" onClick={navigation?.closeMobile} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />}
-      <aside id="role-dashboard-navigation" className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-neutral-200 bg-white transition-[width,transform] duration-200 lg:sticky lg:top-0 lg:z-20 lg:h-dvh lg:shrink-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${collapsed ? 'lg:w-[76px]' : 'lg:w-60'}`}>
+      <div aria-hidden="true" className={`hidden shrink-0 transition-[width] duration-200 lg:block ${collapsed ? 'lg:w-[76px]' : 'lg:w-60'}`} />
+      <aside id="role-dashboard-navigation" className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-neutral-200 bg-white transition-[width,transform] duration-200 lg:z-20 lg:h-dvh ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} ${collapsed ? 'lg:w-[76px]' : 'lg:w-60'}`}>
         <div className={`flex h-16 shrink-0 items-center border-b border-neutral-200 ${collapsed ? 'justify-center' : 'gap-3 px-4'}`}>
           <img src="/eventms-logo.png" alt="" className="h-10 w-10 shrink-0 rounded-lg object-contain" />
           {!collapsed && <span className="font-heading text-lg font-bold text-neutral-950">EventMS</span>}
