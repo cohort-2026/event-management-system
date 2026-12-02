@@ -900,7 +900,7 @@ export default function CreateEvent() {
                                     {ticket.name || `Ticket type ${index + 1}`}
                                   </button>
                                   {expanded ? (
-                                    <div role="group" aria-label={`${ticket.name} price type`} className="inline-flex shrink-0 rounded-md border border-neutral-200 bg-neutral-50 p-0.5">
+                                    <div role="group" aria-label={`${ticket.name} price type`} className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-50 p-1">
                                       <button
                                         type="button"
                                         aria-pressed={ticket.isFree}
@@ -912,7 +912,7 @@ export default function CreateEvent() {
                                             return next;
                                           });
                                         }}
-                                        className={`rounded px-2 py-1 text-[9px] font-semibold ${ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
+                                        className={`min-h-11 min-w-16 rounded-md px-3 text-sm font-semibold ${ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
                                       >
                                         Free
                                       </button>
@@ -923,7 +923,7 @@ export default function CreateEvent() {
                                           isFree: false,
                                           ...(Number(ticket.price) === 0 ? { price: '' } : {}),
                                         })}
-                                        className={`rounded px-2 py-1 text-[9px] font-semibold ${!ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
+                                        className={`min-h-11 min-w-16 rounded-md px-3 text-sm font-semibold ${!ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
                                       >
                                         Paid
                                       </button>

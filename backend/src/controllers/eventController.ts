@@ -13,6 +13,7 @@ import {
 } from '../services/emailService';
 import { prisma } from '../lib/prisma';
 import { VENDOR_INVOICE_TAX_RATE } from '../services/vendorPricing';
+import { completeElapsedEvents } from '../services/eventCompletion';
 const MAX_CAPACITY = 1_000_000;
 const MAX_TICKETS = 20;
 const MAX_PRICE = 99_999_999.99;
@@ -815,6 +816,7 @@ export const publishEvent = async (req: Request, res: Response, next: NextFuncti
 
 export const listMyEvents = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    await completeElapsedEvents(new Date(), { organizerId: req.user!.id });
     const pagination = getPagination(req);
     const where = { organizerId: req.user!.id };
     const [events, total] = await Promise.all([
