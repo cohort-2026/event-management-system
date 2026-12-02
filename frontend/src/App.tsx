@@ -3,6 +3,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { useAuth } from '@/context/useAuth';
 import ProtectedRoute from '@/components/layout/ProtectedRoute';
 import GuestRoute from '@/components/layout/GuestRoute';
+import SessionError from '@/components/layout/SessionError';
 import AdminLayout from '@/components/layout/AdminLayout';
 import Spinner from '@/components/legacy/Spinner';
 import Navbar from '@/components/layout/Navbar';
@@ -175,7 +176,7 @@ function NavbarVisibility() {
 
 /* Root route: guests land on public landing page, signed-in users go to their dashboard. */
 function RootRedirect() {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError } = useAuth();
 
   if (loading) {
     return (
@@ -184,6 +185,8 @@ function RootRedirect() {
       </div>
     );
   }
+
+  if (sessionError) return <SessionError />;
 
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
 
