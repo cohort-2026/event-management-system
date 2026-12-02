@@ -61,31 +61,6 @@ const formatEventDate = (date: string): string => new Date(date).toLocaleDateStr
   year: 'numeric',
 });
 
-const exportEventsCsv = (events: Event[]) => {
-  const columns = ['Event', 'Date', 'Venue', 'Status', 'Capacity', 'Booked places', 'Available places'];
-  const escapeCell = (value: unknown) => {
-    const text = String(value ?? '');
-    const safeText = /^[=+@\-\t\r]/.test(text) ? `'${text}` : text;
-    return `"${safeText.replaceAll('"', '""')}"`;
-  };
-  const rows = events.map(event => [
-    event.title,
-    formatEventDate(event.startTime),
-    event.venue,
-    statusLabel(event.status),
-    event.capacity,
-    bookedPlaces(event),
-    event.availableCapacity,
-  ]);
-  const csv = [columns, ...rows].map(row => row.map(escapeCell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'organizer-events.csv';
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
 const bookedPlaces = (event: Event): number => Math.max(0, event.capacity - event.availableCapacity);
 
 const formatRelativeTime = (date: string): string => {
@@ -485,34 +460,31 @@ export default function OrganizerDashboard() {
           ) : isMyEventsPage ? (
             <DashboardHeader
               title="My events"
+              topBarTitle=""
               topBarSubtitle="Create, publish, and manage your events."
               showNavigation={false}
               appearance="analytics"
             />
           ) : (
             <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
-              <OrganizerTopBar title="Overview" showTitle={false} heading="Overview" compactHeading onSearch={() => setEventFilter('ALL')} />
-              <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">Organizer</p>
-                  <h1 className="mt-1 text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl">Overview</h1>
-                  <p className="mt-1 text-sm text-neutral-500">
-                    Good {greeting}, {user?.firstname || 'there'}{user?.organizationName ? ` · ${user.organizationName}` : ' — here is the latest activity across your events.'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button type="button" variant="secondary" disabled={events.length === 0} onClick={() => exportEventsCsv(events)}>
-                    Export
-                  </Button>
+              <OrganizerTopBar
+                title="Overview"
+                showTitle={false}
+                heading={<h1>Overview</h1>}
+                headingDetail={`Good ${greeting}, ${user?.firstname || 'there'}${user?.organizationName ? ` · ${user.organizationName}` : ' — here is the latest activity across your events.'}`}
+                compactHeading
+                onSearch={() => setEventFilter('ALL')}
+                actions={(
                   <Link to="/organizer/events/new" className="organizer-create-button inline-flex w-fit shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold">
                     <span aria-hidden="true" className="text-base leading-none">+</span>
                     Create event
                   </Link>
-                </div>
-              </div>
+                )}
+              />
             </div>
           )}
 
+          {isMyEventsPage && <h1 className="sr-only">My events</h1>}
           {error && (
             <div role="alert" className="mb-5 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
               <span>{error}</span>

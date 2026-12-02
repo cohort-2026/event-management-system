@@ -35,6 +35,7 @@ export default function Button({
 
   return (
     <button
+      data-dashboard-button={variant}
       className={`${base} ${hoverStyle} ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={disabled || loading}
       {...props}
