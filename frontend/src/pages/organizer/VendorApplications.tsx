@@ -17,6 +17,7 @@ const statusVariant: Record<VendorApplication['status'], BadgeVariant> = {
   APPROVED: 'success',
   PENDING_REVIEW: 'warning',
   REJECTED: 'danger',
+  WITHDRAWN: 'default',
 };
 
 const responseMessage = (error: unknown, fallback: string): string => (
@@ -227,6 +228,10 @@ export default function VendorApplications() {
     const reason = rejectionReasons[applicationId]?.trim() ?? '';
     setError('');
     setNotice('');
+    if (reason.length < 5 || reason.length > 1000) {
+      setError('Enter a rejection reason between 5 and 1000 characters.');
+      return;
+    }
     setRejectingId(applicationId);
     try {
       await rejectApplication(applicationId, reason);
@@ -411,7 +416,10 @@ export default function VendorApplications() {
                         {application.rejectionReason && <p className="mt-1 whitespace-pre-line text-rose-700">Reason: {application.rejectionReason}</p>}
                         {application.status === 'APPROVED' && application.invoice && (
                           <div className="mt-3 flex flex-wrap items-center gap-3">
-                            <p className="font-medium text-neutral-700">Invoice {application.invoice.invoiceNumber}: {application.invoice.status === 'ISSUED' ? 'Unpaid' : application.invoice.status === 'PAID' ? 'Paid' : 'Void'}</p>
+                            <p className="font-medium text-neutral-700">
+                              Invoice {application.invoice.invoiceNumber}: {application.invoice.vendorPayment?.status ?? (application.invoice.status === 'ISSUED' ? 'UNPAID' : application.invoice.status)}
+                              {application.invoice.vendorPayment?.paymentType === 'SIMULATED' && ' · SIMULATED'}
+                            </p>
                             <Button type="button" size="sm" variant="secondary" onClick={() => downloadInvoicePdf(application)}>
                               Download invoice
                             </Button>

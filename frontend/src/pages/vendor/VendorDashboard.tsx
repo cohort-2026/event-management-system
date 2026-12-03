@@ -4,6 +4,7 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
+import VendorPayment from '@/pages/vendor/VendorPayment';
 import StatCard from '@/components/app/StatCard';
 import { useAuth } from '@/context/useAuth';
 import { getNotifications } from '@/services/notificationService';
@@ -25,6 +26,7 @@ export default function VendorDashboard() {
   const [actionError, setActionError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState<number | null>(null);
+  const [paymentInvoiceId, setPaymentInvoiceId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -69,10 +71,16 @@ export default function VendorDashboard() {
     .map(application => application.invoice?.dueAt)
     .filter((date): date is string => Boolean(date))
     .sort()[0];
-  const staffCount = data?.applications.reduce((count, application) =>
-    count + (application.status === 'APPROVED' && application.invoice?.status === 'PAID'
-      ? application.staffMembers?.length ?? 0
-      : 0), 0) ?? 0;
+  const approvedApplications = data?.applications.filter(application => application.status === 'APPROVED') ?? [];
+  const staffCount = approvedApplications.reduce(
+    (count, application) => count + (application.staffMembers?.length ?? 0),
+    0,
+  );
+  const allocatedStaffPasses = approvedApplications.reduce(
+    (count, application) => count + application.allocatedStaffPasses,
+    0,
+  );
+  const remainingStaffPasses = Math.max(0, allocatedStaffPasses - staffCount);
 
   const downloadInvoice = (application: VendorApplication) => {
     setActionError('');
@@ -130,7 +138,12 @@ export default function VendorDashboard() {
                     <StatTile icon="stands" label="Upcoming stands" value={String(upcomingStands.length)} />
                     <StatTile icon="review" label="Under review" value={String(underReview.length)} />
                     <StatTile icon="payments" label="Outstanding payments" value={totalDue} note={nextDue ? `Due ${formatDate(nextDue)}` : undefined} />
-                    <StatTile icon="passes" label="Staff passes" value={String(staffCount)} />
+                    <StatTile
+                      icon="passes"
+                      label="Staff passes"
+                      value={`${staffCount} / ${allocatedStaffPasses}`}
+                      note={`${remainingStaffPasses} remaining`}
+                    />
                     </div>
                   </section>
 
@@ -143,7 +156,14 @@ export default function VendorDashboard() {
                     {upcomingStands.length ? (
                       <div className="grid gap-4 lg:grid-cols-2">
                         {upcomingStands.map(application => (
-                          <StandCard key={application.id} application={application} onDownload={() => downloadInvoice(application)} />
+                          <StandCard
+                            key={application.id}
+                            application={application}
+                            onDownload={() => downloadInvoice(application)}
+                            onPayNow={() => {
+                              if (application.invoice) setPaymentInvoiceId(application.invoice.id);
+                            }}
+                          />
                         ))}
                       </div>
                     ) : (
@@ -189,6 +209,10 @@ export default function VendorDashboard() {
                 </>
               )}
             </main>
+            <VendorPayment
+              invoiceId={paymentInvoiceId}
+              onClose={() => setPaymentInvoiceId(null)}
+            />
           </div>
         </div>
       </div>
@@ -210,7 +234,7 @@ function StatIcon({ name }: { name: 'stands' | 'review' | 'payments' | 'passes' 
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8">{paths[name]}</svg>;
 }
 
-function StandCard({ application, onDownload }: { application: VendorApplication; onDownload: () => void }) {
+function StandCard({ application, onDownload, onPayNow }: { application: VendorApplication; onDownload: () => void; onPayNow: () => void }) {
   const paid = application.invoice?.status === 'PAID';
   const stages = ['Applied', 'Allocated', paid ? 'Paid' : application.invoice?.status === 'VOID' ? 'Invoice void' : 'Pay invoice', 'Staff passes'];
   return (
@@ -244,7 +268,18 @@ function StandCard({ application, onDownload }: { application: VendorApplication
           {paid ? (
             <Link to={`/vendor/applications/${application.id}/staff`} className="vendor-button rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Manage staff</Link>
           ) : application.invoice && (
-            <button type="button" onClick={onDownload} className="rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Download PDF</button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={onDownload} className="rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Download PDF</button>
+              {application.status === 'APPROVED' && application.invoice.status !== 'VOID' && (
+                <button
+                  type="button"
+                  onClick={onPayNow}
+                  className="rounded bg-[#800020] px-3 py-1.5 font-bold text-white transition-colors hover:bg-[#5f0018]"
+                >
+                  Pay Now
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

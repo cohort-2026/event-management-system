@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { Prisma } from '@prisma/client';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { notifyAdmins } from '../services/notificationService';
 import { prisma } from '../lib/prisma';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,6 +31,17 @@ interface OrganizerProfileInput {
 function validateProfile(body: unknown): { data?: OrganizerProfileInput; errors: Record<string, string> } {
   const input = body && typeof body === 'object' ? body as Record<string, unknown> : {};
   const errors: Record<string, string> = {};
+  const allowedFields = new Set([
+    'firstname',
+    'lastname',
+    'organizationName',
+    'organizationEmail',
+    'organizationRegistrationNumber',
+    'phone',
+  ]);
+  for (const field of Object.keys(input)) {
+    if (!allowedFields.has(field)) errors[field] = 'This field cannot be submitted';
+  }
 
   const firstname = typeof input.firstname === 'string' ? input.firstname.trim() : '';
   const lastname = typeof input.lastname === 'string' ? input.lastname.trim() : '';
@@ -60,10 +72,9 @@ function validateProfile(body: unknown): { data?: OrganizerProfileInput; errors:
   if (
     phone.length < 7 ||
     phone.length > 30 ||
-    !/^\+?[0-9\s().-]+$/.test(phone) ||
-    phone.replace(/\D/g, '').length < 7
+    !parsePhoneNumberFromString(phone, 'ZA')?.isValid()
   ) {
-    errors.phone = 'Enter a valid phone number with at least 7 digits';
+    errors.phone = 'Enter a valid phone number';
   }
 
   if (Object.keys(errors).length > 0) return { errors };

@@ -71,7 +71,8 @@ CREATE TYPE "TicketStatus" AS ENUM (
 CREATE TYPE "VendorApplicationStatus" AS ENUM (
   'PENDING_REVIEW',
   'APPROVED',
-  'REJECTED'
+  'REJECTED',
+  'WITHDRAWN'
 );
 
 -- ─── Tables ──────────────────────────────────────────────────

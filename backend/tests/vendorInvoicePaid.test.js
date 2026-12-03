@@ -49,8 +49,24 @@ const prisma = {
     businessDescription: 'Test business', productsServices: [],
   }) },
   vendorApplication: {
-    findFirst: async ({ where }) =>
-      where.id === application.id && where.event?.is?.organizerId === organizerId ? application : null,
+    findFirst: async ({ where, select }) => {
+      if (where.id !== application.id) return null;
+      if (where.event?.is?.organizerId === organizerId) return application;
+      if (where.vendorId !== vendorId) return null;
+      if (select?.eventId) return { eventId };
+      return {
+        id: application.id,
+        status: application.status,
+        companyName: application.companyName,
+        assignedStand: application.assignedStand,
+        invoiceId: application.invoiceId,
+        event: {
+          id: eventId,
+          title: application.event.title,
+          organizerId,
+        },
+      };
+    },
     findUnique: async ({ where }) => where.id === application.id ? application : null,
     findMany: async ({ where, include }) => {
       if (where.vendorId !== vendorId) return [];
@@ -232,6 +248,42 @@ test('only the event organizer can mark an issued invoice paid once', async () =
   assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 409);
   assert.equal(notifications.length, 1);
   assert.equal(paymentEmails.length, 1);
+});
+
+test('a vendor can withdraw a pending application before approval', async () => {
+  application.status = 'PENDING_REVIEW';
+  application.invoiceId = null;
+  application.invoice = null;
+  application.assignedStand = null;
+  const token = jwt.sign({ sub: vendorId, role: 'VENDOR' }, secret, { expiresIn: '1h' });
+  const response = await fetch(`${baseUrl}/vendors/applications/${applicationId}/withdraw`, {
+    method: 'PATCH',
+    headers: { Cookie: `auth_token=${token}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(application.status, 'WITHDRAWN');
+  assert.equal(body.message, 'Application withdrawn. Any unpaid invoice has been voided.');
+  assert.equal(auditEntries.length, 1);
+  assert.equal(auditEntries[0].action, 'VENDOR_APPLICATION_WITHDRAWN');
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].recipientId, organizerId);
+});
+
+test('an approved application cannot be withdrawn and must proceed to payment', async () => {
+  const token = jwt.sign({ sub: vendorId, role: 'VENDOR' }, secret, { expiresIn: '1h' });
+  const response = await fetch(`${baseUrl}/vendors/applications/${applicationId}/withdraw`, {
+    method: 'PATCH',
+    headers: { Cookie: `auth_token=${token}` },
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 409);
+  assert.match(body.message, /Use Pay Now/);
+  assert.equal(application.status, 'APPROVED');
+  assert.equal(auditEntries.length, 0);
+  assert.equal(notifications.length, 0);
 });
 
 test('payment status change remains recorded and reports email failure', async () => {

@@ -103,6 +103,7 @@ function PublicAttendeeLayout({
   mainClassName = 'mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6',
 }: AttendeeLayoutProps) {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -124,7 +125,7 @@ function PublicAttendeeLayout({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] text-neutral-900 md:flex-row">
+    <div className={`flex min-h-screen flex-col ${pathname === '/events' ? 'bg-white' : 'bg-[#f7f7f8]'} text-neutral-900 md:flex-row`}>
       <aside className="attendee-sidebar hidden w-full shrink-0 flex-col border-b border-neutral-200 bg-white md:fixed md:inset-y-0 md:left-0 md:flex md:h-dvh md:w-[220px] md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex h-16 items-center gap-2.5 border-b border-neutral-200 px-4">
           <img src="/attendee-dashboard-logo.png" alt="" className="h-10 w-10 shrink-0 rounded-lg object-contain" />

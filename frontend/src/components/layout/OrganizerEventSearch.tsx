@@ -34,6 +34,7 @@ export default function OrganizerEventSearch({ onSearch, confirmSearch, disabled
         id={inputId}
         name="search"
         type="search"
+        maxLength={100}
         placeholder="Search events, people..."
         disabled={disabled}
         className="min-w-0 flex-1 rounded-r-lg border-0 bg-transparent py-2 pr-3 text-sm text-neutral-900 outline-none"
