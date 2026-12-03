@@ -22,7 +22,7 @@ export default function PageWrapper({ children, appearance = 'default' }: PageWr
   const isScanner = /^\/organizer\/events\/[^/]+\/check-in$/.test(pathname);
   const lightDashboard = appearance === 'light' && isDashboardRoute;
   return (
-    <div className={`min-h-screen flex flex-col ${isOrganizerRoute || isUpcomingPage ? 'bg-white' : lightDashboard ? 'bg-neutral-100' : 'bg-[radial-gradient(ellipse_at_top_left,#554271_0%,#302d46_36%,#252a3d_100%)]'}`}>
+    <div className={`min-h-screen flex flex-col ${pageBackgroundClass}`}>
       <main className={`flex-1 page-container section-gap ${isDashboardRoute ? `dashboard-shell ${isScanner ? '' : 'dashboard-design'}` : ''} ${lightDashboard ? 'dashboard-shell-light' : ''} ${isOrganizerRoute ? 'organizer-shell' : ''}`}>
         {isDashboardRoute ? (
           <DashboardNavigationProvider key={pathname.split('/')[1]}>
