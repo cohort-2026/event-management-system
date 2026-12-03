@@ -25,6 +25,8 @@ export default function NotificationBell({
   const containerRef = useRef<HTMLDivElement>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [open, setOpen] = useState(initiallyOpen);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,12 +34,14 @@ export default function NotificationBell({
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     const loadNotifications = async () => {
       try {
-        const response = await getNotifications();
+        const response = await getNotifications(page);
         if (!active) return;
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
+        setTotalPages(Math.max(1, response.data.pagination.totalPages));
         setError('');
       } catch {
         if (active) setError('Notifications could not be loaded.');
@@ -71,7 +75,7 @@ export default function NotificationBell({
       document.removeEventListener('mousedown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [onClose]);
+  }, [onClose, page]);
 
   const openNotification = async (notification: AppNotification) => {
     if (!notification.readAt) {
@@ -206,6 +210,17 @@ export default function NotificationBell({
                   </li>
                 ))}
               </ul>
+            )}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-3 text-xs">
+                <button type="button" disabled={page === 1 || loading} onClick={() => setPage(current => current - 1)} className="font-semibold text-brand-700 disabled:opacity-50">
+                  Previous
+                </button>
+                <span>Page {page} of {totalPages}</span>
+                <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage(current => current + 1)} className="font-semibold text-brand-700 disabled:opacity-50">
+                  Next
+                </button>
+              </div>
             )}
             {(user?.role === 'VENDOR' || user?.role === 'ATTENDEE') && (
               <div className="border-t border-neutral-100 p-3 text-right">

@@ -117,7 +117,12 @@ export default function VendorApplications() {
     : 0;
   const allocationQuote = allocationApplication
     ? Math.round(Number(allocationApplication.standAreaSqm) * allocationRate * 100) / 100
+      + Number(allocationApplication.tablesAndChairsAmount) + Number(allocationApplication.extensionCordAmount)
     : 0;
+  const allocationTaxRate = allocationEvent?.vendorInvoiceTaxRate;
+  const allocationTotal = allocationTaxRate === undefined
+    ? null
+    : allocationQuote + Math.round(Math.round(allocationQuote * 100) * allocationTaxRate / 100) / 100;
   const occupiedStands = new Set(applications
     .filter(application => application.eventId === allocationApplication?.eventId && application.status === 'APPROVED' && application.assignedStand)
     .map(application => application.assignedStand!.trim().toUpperCase()));
@@ -460,7 +465,7 @@ export default function VendorApplications() {
                         <span className="text-neutral-500">/ m²</span>
                       </span>
                     </label>
-                    <div className="mt-2 flex justify-between gap-4 border-t border-neutral-200 pt-3"><span className="font-semibold">Invoice total</span><strong>{money(allocationQuote)}</strong></div>
+                    <div className="mt-2 flex justify-between gap-4 border-t border-neutral-200 pt-3"><span className="font-semibold">Invoice total{allocationTaxRate === undefined ? '' : ` (including ${allocationTaxRate}% tax)`}</span><strong>{allocationTotal === null ? 'Unavailable' : money(allocationTotal)}</strong></div>
                   </div>
                   <div className="mt-4 grid grid-cols-3 gap-2">
                     <div className="rounded-lg border border-neutral-200 p-3"><p className="text-[11px] text-neutral-500">Allocated</p><p className="mt-1 text-lg font-bold">{eventApproved.length} / {standCount}</p></div>

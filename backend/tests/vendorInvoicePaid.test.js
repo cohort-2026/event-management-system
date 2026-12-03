@@ -219,9 +219,12 @@ test('only the event organizer can mark an issued invoice paid once', async () =
   assert.equal(invoiceStatus, 'ISSUED');
   assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 200);
   assert.equal(invoiceStatus, 'PAID');
-  assert.equal(notifications.length, 1);
+  assert.equal(notifications.length, 2);
   assert.equal(notifications[0].recipientId, vendorId);
   assert.equal(notifications[0].link, `/vendor/applications/${applicationId}/staff`);
+  assert.equal(notifications[1].recipientId, organizerId);
+  assert.equal(notifications[1].link, `/organizer/events/${eventId}/vendors`);
+  assert.match(notifications[1].message, /INV-123.*marked paid/);
   assert.equal(auditEntries.length, 1);
   assert.equal(auditEntries[0].actorId, organizerId);
   assert.equal(paymentEmails.length, 1);
@@ -230,7 +233,7 @@ test('only the event organizer can mark an issued invoice paid once', async () =
   assert.equal(paymentEmails[0].email, 'vendor@example.test');
   assert.equal(paymentEmails[0].amount, 450);
   assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 409);
-  assert.equal(notifications.length, 1);
+  assert.equal(notifications.length, 2);
   assert.equal(paymentEmails.length, 1);
 });
 
@@ -265,12 +268,13 @@ test('approving a stand creates its invoice and notifies the vendor', async () =
   const response = await fetch(`${baseUrl}/vendors/${applicationId}/approve`, {
     method: 'PATCH',
     headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedStand: 'A-01' }),
+    body: JSON.stringify({ assignedStand: 'A1', standRatePerSqm: 50 }),
   });
   assert.equal(response.status, 200);
   assert.equal(application.status, 'APPROVED');
-  assert.equal(application.assignedStand, 'A-01');
+  assert.equal(application.assignedStand, 'A1');
   assert.equal(application.invoiceId, invoiceId);
+  assert.equal(Number(application.quotedAmount), 2550);
   assert.equal(Number(createdInvoice.amount), 2932.50);
   assert.equal(Number(createdInvoice.taxRate), 15);
   assert.equal(Number(createdInvoice.taxAmount), 382.50);
@@ -289,10 +293,12 @@ test('approving a stand creates its invoice and notifies the vendor', async () =
   const body = await response.json();
   assert.equal(body.invoiceEmailSent, true);
   assert.equal(body.invoiceEmailStatusRecorded, true);
+  assert.equal(body.invoiceNumber, createdInvoice.invoiceNumber);
+  assert.equal(body.dueAt, invoiceEmails[0].dueAt.toISOString());
   const repeated = await fetch(`${baseUrl}/vendors/${applicationId}/approve`, {
     method: 'PATCH',
     headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedStand: 'A-01' }),
+    body: JSON.stringify({ assignedStand: 'A1', standRatePerSqm: 50 }),
   });
   assert.equal(repeated.status, 409);
   assert.equal(invoiceEmails.length, 1);
@@ -301,7 +307,7 @@ test('approving a stand creates its invoice and notifies the vendor', async () =
 test('separate allocations receive distinct invoice numbers', async () => {
   const token = jwt.sign({ sub: organizerId, role: 'ORGANIZER' }, secret, { expiresIn: '1h' });
   const numbers = [];
-  for (const [id, stand] of [[applicationId, 'A-01'], ['00000000-0000-4000-8000-000000000008', 'A-02']]) {
+  for (const [id, stand] of [[applicationId, 'A1'], ['00000000-0000-4000-8000-000000000008', 'A2']]) {
     application.id = id;
     application.status = 'PENDING_REVIEW';
     application.invoiceId = null;
@@ -309,13 +315,35 @@ test('separate allocations receive distinct invoice numbers', async () => {
     const response = await fetch(`${baseUrl}/vendors/${id}/approve`, {
       method: 'PATCH',
       headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assignedStand: stand }),
+      body: JSON.stringify({ assignedStand: stand, standRatePerSqm: 50 }),
     });
     assert.equal(response.status, 200);
     numbers.push(createdInvoice.invoiceNumber);
   }
   assert.match(numbers[0], /^EVMS-\d{8}-[A-F0-9]{8}$/);
   assert.notEqual(numbers[0], numbers[1]);
+});
+
+test('invoice reflects the organizer’s final rate and selected add-ons', async () => {
+  application.status = 'PENDING_REVIEW';
+  application.invoice = null;
+  application.invoiceId = null;
+  application.tablesAndChairsAmount = 2000;
+  application.extensionCordAmount = 100;
+  application.quotedAmount = 2550;
+  const token = jwt.sign({ sub: organizerId, role: 'ORGANIZER' }, secret, { expiresIn: '1h' });
+  const response = await fetch(`${baseUrl}/vendors/${applicationId}/approve`, {
+    method: 'PATCH',
+    headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assignedStand: 'A1', standRatePerSqm: 60 }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(application.standRatePerSqm, 60);
+  assert.equal(Number(application.quotedAmount), 2640);
+  assert.equal(Number(createdInvoice.taxAmount), 396);
+  assert.equal(Number(createdInvoice.amount), 3036);
+  assert.equal(invoiceEmails[0].amount, 3036);
+  assert.match(notifications[0].message, /ZAR 3036\.00/);
 });
 
 test('invoice application is accessible only to its vendor and event organizer', async () => {
@@ -350,12 +378,12 @@ test('invoice tax is rounded to the nearest cent', async () => {
   application.status = 'PENDING_REVIEW';
   application.invoice = null;
   application.invoiceId = null;
-  application.quotedAmount = 0.10;
+  application.standAreaSqm = 1;
   const token = jwt.sign({ sub: organizerId, role: 'ORGANIZER' }, secret, { expiresIn: '1h' });
   const response = await fetch(`${baseUrl}/vendors/${applicationId}/approve`, {
     method: 'PATCH',
     headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedStand: 'A-01' }),
+    body: JSON.stringify({ assignedStand: 'A1', standRatePerSqm: 0.10 }),
   });
   assert.equal(response.status, 200);
   assert.equal(Number(createdInvoice.taxAmount), 0.02);
@@ -402,7 +430,7 @@ test('an allocation with an invoice cannot generate a duplicate invoice', async 
   const response = await fetch(`${baseUrl}/vendors/${applicationId}/approve`, {
     method: 'PATCH',
     headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedStand: 'A-01' }),
+    body: JSON.stringify({ assignedStand: 'A1', standRatePerSqm: 50 }),
   });
   assert.equal(response.status, 409);
   assert.equal(createdInvoice, null);
@@ -418,7 +446,7 @@ test('failed invoice email delivery is recorded as failed', async () => {
   const response = await fetch(`${baseUrl}/vendors/${applicationId}/approve`, {
     method: 'PATCH',
     headers: { Cookie: `auth_token=${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedStand: 'A-01' }),
+    body: JSON.stringify({ assignedStand: 'A1', standRatePerSqm: 50 }),
   });
   const body = await response.json();
   assert.equal(response.status, 200);

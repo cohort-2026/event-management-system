@@ -80,12 +80,14 @@ Stand requests are submitted through `POST /api/vendors/apply` with the requeste
 stand type, size, setup details, and optional supporting information. Organizers
 with an approved profile can review requests for their own events through
 `GET /api/events/:id/vendors`, then use `PATCH /api/vendors/:id/approve` with an
-assigned stand identifier or `PATCH /api/vendors/:id/reject` with a required
+assigned stand identifier and rate per square metre, or `PATCH /api/vendors/:id/reject` with a required
 reason. Approved stand identifiers are unique per event; decisions and vendor
 notifications are recorded together. Rejected requests can be corrected and
 resubmitted from the vendor's applications list.
 
-Approving a stand creates an invoice and sends its details to the vendor.
+Approving a stand creates an invoice using the final stand rate, selected add-ons,
+and tax, then attempts to send its details to the vendor. The response includes
+the invoice number, due date, and email delivery status.
 Organizers and vendors can download the invoice from their application views.
 After receiving payment, the event organizer can mark the invoice paid using
 `PATCH /api/vendors/:id/invoice/paid`. This notifies the vendor and unlocks

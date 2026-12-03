@@ -1663,7 +1663,9 @@ const decideVendorApplication = async (
 		: Number(application.standRatePerSqm);
 	const finalQuotedAmount = new Prisma.Decimal(application.standAreaSqm)
 		.mul(finalStandRatePerSqm)
-		.toDecimalPlaces(2);
+		.toDecimalPlaces(2)
+		.add(application.tablesAndChairsAmount)
+		.add(application.extensionCordAmount);
 	if (application.status !== 'PENDING_REVIEW') {
 		return res.status(409).json({ success: false, message: 'This stand request has already been decided' });
 	}
@@ -1677,7 +1679,7 @@ const decideVendorApplication = async (
 	const decidedAt = new Date();
 	const invoiceNumber = `EVMS-${decidedAt.toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 8).toUpperCase()}`;
 	const dueAt = new Date(decidedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
-	const subtotal = new Prisma.Decimal(application.quotedAmount);
+	const subtotal = finalQuotedAmount;
 	const taxAmount = subtotal.mul(VENDOR_INVOICE_TAX_RATE).div(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 	const invoiceAmount = subtotal.add(taxAmount);
 	let invoiceId: string | null = null;
@@ -1884,7 +1886,7 @@ const decideVendorApplication = async (
 			success: true,
 			message: decision.status === 'APPROVED' ? 'Stand request approved and invoice issued' : 'Stand request rejected',
 			...(decision.status === 'APPROVED'
-				? { invoiceEmailSent, invoiceEmailStatus, invoiceEmailStatusRecorded }
+				? { invoiceNumber, dueAt, invoiceEmailSent, invoiceEmailStatus, invoiceEmailStatusRecorded }
 				: { decisionEmailSent }),
 		});
 	} catch (error) {
