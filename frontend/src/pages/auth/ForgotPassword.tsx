@@ -6,19 +6,22 @@ import { requestPasswordReset } from "@/services/authService";
 import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/primitives/input";
 import { Label } from "@/components/ui/label";
+import { isValidEmailAddress } from "@/utils/formValidation";
 
 export default function ForgotPassword() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
+    setEmailError("");
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Enter a valid email address.");
+    if (!isValidEmailAddress(email)) {
+      setEmailError("Enter a valid email address (254 characters or fewer).");
       return;
     }
 
@@ -70,7 +73,8 @@ export default function ForgotPassword() {
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="forgot-email" className="text-xs font-medium text-neutral-900">Email</Label>
-              <Input id="forgot-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} aria-invalid={Boolean(error && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))} placeholder="you@example.com" className="h-10 border-neutral-300 bg-white text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
+              <Input id="forgot-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={event => { setEmail(event.target.value); setEmailError(""); }} aria-invalid={Boolean(emailError)} aria-describedby={emailError ? "forgot-email-error" : undefined} placeholder="you@example.com" className="h-10 border-neutral-300 bg-white text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
+              {emailError && <p id="forgot-email-error" role="alert" className="text-xs font-medium text-rose-600">{emailError}</p>}
             </div>
             <Button type="submit" size="lg" disabled={loading} className="h-10 w-full !bg-neutral-950 px-4 text-sm font-semibold !text-white shadow-none hover:!bg-neutral-800">
               {loading ? "Sending reset code..." : "Send reset code"}

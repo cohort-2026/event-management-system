@@ -83,6 +83,7 @@ export default function GlobalSearch() {
       </span>
       <input
         value={query}
+        maxLength={100}
         onChange={(event) => { setQuery(event.target.value); setResults([]); setMessage(''); }}
         aria-label="Search events and people"
         placeholder="Search events, people..."

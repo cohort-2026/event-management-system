@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomInt } from 'crypto';
 import { Prisma, VendorProfileStatus } from '@prisma/client';
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { config } from '../config/index';
 import { prisma } from '../lib/prisma';
 import { sendPasswordResetCode, sendVerificationCode } from '../services/emailService';
@@ -12,6 +13,7 @@ import { isValidEmail } from '../middleware/requestValidation';
 const COOKIE_NAME = 'auth_token';
 const OTP_EXPIRY_MINUTES = 10;
 const MAX_OTP_ATTEMPTS = 5;
+const MAX_PASSWORD_LENGTH = 128;
 const RESEND_COOLDOWN_SECONDS = 60;
 const SETUP_TOKEN_MAX_AGE_HOURS = 24;
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
@@ -36,6 +38,21 @@ const USER_SELECT = {
 } as const;
 
 const createOtp = (): string => randomInt(100000, 1000000).toString();
+const rejectUnexpectedFields = (
+  body: Record<string, unknown>,
+  allowedFields: readonly string[],
+  res: Response,
+  requestName: string,
+): boolean => {
+  const unexpectedField = Object.keys(body).find(field => !allowedFields.includes(field));
+  if (!unexpectedField) return false;
+  res.status(400).json({
+    success: false,
+    message: `The ${requestName} request contains unsupported fields`,
+    errors: [{ field: unexpectedField, message: 'This field cannot be submitted' }],
+  });
+  return true;
+};
 
 // ─── Register ────────────────────────────────────────────────────────────────
 
@@ -52,6 +69,12 @@ export const register = async (req: Request, res: Response, next: NextFunction):
     const organizationName = typeof body.organizationName === 'string' ? body.organizationName.trim() : '';
     const organizationDescription = typeof body.organizationDescription === 'string' ? body.organizationDescription.trim() : '';
     const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    if (rejectUnexpectedFields(
+      body,
+      ['firstname', 'lastname', 'email', 'password', 'role', 'organizationName', 'organizationDescription', 'phone'],
+      res,
+      'registration',
+    )) return;
 
     if (!firstname || !lastname || !email || !role || typeof password !== 'string' || !password) {
       res.status(400).json({ success: false, message: 'First name, last name, email, an allowed account type, and password are required' });
@@ -62,16 +85,47 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       res.status(400).json({ success: false, message: 'First and last names must be 80 characters or fewer' });
       return;
     }
+    if (role === 'ORGANIZER' && (
+      (body.organizationName !== undefined && typeof body.organizationName !== 'string') ||
+      (body.organizationDescription !== undefined && typeof body.organizationDescription !== 'string') ||
+      (body.phone !== undefined && typeof body.phone !== 'string') ||
+      organizationName.length > 120 ||
+      organizationDescription.length > 2000 ||
+      phone.length > 30 ||
+      (phone.length > 0 && !parsePhoneNumberFromString(phone, 'ZA')?.isValid())
+    )) {
+      res.status(400).json({
+        success: false,
+        message: 'Enter a valid organization name, description, and phone number',
+        errors: [{
+          field: typeof body.phone !== 'string' || phone.length > 30 || (phone.length > 0 && !parsePhoneNumberFromString(phone, 'ZA')?.isValid())
+            ? 'phone'
+            : typeof body.organizationName !== 'string' || organizationName.length > 120
+              ? 'organizationName'
+              : 'organizationDescription',
+          message: 'Check the value and allowed length for this field',
+        }],
+      });
+      return;
+    }
+    if (role !== 'ORGANIZER' && ['organizationName', 'organizationDescription', 'phone'].some(field => body[field] !== undefined)) {
+      res.status(400).json({
+        success: false,
+        message: 'Organization details can only be provided when registering as an organizer',
+        errors: [{ field: 'organizationName', message: 'This field is only available to organizers' }],
+      });
+      return;
+    }
 
     if (!isValidEmail(email)) {
       res.status(400).json({ success: false, message: 'Enter a valid email address (254 characters or fewer)' });
       return;
     }
 
-    if (!STRONG_PASSWORD_REGEX.test(password)) {
+    if (password.length > MAX_PASSWORD_LENGTH || !STRONG_PASSWORD_REGEX.test(password)) {
       res.status(400).json({
         success: false,
-        message: 'Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character',
+        message: `Password must be 8 to ${MAX_PASSWORD_LENGTH} characters and include uppercase, lowercase, a number, and a special character`,
       });
       return;
     }
@@ -145,11 +199,12 @@ export const register = async (req: Request, res: Response, next: NextFunction):
 
 export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { email: rawEmail, password } = req.body;
+    const { email: rawEmail, password } = req.body as Record<string, unknown>;
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : rawEmail;
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['email', 'password'], res, 'login')) return;
 
     if (typeof email !== 'string' || !isValidEmail(email) ||
-      typeof password !== 'string' || !password) {
+      typeof password !== 'string' || !password || password.length > 1024) {
       res.status(400).json({ success: false, message: 'A valid email and password are required' });
       return;
     }
@@ -211,8 +266,9 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
 export const verifyEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { email: rawEmail, code } = req.body;
+    const { email: rawEmail, code } = req.body as Record<string, unknown>;
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : rawEmail;
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['email', 'code'], res, 'verification')) return;
 
     if (typeof email !== 'string' || !isValidEmail(email) ||
       typeof code !== 'string' || !/^\d{6}$/.test(code)) {
@@ -266,10 +322,11 @@ export const verifyEmail = async (req: Request, res: Response, next: NextFunctio
 
 export const resendVerificationEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['email'], res, 'verification resend')) return;
     const rawEmail = req.body.email;
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : rawEmail;
 
-    if (!email || !isValidEmail(email)) {
+    if (typeof email !== 'string' || !isValidEmail(email)) {
       res.status(400).json({ success: false, message: 'A valid email address is required' });
       return;
     }
@@ -322,10 +379,11 @@ export const resendVerificationEmail = async (req: Request, res: Response, next:
 
 export const requestPasswordReset = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['email'], res, 'password reset')) return;
     const rawEmail = req.body.email;
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : rawEmail;
 
-    if (!email || !isValidEmail(email)) {
+    if (typeof email !== 'string' || !isValidEmail(email)) {
       res.status(400).json({ success: false, message: 'A valid email address is required' });
       return;
     }
@@ -386,6 +444,7 @@ export const requestPasswordReset = async (req: Request, res: Response, next: Ne
 
 export const resetPassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['email', 'code', 'password'], res, 'password reset')) return;
     const rawEmail = req.body.email;
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : rawEmail;
     const { code, password } = req.body;
@@ -396,9 +455,13 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
       typeof code !== 'string' ||
       !/^\d{6}$/.test(code) ||
       typeof password !== 'string' ||
-      password.length < 8
+      password.length > MAX_PASSWORD_LENGTH ||
+      !STRONG_PASSWORD_REGEX.test(password)
     ) {
-      res.status(400).json({ success: false, message: 'A valid email, six-digit reset code and password of at least 8 characters are required' });
+      res.status(400).json({
+        success: false,
+        message: `A valid email, six-digit reset code and password of 8 to ${MAX_PASSWORD_LENGTH} characters with uppercase, lowercase, a number, and a special character are required`,
+      });
       return;
     }
 
@@ -473,9 +536,13 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
 
 export const changePassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['currentPassword', 'newPassword'], res, 'password change')) return;
     const { currentPassword, newPassword } = req.body;
-    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8) {
-      res.status(400).json({ success: false, message: 'Current password and a new password of at least 8 characters are required' });
+    if (
+      typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 1024 ||
+      typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
+      res.status(400).json({ success: false, message: `Enter your current password and a new password of 8 to ${MAX_PASSWORD_LENGTH} characters` });
       return;
     }
 
@@ -531,6 +598,7 @@ export const changePassword = async (req: Request, res: Response, next: NextFunc
 
 export const completeOrganizerPasswordSetup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    if (rejectUnexpectedFields(req.body as Record<string, unknown>, ['email', 'token', 'password'], res, 'password setup')) return;
     const rawEmail = req.body?.email;
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
     const { token, password } = req.body ?? {};
@@ -538,11 +606,11 @@ export const completeOrganizerPasswordSetup = async (req: Request, res: Response
     if (
       !isValidEmail(email) ||
       typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token) ||
-      typeof password !== 'string' || !STRONG_PASSWORD_REGEX.test(password)
+      typeof password !== 'string' || password.length > MAX_PASSWORD_LENGTH || !STRONG_PASSWORD_REGEX.test(password)
     ) {
       res.status(400).json({
         success: false,
-        message: 'A valid setup link and a password of at least 8 characters with uppercase, lowercase, number and special characters are required',
+        message: `A valid setup link and a password of 8 to ${MAX_PASSWORD_LENGTH} characters with uppercase, lowercase, number and special characters are required`,
       });
       return;
     }

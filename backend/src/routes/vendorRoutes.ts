@@ -18,6 +18,7 @@ import {
 import { prisma } from '../lib/prisma';
 import { VENDOR_INVOICE_TAX_RATE } from '../services/vendorPricing';
 import { validateUuidParam } from '../middleware/requestValidation';
+import { isValidCipcRegistrationNumber } from '../utils/cipcRegistration';
 
 const router = Router();
 router.param('id', validateUuidParam);
@@ -156,8 +157,8 @@ function validateProfile(body: unknown, requireComplete = false): { data?: Vendo
 	}
 	if (requireComplete && businessType.length < 2) errors.businessType = 'Enter a business type or category';
 	if (requireComplete && businessAddress.length < 5) errors.businessAddress = 'Enter a business address';
-	if (businessRegistrationNumber && !/^\d{4}\/\d{6}\/\d{2}$/.test(businessRegistrationNumber)) {
-		errors.businessRegistrationNumber = 'Use the format 2020/123456/07';
+	if (!isValidCipcRegistrationNumber(businessRegistrationNumber)) {
+		errors.businessRegistrationNumber = 'The year must be less than the current year, and the final two digits must be a month from 01 to 12.';
 	}
 	if ((contactPerson.length > 0 && contactPerson.length < 2) || (requireComplete && contactPerson.length < 2)) {
 		errors.contactPerson = 'Enter a contact person';

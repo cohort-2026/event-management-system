@@ -227,6 +227,10 @@ export default function VendorApplications() {
     const reason = rejectionReasons[applicationId]?.trim() ?? '';
     setError('');
     setNotice('');
+    if (reason.length < 5 || reason.length > 1000) {
+      setError('Enter a rejection reason between 5 and 1000 characters.');
+      return;
+    }
     setRejectingId(applicationId);
     try {
       await rejectApplication(applicationId, reason);

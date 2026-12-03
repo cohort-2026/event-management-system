@@ -6,14 +6,7 @@ import Button from '@/components/legacy/Button';
 import Input from '@/components/legacy/Input';
 import { setupOrganizerPassword } from '@/services/organizerService';
 import { ShieldCheck } from 'lucide-react';
-
-const PASSWORD_RULES = [
-  { label: 'At least 8 characters', test: (value: string) => value.length >= 8 },
-  { label: 'One uppercase letter', test: (value: string) => /[A-Z]/.test(value) },
-  { label: 'One lowercase letter', test: (value: string) => /[a-z]/.test(value) },
-  { label: 'One number', test: (value: string) => /\d/.test(value) },
-  { label: 'One special character', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
-];
+import { isStrongPassword, isValidEmailAddress, PASSWORD_RULES } from '@/utils/formValidation';
 
 export default function SetupPassword() {
   const [searchParams] = useSearchParams();
@@ -23,6 +16,7 @@ export default function SetupPassword() {
   const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? '';
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirmPassword?: string }>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -30,18 +24,16 @@ export default function SetupPassword() {
     event.preventDefault();
     setError('');
 
-    if (!email || !token) {
+    if (!isValidEmailAddress(email) || !/^[a-f0-9]{64}$/i.test(token)) {
       setError('This password setup link is incomplete. Ask your administrator for a new invitation.');
       return;
     }
-    if (!PASSWORD_RULES.every(rule => rule.test(password))) {
-      setError('Choose a password that meets all the listed requirements.');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('The passwords do not match.');
-      return;
-    }
+    const errors: typeof fieldErrors = {};
+    if (!isStrongPassword(password)) errors.password = 'Choose a password that meets all the listed requirements.';
+    if (!confirmPassword) errors.confirmPassword = 'Confirm your password.';
+    else if (password !== confirmPassword) errors.confirmPassword = 'The passwords do not match.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
     setSaving(true);
     try {
@@ -64,9 +56,9 @@ export default function SetupPassword() {
       {error && <p role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800">{error}</p>}
       <form className="space-y-4" onSubmit={handleSubmit}>
         <Input label="Email" type="email" value={email} disabled />
-        <Input label="Password" type="password" autoComplete="new-password" showPasswordToggle value={password} onChange={event => setPassword(event.target.value)} required />
-        <Input label="Confirm password" type="password" autoComplete="new-password" showPasswordToggle value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required />
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-neutral-600">
+        <Input label="Password" type="password" autoComplete="new-password" showPasswordToggle value={password} onChange={event => { setPassword(event.target.value); setFieldErrors(current => ({ ...current, password: undefined, confirmPassword: confirmPassword && confirmPassword !== event.target.value ? 'The passwords do not match.' : undefined })); }} error={fieldErrors.password} required minLength={8} maxLength={128} aria-describedby="setup-password-rules" />
+        <Input label="Confirm password" type="password" autoComplete="new-password" showPasswordToggle value={confirmPassword} onChange={event => { setConfirmPassword(event.target.value); setFieldErrors(current => ({ ...current, confirmPassword: event.target.value && event.target.value !== password ? 'The passwords do not match.' : undefined })); }} error={fieldErrors.confirmPassword} required minLength={8} maxLength={128} />
+        <ul id="setup-password-rules" className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-neutral-600">
           {PASSWORD_RULES.map(rule => <li key={rule.label}>{rule.label}</li>)}
         </ul>
         <Button type="submit" loading={saving} className="h-10 w-full !bg-gradient-to-r !from-rose-600 !to-orange-500 !text-white hover:!brightness-105">Activate account</Button>

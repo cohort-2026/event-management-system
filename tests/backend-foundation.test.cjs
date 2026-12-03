@@ -7,6 +7,7 @@ const app = require('../backend/dist/app').default;
 const { disconnectPrisma } = require('../backend/dist/lib/prisma');
 const { requireRole } = require('../backend/dist/middleware/auth');
 const { errorHandler } = require('../backend/dist/middleware/errorHandler');
+const { isValidCipcRegistrationNumber } = require('../backend/dist/utils/cipcRegistration');
 
 let server;
 let baseUrl;
@@ -30,6 +31,16 @@ test.after(async () => {
 });
 
 const request = (path, options) => fetch(`${baseUrl}${path}`, options);
+
+test('CIPC registration numbers require a year before the current year and a month from 01 to 12', () => {
+  assert.equal(isValidCipcRegistrationNumber('2020/123456/07', 2026), true);
+  assert.equal(isValidCipcRegistrationNumber('2025/123456/07', 2026), true);
+  assert.equal(isValidCipcRegistrationNumber('2026/123456/07', 2026), false);
+  assert.equal(isValidCipcRegistrationNumber('2027/123456/07', 2026), false);
+  assert.equal(isValidCipcRegistrationNumber('2020/123456/00', 2026), false);
+  assert.equal(isValidCipcRegistrationNumber('2020/123456/13', 2026), false);
+  assert.equal(isValidCipcRegistrationNumber('', 2026), false);
+});
 
 test('authentication rejects missing and invalid cookie tokens', async () => {
   const missing = await request('/api/auth/me');
@@ -105,6 +116,33 @@ test('request validation rejects malformed JSON, UUIDs, and pagination', async (
     body: JSON.stringify({ email: 'not-an-email', password: 'anything' }),
   });
   assert.equal(invalidEmail.status, 400);
+});
+
+test('authentication validation rejects unsupported fields and invalid organizer contact data', async () => {
+  const headers = { 'Content-Type': 'application/json' };
+  const unsupportedLoginField = await request('/api/auth/login', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email: 'person@example.com', password: 'anything', role: 'ADMIN' }),
+  });
+  assert.equal(unsupportedLoginField.status, 400);
+  assert.match((await unsupportedLoginField.json()).message, /unsupported fields/i);
+
+  const invalidOrganizerPhone = await request('/api/auth/register', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      firstname: 'Test',
+      lastname: 'Organizer',
+      email: 'invalid-phone@example.com',
+      password: 'ValidPass1!',
+      role: 'ORGANIZER',
+      organizationName: 'Test Organization',
+      phone: 'not-a-phone-number',
+    }),
+  });
+  assert.equal(invalidOrganizerPhone.status, 400);
+  assert.equal((await invalidOrganizerPhone.json()).errors[0].field, 'phone');
 });
 
 test('CSRF origin guard blocks foreign origins and allows the configured frontend', async () => {

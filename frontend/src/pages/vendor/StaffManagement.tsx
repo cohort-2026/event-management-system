@@ -8,6 +8,7 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import { addStaffMember, getMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
 import type { VendorApplication, VendorStaffWithEvent } from '@/types/vendor';
+import { isValidEmailAddress } from '@/utils/formValidation';
 
 export default function StaffManagement() {
   const { id: routeApplicationId } = useParams<{ id: string }>();
@@ -227,6 +228,7 @@ function AddStaffForm({
   const [email, setEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string }>({});
   const [message, setMessage] = useState('');
 
   if (remainingPasses <= 0) {
@@ -244,12 +246,17 @@ function AddStaffForm({
     const trimmedEmail = email.trim();
     setError('');
     setMessage('');
+    const errors: typeof fieldErrors = {};
     if (trimmedName.length < 2) {
-      setError('Enter a staff name of at least 2 characters.');
-      return;
+      errors.name = 'Enter a staff name of at least 2 characters.';
+    } else if (trimmedName.length > 120) {
+      errors.name = 'Use 120 characters or fewer.';
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Enter a valid staff email address.');
+    if (!isValidEmailAddress(trimmedEmail)) {
+      errors.email = 'Enter a valid staff email address (254 characters or fewer).';
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
@@ -275,11 +282,13 @@ function AddStaffForm({
       <p className="text-[11px] text-[#555]">{remainingPasses} pass{remainingPasses === 1 ? '' : 'es'} remaining.</p>
       <label className="block text-[12px] font-semibold text-[#444]">
         Name
-        <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        <input required maxLength={120} value={name} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? 'staff-name-error' : undefined} onChange={event => { setName(event.target.value); setFieldErrors(current => ({ ...current, name: undefined })); }} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        {fieldErrors.name && <span id="staff-name-error" role="alert" className="mt-1 block text-[11px] text-rose-700">{fieldErrors.name}</span>}
       </label>
       <label className="block text-[12px] font-semibold text-[#444]">
         Email
-        <input required type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        <input required type="email" maxLength={254} value={email} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? 'staff-email-error' : undefined} onChange={event => { setEmail(event.target.value); setFieldErrors(current => ({ ...current, email: undefined })); }} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        {fieldErrors.email && <span id="staff-email-error" role="alert" className="mt-1 block text-[11px] text-rose-700">{fieldErrors.email}</span>}
       </label>
       {error && <p role="alert" className="text-[12px] text-rose-700">{error}</p>}
       {message && <p role="status" className="text-[12px] text-emerald-700">{message}</p>}
