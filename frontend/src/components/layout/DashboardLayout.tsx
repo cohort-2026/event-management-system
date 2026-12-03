@@ -12,7 +12,7 @@ export default function DashboardLayout({ role, items, profileTo, accountSubtitl
 }) {
   return (
     <DashboardNavigationProvider>
-      <div className="dashboard-design flex min-h-dvh bg-[#f7f7f6] text-neutral-900">
+      <div className="dashboard-design flex min-h-dvh bg-neutral-100 text-neutral-950">
         <RoleSidebar role={role} items={items} profileTo={profileTo} accountSubtitle={accountSubtitle}>{sidebarContent}</RoleSidebar>
         <div className="min-w-0 flex-1">{children}</div>
       </div>

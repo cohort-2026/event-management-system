@@ -34,14 +34,14 @@ export default function OrganizerTopBar({
       <DashboardMenuButton />
       {showTitle && (
         <div className="min-w-0 flex-1">
-          {title && <Title className={`block truncate ${subtitle ? 'text-4xl font-bold' : titleAsHeading ? 'text-2xl font-bold sm:text-3xl' : 'text-sm font-semibold'}`}>{title}</Title>}
+          {title && <Title className={`block truncate ${subtitle ? 'font-heading text-xl font-bold sm:text-2xl' : titleAsHeading ? 'font-heading text-2xl font-bold sm:text-3xl' : 'text-sm font-semibold'}`}>{title}</Title>}
           {subtitle && <span className="mt-1 block text-sm text-neutral-500">{subtitle}</span>}
         </div>
       )}
       {heading && (
         <div className="min-w-0 flex-1">
-          <div className={`whitespace-pre-line font-bold ${compactHeading ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'}`}>{heading}</div>
-          {headingDetail && <span className="block text-sm font-bold">{headingDetail}</span>}
+          <div className={`whitespace-pre-line font-heading font-bold text-neutral-950 ${compactHeading ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'}`}>{heading}</div>
+          {headingDetail && <span className="block text-sm font-normal text-neutral-600">{headingDetail}</span>}
         </div>
       )}
       <div className="ml-auto flex min-w-0 w-full flex-wrap items-center justify-end gap-3 sm:w-auto">

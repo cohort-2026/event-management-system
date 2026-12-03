@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import AttendeeLayout from '@/components/attendee/AttendeeLayout';
-import EventArtwork from '@/components/attendee/EventArtwork';
+import PublicEventCover from '@/components/app/PublicEventCover';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import PageWrapper from '@/components/layout/PageWrapper';
@@ -240,13 +240,14 @@ export default function EventDetail() {
   return (
     <AttendeeLayout mainClassName="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8">
       <div className="grid items-start gap-5 lg:grid-cols-[242px_minmax(250px,1fr)_238px]">
+        <PublicEventCover
+          title={event.title}
+          category={event.category}
+          imageUrl={event.bannerImageUrl}
+          showTitle={false}
+          className="col-span-full h-48 rounded-2xl shadow-sm sm:h-64 lg:h-72"
+        />
         <aside className="space-y-4">
-          <EventArtwork
-            title={event.title}
-            category={event.category}
-            bannerImageUrl={event.bannerImageUrl}
-            className="aspect-square rounded-2xl shadow-sm"
-          />
           <section className="rounded-xl border border-neutral-200 bg-white p-4">
             <p className="text-[10px] text-neutral-500">Hosted by</p>
             <p className="mt-1 text-sm font-bold text-neutral-950">
@@ -271,7 +272,7 @@ export default function EventDetail() {
             <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-medium text-rose-700">
               {event.category} · {event.eventType === 'IN_PERSON' ? 'In person' : event.eventType === 'HYBRID' ? 'Hybrid' : 'Online'}
             </span>
-            <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-neutral-950 sm:text-4xl">{event.title}</h1>
+            <h1 className="font-heading mt-3 text-3xl font-extrabold leading-tight tracking-tight text-[#0c0a09] sm:text-4xl">{event.title}</h1>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

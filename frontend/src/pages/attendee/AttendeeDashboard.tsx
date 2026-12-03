@@ -11,6 +11,7 @@ import { getMyTickets } from '@/services/ticketService';
 import type { Booking } from '@/types/booking';
 import type { Event } from '@/types/event';
 import type { Ticket } from '@/types/ticket';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { cancelWaitlist, claimWaitlistOffer, getMyWaitlists } from '@/services/waitlistService';
 import type { WaitlistEntry } from '@/types/waitlist';
 
@@ -21,17 +22,17 @@ const knownCategories = ['Networking', 'Workshop', 'Training'];
 const hiddenCategories = ['technology', 'company activity'];
 
 const eventArts: Record<string, EventArt> = {
-  technology: { background: 'linear-gradient(115deg, #ed174c 0%, #ff6417 100%)' },
-  networking: { background: 'linear-gradient(115deg, #ff8900 0%, #e91e42 100%)' },
-  training: { background: 'linear-gradient(115deg, #079b6d 0%, #078f92 100%)' },
+  technology: { background: 'linear-gradient(115deg, #292524 0%, #f97316 100%)' },
+  networking: { background: 'linear-gradient(115deg, #fb923c 0%, #e11d48 100%)' },
+  training: { background: 'linear-gradient(115deg, #57534e 0%, #fb7185 100%)' },
   workshop: {
-    background: 'repeating-radial-gradient(circle at 25% 60%, rgba(255,255,255,.20) 0 2px, transparent 2px 10px), linear-gradient(115deg, #9226c8 0%, #ed2b91 100%)',
+    background: 'repeating-radial-gradient(circle at 25% 60%, rgba(255,255,255,.20) 0 2px, transparent 2px 10px), linear-gradient(115deg, #be123c 0%, #fb923c 100%)',
   },
   'company activity': { background: 'linear-gradient(180deg, #22201f 0%, #393533 100%)', sun: true },
   online: {
-    background: 'repeating-linear-gradient(135deg, rgba(255,255,255,.11) 0 7px, transparent 7px 17px), linear-gradient(115deg, #1388e9 0%, #6259ec 100%)',
+    background: 'repeating-linear-gradient(135deg, rgba(255,255,255,.11) 0 7px, transparent 7px 17px), linear-gradient(115deg, #44403c 0%, #e11d48 100%)',
   },
-  default: { background: 'linear-gradient(115deg, #d52d54 0%, #fb6b36 100%)' },
+  default: { background: 'linear-gradient(115deg, #be123c 0%, #f97316 100%)' },
 };
 
 function getEventDate(event: Event): Date | null {
@@ -66,10 +67,10 @@ function formatAmount(amount: number): string {
   return `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}`;
 }
 
-const attendeeButtonHoverClass = 'transition-all duration-150 hover:-translate-y-0.5 hover:bg-[radial-gradient(ellipse_at_70%_15%,#9d174d_0%,#3b0b20_48%,#050505_100%)] hover:text-white hover:shadow-[0_4px_14px_rgba(157,23,77,0.4)] active:translate-y-0';
+const attendeeButtonHoverClass = 'transition-all duration-150 hover:-translate-y-0.5 hover:bg-brand-700 hover:text-white hover:shadow-md active:translate-y-0';
 
 function filterButtonClass(active: boolean) {
-  return `inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 hover:border-[#9d174d] ${attendeeButtonHoverClass} ${
+  return `inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 hover:border-brand-500 ${attendeeButtonHoverClass} ${
     active
       ? 'border-neutral-950 bg-neutral-950 text-white'
       : 'border-neutral-200 bg-white text-neutral-700'
@@ -233,10 +234,11 @@ export default function AttendeeDashboard() {
     : undefined;
 
   return (
-    <AttendeeLayout mainClassName="mx-auto max-w-[1440px] space-y-5 px-3 py-5 sm:px-5 sm:py-7">
+    <AttendeeLayout mainClassName="mx-auto max-w-[1440px] space-y-7 px-4 py-6 font-sans sm:px-6 sm:py-8">
       <section>
         <div className="mb-4">
-          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Hi {user?.firstname || 'there'}</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">Attendee overview</p>
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight sm:text-4xl">Hi {user?.firstname || 'there'}</h1>
           <p className="mt-1 text-sm text-neutral-500">
             You have {upcomingBookings.length} upcoming event{upcomingBookings.length === 1 ? '' : 's'}.
           </p>
@@ -249,11 +251,11 @@ export default function AttendeeDashboard() {
         )}
 
         <div className="grid gap-4 lg:grid-cols-[1.25fr_0.85fr]">
-          <section aria-label="Next event" className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
+          <section aria-label="Next event" className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
             {bookingsLoading ? (
               <div className="flex min-h-[230px] justify-center py-16"><Spinner /></div>
             ) : featuredBooking ? (
-              <div className="grid min-h-[230px] md:grid-cols-[136px_1fr]">
+              <div className="grid min-h-[250px] md:grid-cols-[160px_1fr]">
                 <EventArtwork
                   title={featuredBooking.event.title}
                   category={featuredEvent?.category}
@@ -262,12 +264,12 @@ export default function AttendeeDashboard() {
                 />
                 <div className="flex flex-col justify-center p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-rose-600">
+                    <p className="text-xs font-bold uppercase tracking-wide text-brand-700">
                       Up next · {daysUntil(new Date(featuredBooking.event.startTime))} days
                     </p>
-                    <StatusBadge status={featuredBooking.status} paymentStatus={featuredBooking.paymentStatus} />
+                    <BookingStatusBadge status={featuredBooking.status} paymentStatus={featuredBooking.paymentStatus} />
                   </div>
-                  <h2 className="mt-2 text-lg font-extrabold">{featuredBooking.event.title}</h2>
+                  <h2 className="mt-2 font-heading text-xl font-bold">{featuredBooking.event.title}</h2>
                   <p className="mt-1 text-xs text-neutral-600">
                     {new Date(featuredBooking.event.startTime).toLocaleDateString('en-ZA', {
                       weekday: 'short',
@@ -291,19 +293,19 @@ export default function AttendeeDashboard() {
                       <>
                         <Link
                           to={`/attendee/tickets/${featuredTicket.id}`}
-                          className={`rounded-md bg-neutral-950 px-3 py-2 text-xs font-semibold text-white ${attendeeButtonHoverClass}`}
+                          className={`rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-semibold text-white ${attendeeButtonHoverClass}`}
                         >
                           {featuredBooking.tickets.length > 1 ? 'Open ticket 1' : 'Open ticket'}
                         </Link>
                         {featuredBooking.tickets.length > 1 && (
-                          <Link to="/attendee/tickets" className="text-xs font-semibold text-rose-700 hover:text-rose-800">
+                          <Link to="/attendee/tickets" className="text-sm font-semibold text-brand-700 hover:text-brand-800">
                             View all {featuredBooking.tickets.length} tickets
                           </Link>
                         )}
                       </>
                     )}
                     {!featuredTicket && featuredBooking.paymentStatus === 'PENDING' && (
-                      <Link to="/attendee/bookings" className={`rounded-md bg-neutral-950 px-3 py-2 text-xs font-semibold text-white ${attendeeButtonHoverClass}`}>
+                      <Link to="/attendee/bookings" className={`rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-semibold text-white ${attendeeButtonHoverClass}`}>
                         Complete booking
                       </Link>
                     )}
@@ -315,17 +317,17 @@ export default function AttendeeDashboard() {
               </div>
             ) : (
               <div className="flex min-h-[230px] flex-col items-center justify-center px-6 text-center">
-                <p className="font-semibold text-neutral-800">No upcoming bookings yet</p>
+                <p className="font-heading text-lg font-bold text-neutral-900">No upcoming bookings yet</p>
                 <p className="mt-1 text-sm text-neutral-500">Find an event and your ticket will appear here.</p>
-                <a href="#discover-events" className="mt-3 text-sm font-semibold text-rose-700">Discover events</a>
+                <a href="#discover-events" className="mt-3 text-sm font-semibold text-brand-700">Discover events</a>
               </div>
             )}
           </section>
 
-          <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="upcoming-title">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="upcoming-title">
             <div className="mb-3 flex items-center justify-between">
-              <h2 id="upcoming-title" className="text-sm font-bold">Upcoming</h2>
-              <Link to="/attendee/bookings" className="text-[10px] font-semibold text-rose-700 hover:text-rose-800">
+              <h2 id="upcoming-title" className="font-heading text-lg font-bold">Upcoming</h2>
+              <Link to="/attendee/bookings" className="text-xs font-semibold text-brand-700 hover:text-brand-800">
                 All bookings →
               </Link>
             </div>
@@ -337,7 +339,7 @@ export default function AttendeeDashboard() {
                   <li key={booking.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <DateTile date={new Date(booking.event.startTime)} />
                     <div className="min-w-0 flex-1">
-                      <Link to={`/events/${booking.eventId}`} className="block truncate text-xs font-semibold text-neutral-900 hover:text-rose-700">
+                      <Link to={`/events/${booking.eventId}`} className="block truncate text-xs font-semibold text-neutral-900 hover:text-brand-700">
                         {booking.event.title}
                       </Link>
                       <p className="mt-0.5 truncate text-[10px] text-neutral-500">
@@ -346,7 +348,7 @@ export default function AttendeeDashboard() {
                         {booking.totalAmount === 0 ? 'Free' : formatAmount(booking.totalAmount)}
                       </p>
                     </div>
-                    <StatusBadge status={booking.status} paymentStatus={booking.paymentStatus} />
+                    <BookingStatusBadge status={booking.status} paymentStatus={booking.paymentStatus} />
                   </li>
                 ))}
               </ul>
@@ -357,8 +359,8 @@ export default function AttendeeDashboard() {
         </div>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.25fr]">
-          <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="mb-3 text-sm font-bold">Past events</h2>
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="mb-4 font-heading text-lg font-bold">Past events</h2>
             {bookingsLoading ? (
               <div className="flex justify-center py-6"><Spinner /></div>
             ) : pastBookings.length ? (
@@ -368,7 +370,7 @@ export default function AttendeeDashboard() {
                   return (
                     <li key={booking.id} className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <Link to={`/events/${booking.eventId}`} className="block truncate text-xs font-semibold hover:text-rose-700">
+                        <Link to={`/events/${booking.eventId}`} className="block truncate text-xs font-semibold hover:text-brand-700">
                           {booking.event.title}
                         </Link>
                         <p className="mt-0.5 text-[10px] text-neutral-500">
@@ -377,9 +379,7 @@ export default function AttendeeDashboard() {
                           {booking.event.venue}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-violet-50 px-2 py-1 text-[9px] font-semibold text-violet-700">
-                        {wasCheckedIn ? 'Checked in' : booking.status === 'CANCELLED' ? 'Cancelled' : 'Missed'}
-                      </span>
+                      <StatusBadge status={wasCheckedIn ? 'USED' : booking.status === 'CANCELLED' ? 'CANCELLED' : 'INACTIVE'} context={wasCheckedIn ? 'ticket' : 'booking'} label={wasCheckedIn ? 'Checked in' : booking.status === 'CANCELLED' ? 'Cancelled' : 'Missed'} className="shrink-0 text-[10px]" />
                     </li>
                   );
                 })}
@@ -389,13 +389,13 @@ export default function AttendeeDashboard() {
             )}
           </section>
 
-          <section aria-labelledby="discover-events" className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+          <section aria-labelledby="discover-events" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 id="discover-events" className="text-sm font-bold">You might like</h2>
+                <h2 id="discover-events" className="font-heading text-lg font-bold">You might like</h2>
                 <p className="mt-0.5 text-[10px] text-neutral-500">Find your next event</p>
               </div>
-              <Link to="/events" className="text-[10px] font-semibold text-rose-700 hover:text-rose-800">Browse all events →</Link>
+              <Link to="/events" className="text-xs font-semibold text-brand-700 hover:text-brand-800">Browse all events →</Link>
             </div>
             {loading ? (
               <div className="flex justify-center py-8"><Spinner /></div>
@@ -420,29 +420,29 @@ export default function AttendeeDashboard() {
         </div>
       </section>
 
-      <section aria-labelledby="my-waitlists" className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+      <section aria-labelledby="my-waitlists" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-3 flex items-center justify-between">
-          <div><h2 id="my-waitlists" className="text-sm font-bold">My Waitlists</h2><p className="mt-1 text-[10px] text-neutral-500">Your place in sold out ticket queues</p></div>
-          <Link to="/events" className="text-[10px] font-semibold text-rose-700">Browse events</Link>
+          <div><h2 id="my-waitlists" className="font-heading text-lg font-bold">My Waitlists</h2><p className="mt-1 text-sm text-neutral-500">Your place in sold out ticket queues</p></div>
+          <Link to="/events" className="text-xs font-semibold text-brand-700">Browse events</Link>
         </div>
-        {waitlists.length === 0 ? <div className="rounded-lg bg-neutral-50 px-4 py-6 text-center"><p className="text-sm text-neutral-600">You haven&apos;t joined any waitlists yet.</p><Link to="/events" className="mt-2 inline-block text-xs font-semibold text-rose-700">Find published events</Link></div> :
+        {waitlists.length === 0 ? <div className="rounded-xl bg-neutral-50 px-4 py-6 text-center"><p className="text-sm text-neutral-600">You haven&apos;t joined any waitlists yet.</p><Link to="/events" className="mt-2 inline-block text-sm font-semibold text-brand-700">Find published events</Link></div> :
           <ul className="divide-y divide-neutral-100">{waitlists.map(entry => <li key={entry.id} className="flex flex-wrap items-center gap-3 py-3">
             <EventArtwork title={entry.event.title} bannerImageUrl={entry.event.bannerImageUrl} className="h-14 w-14 shrink-0 rounded-lg" />
             <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-neutral-900">{entry.event.title}</p><p className="mt-1 text-[10px] text-neutral-500">{entry.ticketType.name} · {new Date(entry.event.startTime).toLocaleDateString('en-ZA')} · {entry.event.venue}</p></div>
-            <div className="text-right"><p className="text-xs font-bold">{['WAITING', 'OFFERED'].includes(entry.status) ? `#${entry.position}` : entry.status}</p><p className="text-[10px] text-neutral-500">{entry.status.toLowerCase()}</p></div>
-            <div className="flex gap-2"><Link to={`/events/${entry.event.id}`} className="rounded-md border px-2 py-1.5 text-[10px] font-semibold">View Event</Link><button type="button" onClick={() => setSelectedWaitlist(entry)} className="rounded-md border px-2 py-1.5 text-[10px] font-semibold">Details</button>{entry.status === 'OFFERED' && <button type="button" disabled={claimingWaitlistId === entry.id || !entry.expiresAt || new Date(entry.expiresAt) <= new Date()} onClick={() => void claimOffer(entry)} className="rounded-md bg-rose-700 px-2 py-1.5 text-[10px] font-semibold text-white disabled:opacity-50">{claimingWaitlistId === entry.id ? 'Claiming…' : 'Claim Ticket'}</button>}{['WAITING', 'OFFERED'].includes(entry.status) && <button type="button" onClick={() => setPendingLeave(entry)} className="rounded-md border px-2 py-1.5 text-[10px] font-semibold text-rose-700">Leave</button>}</div>
+            <div className="flex items-center gap-2"><span className="text-xs font-semibold text-neutral-700">{['WAITING', 'OFFERED'].includes(entry.status) ? `#${entry.position}` : ''}</span><StatusBadge status={entry.status} context="application" /></div>
+            <div className="flex flex-wrap gap-2"><Link to={`/events/${entry.event.id}`} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">View Event</Link><button type="button" onClick={() => setSelectedWaitlist(entry)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">Details</button>{entry.status === 'OFFERED' && <button type="button" disabled={claimingWaitlistId === entry.id || !entry.expiresAt || new Date(entry.expiresAt) <= new Date()} onClick={() => void claimOffer(entry)} className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{claimingWaitlistId === entry.id ? 'Claiming…' : 'Claim Ticket'}</button>}{['WAITING', 'OFFERED'].includes(entry.status) && <button type="button" onClick={() => setPendingLeave(entry)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">Leave</button>}</div>
           </li>)}</ul>}
       </section>
 
-      {selectedWaitlist && <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/55 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedWaitlist(null); }}><section role="dialog" aria-modal="true" aria-labelledby="waitlist-details-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl"><div className="bg-gradient-to-r from-rose-700 to-orange-500 px-5 py-4 text-white"><p className="text-[10px] font-bold uppercase tracking-widest text-white/80">Attendee dashboard</p><h2 id="waitlist-details-title" className="mt-1 text-lg font-bold">Waitlist details</h2></div><div className="p-5"><p className="text-sm font-semibold text-neutral-900">{selectedWaitlist.event.title}</p><p className="mt-1 text-xs text-neutral-600">{selectedWaitlist.ticketType.name}</p><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-lg bg-neutral-50 p-3"><p className="text-[10px] text-neutral-500">Position</p><p className="mt-1 text-sm font-bold">{['WAITING', 'OFFERED'].includes(selectedWaitlist.status) ? `#${selectedWaitlist.position}` : '—'}</p></div><div className="rounded-lg bg-neutral-50 p-3"><p className="text-[10px] text-neutral-500">Status</p><p className="mt-1 text-sm font-bold capitalize">{selectedWaitlist.status.toLowerCase()}</p></div></div><p className="mt-3 text-xs text-neutral-600">Joined {new Date(selectedWaitlist.createdAt).toLocaleDateString('en-ZA')}</p>{selectedWaitlist.expiresAt && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Offer expires: {new Date(selectedWaitlist.expiresAt).toLocaleString('en-ZA')}</p>}{selectedWaitlist.booking && <p className="mt-2 text-xs text-emerald-700">Booking reference: {selectedWaitlist.booking.reference}</p>}<p className="mt-4 rounded-lg border border-neutral-200 p-3 text-xs leading-relaxed text-neutral-600">{selectedWaitlist.status === 'OFFERED' ? 'A ticket is reserved for you. Claim it before the expiry time.' : selectedWaitlist.status === 'CLAIMED' ? 'You have claimed this waitlist offer.' : selectedWaitlist.status === 'EXPIRED' ? 'This offer has expired.' : 'If a ticket becomes available, you may receive a time-limited offer.'}</p>{selectedWaitlist.status === 'OFFERED' && <button type="button" disabled={claimingWaitlistId === selectedWaitlist.id} onClick={() => void claimOffer(selectedWaitlist)} className="mt-3 w-full rounded-lg bg-rose-700 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{claimingWaitlistId === selectedWaitlist.id ? 'Claiming…' : 'Claim Ticket'}</button>}<button type="button" onClick={() => setSelectedWaitlist(null)} className="mt-5 w-full rounded-lg bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800">Close</button></div></section></div>}
+      {selectedWaitlist && <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/55 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedWaitlist(null); }}><section role="dialog" aria-modal="true" aria-labelledby="waitlist-details-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl"><div className="bg-gradient-to-r from-neutral-950 to-brand-700 px-5 py-4 text-white"><p className="text-[10px] font-bold uppercase tracking-widest text-white/80">Attendee dashboard</p><h2 id="waitlist-details-title" className="mt-1 font-heading text-lg font-bold">Waitlist details</h2></div><div className="p-5"><p className="text-sm font-semibold text-neutral-900">{selectedWaitlist.event.title}</p><p className="mt-1 text-xs text-neutral-600">{selectedWaitlist.ticketType.name}</p><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-lg bg-neutral-50 p-3"><p className="text-[10px] text-neutral-500">Position</p><p className="mt-1 text-sm font-bold">{['WAITING', 'OFFERED'].includes(selectedWaitlist.status) ? `#${selectedWaitlist.position}` : '—'}</p></div><div className="rounded-lg bg-neutral-50 p-3"><p className="text-[10px] text-neutral-500">Status</p><div className="mt-1"><StatusBadge status={selectedWaitlist.status} context="application" /></div></div></div><p className="mt-3 text-xs text-neutral-600">Joined {new Date(selectedWaitlist.createdAt).toLocaleDateString('en-ZA')}</p>{selectedWaitlist.expiresAt && <p className="mt-2 rounded-lg bg-brand-50 p-3 text-xs text-brand-900">Offer expires: {new Date(selectedWaitlist.expiresAt).toLocaleString('en-ZA')}</p>}{selectedWaitlist.booking && <p className="mt-2 text-xs text-neutral-600">Booking reference: {selectedWaitlist.booking.reference}</p>}<p className="mt-4 rounded-lg border border-neutral-200 p-3 text-xs leading-relaxed text-neutral-600">{selectedWaitlist.status === 'OFFERED' ? 'A ticket is reserved for you. Claim it before the expiry time.' : selectedWaitlist.status === 'CLAIMED' ? 'You have claimed this waitlist offer.' : selectedWaitlist.status === 'EXPIRED' ? 'This offer has expired.' : 'If a ticket becomes available, you may receive a time-limited offer.'}</p>{selectedWaitlist.status === 'OFFERED' && <button type="button" disabled={claimingWaitlistId === selectedWaitlist.id} onClick={() => void claimOffer(selectedWaitlist)} className="mt-3 w-full rounded-lg bg-brand-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{claimingWaitlistId === selectedWaitlist.id ? 'Claiming…' : 'Claim Ticket'}</button>}<button type="button" onClick={() => setSelectedWaitlist(null)} className="mt-5 w-full rounded-lg bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800">Close</button></div></section></div>}
 
       {pendingLeave && <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/55 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !leavingWaitlist) setPendingLeave(null); }}><section role="dialog" aria-modal="true" aria-labelledby="leave-waitlist-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl"><div className="px-5 pt-5"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-700" aria-hidden="true">!</span><h2 id="leave-waitlist-title" className="mt-3 text-lg font-bold text-neutral-950">Leave this waitlist?</h2><p className="mt-2 text-sm text-neutral-600">You will leave the <span className="font-semibold text-neutral-900">{pendingLeave.ticketType.name}</span> waitlist for <span className="font-semibold text-neutral-900">{pendingLeave.event.title}</span>. You can join again later if registration remains open.</p><p className="mt-3 text-xs text-neutral-500">Your current place will be released.</p></div><div className="mt-5 flex flex-col-reverse gap-2 border-t border-neutral-100 bg-neutral-50 px-5 py-4 sm:flex-row sm:justify-end"><button type="button" disabled={leavingWaitlist} onClick={() => setPendingLeave(null)} className="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50">Keep my place</button><button type="button" disabled={leavingWaitlist} onClick={() => void leaveWaitlist()} className="rounded-lg bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:cursor-wait disabled:opacity-60">{leavingWaitlist ? 'Leaving…' : 'Leave waitlist'}</button></div></section></div>}
 
       <section id="event-search" className="rounded-xl border border-neutral-200 bg-white px-4 py-5 shadow-sm sm:px-7 sm:py-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">Discover events</h2>
-            <p className="mt-1 text-xs text-neutral-500">Search and filter upcoming events around you.</p>
+            <h2 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">Discover events</h2>
+            <p className="mt-1 text-sm text-neutral-500">Search and filter upcoming events around you.</p>
           </div>
           <p className="text-xs text-neutral-500" aria-live="polite">
             {filteredEvents.length} upcoming event{filteredEvents.length === 1 ? '' : 's'}
@@ -612,7 +612,7 @@ function DateTile({ date }: { date: Date }) {
   );
 }
 
-function StatusBadge({ status, paymentStatus }: Pick<Booking, 'status' | 'paymentStatus'>) {
+function BookingStatusBadge({ status, paymentStatus }: Pick<Booking, 'status' | 'paymentStatus'>) {
   const label = status === 'CANCELLED'
     ? 'Cancelled'
     : paymentStatus === 'PENDING'
@@ -620,12 +620,9 @@ function StatusBadge({ status, paymentStatus }: Pick<Booking, 'status' | 'paymen
       : status === 'CONFIRMED'
         ? 'Confirmed'
         : 'Pending';
-  const style = status === 'CANCELLED'
-    ? 'bg-neutral-100 text-neutral-600'
-    : paymentStatus === 'PENDING'
-      ? 'bg-amber-50 text-amber-700'
-      : 'bg-emerald-50 text-emerald-700';
-  return <span className={`shrink-0 rounded-full border border-current/20 px-2 py-0.5 text-[9px] font-semibold ${style}`}>{label}</span>;
+  const badgeStatus = status === 'CANCELLED' ? status : paymentStatus === 'PENDING' ? 'PENDING' : status;
+  const context = paymentStatus === 'PENDING' ? 'payment' : 'booking';
+  return <StatusBadge status={badgeStatus} context={context} label={label} className="shrink-0 text-[9px]" />;
 }
 
 function SearchIcon({ className }: { className: string }) {

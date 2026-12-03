@@ -122,23 +122,23 @@ function PublicAttendeeLayout({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] text-neutral-900 md:flex-row">
-      <aside className="attendee-sidebar hidden w-full shrink-0 flex-col border-b border-neutral-200 bg-white md:fixed md:inset-y-0 md:left-0 md:flex md:h-dvh md:w-[220px] md:overflow-y-auto md:border-b-0 md:border-r">
+    <div className="flex min-h-screen flex-col bg-neutral-100 text-neutral-900 md:flex-row">
+      <aside className="hidden w-full shrink-0 flex-col border-b border-neutral-200 bg-white md:fixed md:inset-y-0 md:left-0 md:flex md:h-dvh md:w-60 md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex h-16 items-center gap-2.5 border-b border-neutral-200 px-4">
           <img src="/attendee-dashboard-logo.png" alt="" className="h-10 w-10 shrink-0 rounded-lg object-contain" />
-          <span className="text-base font-bold tracking-tight text-black">EventMS</span>
+          <span className="font-heading text-lg font-bold tracking-tight text-neutral-950">EventMS</span>
         </div>
 
-        <p className="px-4 pb-2 pt-4 text-[10px] font-medium uppercase tracking-wider text-black">Attendee</p>
-        <nav aria-label="Attendee" className="flex flex-col gap-0.5 px-2.5">
+        <p className="px-4 pb-2 pt-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Attendee</p>
+        <nav aria-label="Attendee" className="flex flex-col gap-1 px-2.5">
           {navItems.map(item => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] transition-colors ${
-                  isActive ? 'bg-red-50 font-semibold text-black' : 'attendee-nav-hover text-black'
+                `flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${
+                  isActive ? 'bg-brand-50 font-semibold text-brand-800' : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950'
                 }`
               }
             >
@@ -149,35 +149,29 @@ function PublicAttendeeLayout({
         </nav>
 
         <div className="mt-auto flex flex-col gap-2 p-2.5">
-          <div className="attendee-nav-hover attendee-profile flex items-center gap-2.5 rounded-lg border border-neutral-200 p-2 transition-colors">
+          <div className="flex items-center gap-2.5 rounded-lg border border-neutral-200 p-2 transition-colors hover:bg-neutral-50">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
               {initials}
             </span>
             <div className="min-w-0">
-              <p className="truncate               text-xs font-semibold text-black">
+              <p className="truncate text-xs font-semibold text-neutral-900">
                 {user ? `${user.firstname} ${user.lastname}` : 'Attendee'}
               </p>
-                            <p className="truncate text-[10px] text-black">{user?.email ?? 'Attendee'}</p>
+              <p className="truncate text-[10px] text-neutral-500">{user?.email ?? 'Attendee'}</p>
             </div>
           </div>
           <button
             type="button"
             disabled={loggingOut}
             onClick={() => void handleLogout()}
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 80% 15%, #9b1b3a 0%, rgba(155,27,58,0.55) 35%, transparent 70%),' +
-                'linear-gradient(to right, transparent calc(50% - 0.5px), rgba(192,49,79,0.35) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),' +
-                'linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(192,49,79,0.35) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px))',
-            }}
-            className="flex items-center justify-center gap-2 rounded-xl bg-black px-3 py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 disabled:cursor-wait disabled:opacity-60"
           >
             {loggingOut ? 'Logging out…' : 'Logout'}
           </button>
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 md:ml-[220px]">
+      <div className="min-w-0 flex-1 md:ml-60">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-neutral-200 bg-white px-3 sm:px-6">
           <button
             type="button"
@@ -193,7 +187,7 @@ function PublicAttendeeLayout({
               <svg {...iconProps} className="h-5 w-5"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             )}
           </button>
-          <p style={{ color: '#000', fontWeight: 900 }} className="min-w-0 truncate text-lg font-black leading-none tracking-tight text-black sm:text-3xl">
+          <p className="min-w-0 truncate font-heading text-xl font-bold leading-tight tracking-tight text-neutral-950 sm:text-2xl">
             {greeting}{user?.firstname ? `, ${user.firstname}` : ''}
           </p>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3">
@@ -207,7 +201,7 @@ function PublicAttendeeLayout({
                 onChange={event => setQuery(event.target.value)}
                 placeholder="Search events"
                 aria-label="Search events"
-                className="h-9 w-full rounded-md border border-neutral-200 bg-neutral-50 pl-9 pr-2 text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:border-red-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-100 sm:pr-3"
+                className="h-10 w-full rounded-lg border border-neutral-200 bg-neutral-50 pl-9 pr-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 sm:pr-3"
               />
             </form>
             <NotificationBell compact />

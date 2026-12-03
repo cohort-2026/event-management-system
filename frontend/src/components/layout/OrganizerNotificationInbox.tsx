@@ -12,7 +12,7 @@ export default function OrganizerNotificationInbox() {
   };
 
   return (
-    <section className="organizer-notification-card overflow-hidden rounded-xl border border-black/20 text-[#15100e] shadow-sm" aria-labelledby="inbox-heading">
+    <section className="organizer-notification-card overflow-hidden rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="inbox-heading">
       <div className="flex items-center justify-between gap-3 border-b border-black/20 px-5 py-4">
         <h2 id="inbox-heading" className="font-bold">Inbox ({unreadCount} unread)</h2>
         {unreadCount > 0 && (

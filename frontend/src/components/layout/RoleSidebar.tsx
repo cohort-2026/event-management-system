@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/context/useAuth';
 import { useDashboardNavigation } from '@/components/layout/dashboardNavigationState';
@@ -16,10 +16,23 @@ export interface RoleNavigationItem {
 export function DashboardMenuButton({ className = '' }: { className?: string }) {
   const navigation = useDashboardNavigation();
   if (!navigation) return null;
-  const expanded = navigation.mobileOpen;
+  const expanded = navigation.isDesktop ? !navigation.collapsed : navigation.mobileOpen;
+  const label = navigation.isDesktop
+    ? expanded ? 'Collapse navigation' : 'Expand navigation'
+    : expanded ? 'Close navigation' : 'Open navigation';
   return (
-    <button type="button" onClick={navigation.toggle} aria-label={expanded ? 'Close navigation' : 'Open navigation'} aria-expanded={expanded} aria-controls="role-dashboard-navigation" className={`inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white px-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500 lg:hidden ${className}`}>
-      Menu
+    <button
+      type="button"
+      onClick={navigation.toggle}
+      aria-label={label}
+      title={label}
+      aria-expanded={expanded}
+      aria-controls="role-dashboard-navigation"
+      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 ${className}`}
+    >
+      {navigation.isDesktop
+        ? navigation.collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />
+        : navigation.mobileOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
     </button>
   );
 }
@@ -40,7 +53,7 @@ export default function RoleSidebar({ role, items, profileTo, accountSubtitle, c
   const initials = `${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`.toUpperCase() || 'EM';
   const account = (
     <>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-800">{initials}</span>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">{initials}</span>
       {!collapsed && <span className="min-w-0"><span className="block truncate text-sm font-semibold text-neutral-900">{user ? `${user.firstname} ${user.lastname}` : role}</span><span className="block truncate text-xs text-neutral-500">{accountSubtitle || user?.email || role}</span></span>}
     </>
   );
@@ -66,7 +79,7 @@ export default function RoleSidebar({ role, items, profileTo, accountSubtitle, c
               <NavLink key={item.to} to={item.to} end={item.end} onClick={navigation?.closeMobile} title={collapsed ? item.label : undefined}
                 className={({ isActive }) => {
                   const active = item.isActive ? item.isActive(pathname) : isActive;
-                  return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'bg-orange-50 font-semibold text-orange-800' : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950'}`;
+                  return `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${collapsed ? 'justify-center' : ''} ${active ? 'bg-brand-50 font-semibold text-brand-800' : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950'}`;
                 }}>
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">{item.icon}</span>
                 {!collapsed && <span className="min-w-0 flex-1">{item.label}</span>}

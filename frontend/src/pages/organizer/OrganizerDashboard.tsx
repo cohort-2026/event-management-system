@@ -8,28 +8,16 @@ import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import OrganizerTopBar from '@/components/layout/OrganizerTopBar';
 import OrganizerNotificationInbox from '@/components/layout/OrganizerNotificationInbox';
 import StatCard from '@/components/app/StatCard';
-import Badge from '@/components/legacy/Badge';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { cancelEvent, completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
 import { getOrganizerProfile } from '@/services/organizerService';
 import type { OrganizerProfile } from '@/services/organizerService';
-import type { Event, EventStatus } from '@/types/event';
+import type { Event } from '@/types/event';
 import type { EventRegistration } from '@/services/eventService';
 import type { VendorApplication } from '@/types/vendor';
-import type { BadgeVariant } from '@/components/legacy/Badge';
-
-const statusVariant: Record<EventStatus, BadgeVariant> = {
-  PUBLISHED: 'success',
-  DRAFT: 'default',
-  CANCELLED: 'danger',
-  COMPLETED: 'info',
-};
-
-const statusLabel = (status: EventStatus): string => (
-  status.charAt(0) + status.slice(1).toLowerCase().replace('_', ' ')
-);
 type EventFilter = 'ALL' | 'DRAFT' | 'PUBLISHED' | 'PAST' | 'CANCELLED';
 
 const eventFilters: Array<{ value: EventFilter; label: string }> = [
@@ -116,7 +104,7 @@ function BookingProgress({ event }: { event: Event }) {
         aria-valuenow={progress}
         className="h-2 overflow-hidden rounded-full bg-neutral-200"
       >
-        <div className="h-full rounded-full bg-gradient-to-r from-[#123456] to-orange-500" style={{ width: `${progress}%` }} />
+        <div className="h-full rounded-full bg-gradient-to-r from-brand-600 to-accent-500" style={{ width: `${progress}%` }} />
       </div>
     </div>
   );
@@ -173,27 +161,28 @@ function ProfileActivity() {
 
   if (error) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 px-5 py-4 text-sm font-semibold text-[#15100e]">
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800">
         <span>{error}</span>
         <button type="button" className="font-semibold underline" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
       </div>
     );
   }
-  if (!profile) return <p role="status" className="px-5 py-4 text-sm text-[#15100e]">Loading profile status…</p>;
+  if (!profile) return <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading profile status…</p>;
 
   return (
     <div className="px-5 py-4">
-      <p className={`font-semibold ${profile.profileApprovalStatus === 'APPROVED' ? '!text-emerald-800' : 'text-[#15100e]'}`}>
+      <StatusBadge status={profile.profileApprovalStatus} context="user" />
+      <p className="mt-2 text-sm text-neutral-700">
         {profile.profileApprovalStatus === 'APPROVED'
-          ? 'Organization profile approved'
+          ? 'Your organization profile is approved.'
           : profile.profileApprovalStatus === 'REJECTED'
-            ? 'Organization profile needs changes'
-            : 'Organization profile awaiting approval'}
+            ? 'Your organization profile needs changes.'
+            : 'Your organization profile is awaiting approval.'}
       </p>
       {profile.profileApprovalStatus === 'REJECTED' && profile.profileRejectionReason && (
-        <p className="mt-1 whitespace-pre-line text-sm text-[#15100e]">{profile.profileRejectionReason}</p>
+        <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{profile.profileRejectionReason}</p>
       )}
-      <Link to="/organizer/profile" className="mt-2 inline-block text-sm font-semibold text-[#15100e] underline underline-offset-4">View profile</Link>
+      <Link to="/organizer/profile" className="mt-3 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View profile</Link>
     </div>
   );
 }
@@ -445,7 +434,7 @@ export default function OrganizerDashboard() {
       <div className="flex flex-col lg:flex-row">
         <OrganizerSidebar />
 
-        <section className="min-w-0 flex-1 p-4 sm:p-6">
+        <section className="min-w-0 flex-1 p-5 font-sans sm:p-7">
           {isNotificationsPage ? (
             <DashboardHeader
               title="Notifications"
@@ -461,16 +450,16 @@ export default function OrganizerDashboard() {
               appearance="analytics"
             />
           ) : (
-            <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
+            <div className="sticky top-0 z-30 -mx-5 -mt-5 mb-7 bg-white shadow-sm sm:-mx-7 sm:-mt-7">
               <OrganizerTopBar
                 title="Overview"
                 showTitle={false}
-                heading={<h1>Overview</h1>}
+                heading={<h1 className="font-heading">Overview</h1>}
                 headingDetail={`Good ${greeting}, ${user?.firstname || 'there'}${user?.organizationName ? ` · ${user.organizationName}` : ' — here is the latest activity across your events.'}`}
                 compactHeading
                 onSearch={() => setEventFilter('ALL')}
                 actions={(
-                  <Link to="/organizer/events/new" className="organizer-create-button inline-flex w-fit shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold">
+                  <Link to="/organizer/events/new" className="organizer-create-button inline-flex w-fit shrink-0 items-center gap-2 rounded-lg bg-neutral-950 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
                     <span aria-hidden="true" className="text-base leading-none">+</span>
                     Create event
                   </Link>
@@ -491,58 +480,58 @@ export default function OrganizerDashboard() {
           {isNotificationsPage && (
             <div className="space-y-5">
               <OrganizerNotificationInbox />
-              <section className="organizer-notification-card overflow-hidden rounded-xl border border-black/20 text-[#15100e] shadow-sm" aria-labelledby="profile-activity-heading">
-                <h2 id="profile-activity-heading" className="border-b border-black/20 px-5 py-4 font-bold text-[#15100e]">Organization status</h2>
+              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="profile-activity-heading">
+                <h2 id="profile-activity-heading" className="border-b border-neutral-100 px-5 py-4 font-heading text-lg font-bold text-neutral-950">Organization status</h2>
                 <ProfileActivity />
               </section>
-              <section className="organizer-notification-card overflow-hidden rounded-xl border border-black/20 text-[#15100e] shadow-sm" aria-labelledby="event-activity-heading">
-                <h2 id="event-activity-heading" className="border-b border-black/20 px-5 py-4 font-bold text-[#15100e]">Needs attention</h2>
+              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="event-activity-heading">
+                <h2 id="event-activity-heading" className="border-b border-neutral-100 px-5 py-4 font-heading text-lg font-bold text-neutral-950">Needs attention</h2>
                 {loading || standRequestsLoading ? (
-                  <p role="status" className="px-5 py-4 text-sm text-[#15100e]">Loading event activity…</p>
+                  <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading event activity…</p>
                 ) : (
                   <>
-                    {standRequestsError && <p role="alert" className="px-5 py-4 text-sm font-semibold text-[#15100e]">{standRequestsError}</p>}
-                    <ul className="divide-y divide-black/20">
+                    {standRequestsError && <p role="alert" className="m-4 rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{standRequestsError}</p>}
+                    <ul className="divide-y divide-neutral-100">
                       {pendingRequestsByEvent.map(({ event, applications }) => (
                         <li key={`requests-${event.id}`} className="px-5 py-4">
-                          <p className="font-semibold text-[#15100e]">{applications.length} pending stand {applications.length === 1 ? 'request' : 'requests'} for {event.title}</p>
-                          <Link to={`/organizer/events/${event.id}/vendors`} className="mt-2 inline-block text-sm font-semibold text-[#15100e] underline underline-offset-4">Review requests</Link>
+                          <p className="font-semibold text-neutral-900">{applications.length} pending stand {applications.length === 1 ? 'request' : 'requests'} for {event.title}</p>
+                          <Link to={`/organizer/events/${event.id}/vendors`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">Review requests</Link>
                         </li>
                       ))}
                       {attentionEvents.map(event => (
                         <li key={event.id} className="px-5 py-4">
-                          <p className="font-semibold text-[#15100e]">{event.title}</p>
-                          <p className="mt-1 text-sm text-[#15100e]">{event.status === 'DRAFT' ? 'This event is a draft.' : `This event ended ${formatDate(event.endTime)}.`}</p>
-                          <Link to={`/organizer/events/${event.id}`} className="mt-2 inline-block text-sm font-semibold text-[#15100e] underline underline-offset-4">View event</Link>
+                          <p className="font-semibold text-neutral-900">{event.title}</p>
+                          <p className="mt-1 text-sm text-neutral-600">{event.status === 'DRAFT' ? 'This event is a draft.' : `This event ended ${formatDate(event.endTime)}.`}</p>
+                          <Link to={`/organizer/events/${event.id}`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View event</Link>
                         </li>
                       ))}
                     </ul>
                     {!error && !standRequestsError && pendingRequestsByEvent.length === 0 && attentionEvents.length === 0 && (
-                      <p className="px-5 py-4 text-sm text-[#15100e]">No event actions need your attention.</p>
+                      <p className="px-5 py-4 text-sm text-neutral-500">No event actions need your attention.</p>
                     )}
                   </>
                 )}
               </section>
-              <section className="organizer-notification-card overflow-hidden rounded-xl border border-black/20 text-[#15100e] shadow-sm" aria-labelledby="booking-activity-heading">
-                <div className="border-b border-black/20 px-5 py-4">
-                  <h2 id="booking-activity-heading" className="font-bold text-[#15100e]">Recent bookings</h2>
-                  <p className="mt-1 text-xs text-[#15100e]">Up to four recent registrations.</p>
+              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="booking-activity-heading">
+                <div className="border-b border-neutral-100 px-5 py-4">
+                  <h2 id="booking-activity-heading" className="font-heading text-lg font-bold text-neutral-950">Recent bookings</h2>
+                  <p className="mt-1 text-sm text-neutral-500">Up to four recent registrations.</p>
                 </div>
                 {loading || bookingsLoading ? (
-                  <p role="status" className="px-5 py-4 text-sm text-[#15100e]">Loading bookings…</p>
+                  <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading bookings…</p>
                 ) : (
                   <>
-                    {bookingsError && <p role="alert" className="px-5 py-4 text-sm font-semibold text-[#15100e]">{bookingsError}</p>}
-                    <ul className="divide-y divide-black/20">
+                    {bookingsError && <p role="alert" className="mx-5 mt-4 rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{bookingsError}</p>}
+                    <ul className="divide-y divide-neutral-100">
                       {recentBookings.map(booking => (
                         <li key={booking.id} className="px-5 py-4">
-                          <p className="text-sm text-[#15100e]"><span className="font-semibold">{booking.attendee.firstname} {booking.attendee.lastname}</span> registered for {booking.eventTitle}</p>
-                          <p className="mt-1 text-xs text-[#15100e]">{formatRelativeTime(booking.createdAt)}</p>
-                          <Link to={`/organizer/events/${booking.eventId}/registrations`} className="mt-2 inline-block text-sm font-semibold text-[#15100e] underline underline-offset-4">View registrations</Link>
+                          <p className="text-sm text-neutral-700"><span className="font-semibold text-neutral-900">{booking.attendee.firstname} {booking.attendee.lastname}</span> registered for {booking.eventTitle}</p>
+                          <p className="mt-1 text-xs text-neutral-500">{formatRelativeTime(booking.createdAt)}</p>
+                          <Link to={`/organizer/events/${booking.eventId}/registrations`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View registrations</Link>
                         </li>
                       ))}
                     </ul>
-                    {!error && !bookingsError && recentBookings.length === 0 && <p className="px-5 py-4 text-sm text-[#15100e]">No recent bookings.</p>}
+                    {!error && !bookingsError && recentBookings.length === 0 && <p className="px-5 py-4 text-sm text-neutral-500">No recent bookings.</p>}
                   </>
                 )}
               </section>
@@ -551,7 +540,7 @@ export default function OrganizerDashboard() {
 
           {!isMyEventsPage && !isNotificationsPage && (
             <>
-              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <StatCard
                       label="Upcoming events"
                       value={loading ? '—' : upcomingEvents.length}
@@ -622,26 +611,26 @@ export default function OrganizerDashboard() {
                       {nextEvent ? (
                         <article className="overflow-hidden rounded-xl border border-neutral-200">
                           <div className="grid sm:grid-cols-[8rem_minmax(0,1fr)]">
-                            <div className="relative min-h-36 overflow-hidden bg-gradient-to-br from-[#123456] via-[#1e4970] to-orange-500 sm:min-h-full">
+                            <div className="relative min-h-36 overflow-hidden bg-gradient-to-br from-neutral-950 via-neutral-800 to-brand-600 sm:min-h-full">
                               {nextEvent.bannerImageUrl && (
                                 <img src={nextEvent.bannerImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
                               )}
-                              <div className="absolute inset-0 bg-gradient-to-br from-[#123456]/35 to-orange-500/25" />
+                              <div className="absolute inset-0 bg-gradient-to-br from-neutral-950/30 to-brand-600/25" />
                               <div className="absolute left-4 top-4 rounded-xl bg-white px-3 py-2 text-center shadow-md">
                                 <span className="block text-[10px] font-bold uppercase text-orange-700">
                                   {new Date(nextEvent.startTime).toLocaleDateString('en-ZA', { month: 'short' })}
                                 </span>
-                                <time dateTime={nextEvent.startTime} className="block text-2xl font-black leading-none text-slate-900">
+                                <time dateTime={nextEvent.startTime} className="block font-heading text-2xl font-bold leading-none text-neutral-900">
                                   {new Date(nextEvent.startTime).toLocaleDateString('en-ZA', { day: '2-digit' })}
                                 </time>
                               </div>
-                              <span className="absolute bottom-4 left-4 rounded-full bg-slate-950/65 px-2.5 py-1 text-[11px] font-bold text-white">
+                              <span className="absolute bottom-4 left-4 rounded-full bg-neutral-950/70 px-2.5 py-1 text-[11px] font-bold text-white">
                                 {nextEventDateLabel}
                               </span>
                             </div>
                             <div className="min-w-0 p-5 sm:p-6">
                               <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant={statusVariant[nextEvent.status]}>{statusLabel(nextEvent.status)}</Badge>
+                                <StatusBadge status={nextEvent.status} context="event" />
                                 <span className="text-xs text-neutral-500">{nextEvent.category}</span>
                               </div>
                               <h3 className="mt-3 text-xl font-bold leading-tight text-neutral-900">
@@ -681,7 +670,7 @@ export default function OrganizerDashboard() {
                           <h2 id="attention-heading" className="mt-1 text-lg font-bold text-neutral-900">Needs your attention</h2>
                         </div>
                         {!loading && !standRequestsLoading && !standRequestsError && (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">{attentionCount}</span>
+                          <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">{attentionCount}</span>
                         )}
                       </div>
 
@@ -692,15 +681,15 @@ export default function OrganizerDashboard() {
                       ) : (
                         <>
                           {standRequestsError && (
-                            <p role="status" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                            <p role="status" className="mb-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-xs text-brand-900">
                               {standRequestsError} You can still review each event’s requests from My events.
                             </p>
                           )}
                           <ul className="space-y-3">
                           {pendingRequestsByEvent.slice(0, 3).map(({ event, applications }) => (
-                            <li key={`requests-${event.id}`} className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                            <li key={`requests-${event.id}`} className="rounded-xl border border-brand-200 bg-brand-50/60 p-4">
                               <div className="flex items-start gap-3">
-                                <span className="mt-0.5 text-amber-700" aria-hidden="true"><StandIcon /></span>
+                                <span className="mt-0.5 text-brand-700" aria-hidden="true"><StandIcon /></span>
                                 <div className="min-w-0 flex-1">
                                   <p className="font-semibold text-neutral-900">
                                     {applications.length} stand {applications.length === 1 ? 'request' : 'requests'} · {event.title}
@@ -721,7 +710,7 @@ export default function OrganizerDashboard() {
                           {attentionEvents.slice(0, 4).map(event => (
                             <li key={event.id} className="rounded-xl border border-neutral-200 bg-white/70 p-4">
                               <div className="flex items-start gap-3">
-                                <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${event.status === 'DRAFT' ? 'bg-amber-500' : 'bg-sky-500'}`} aria-hidden="true" />
+                                <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${event.status === 'DRAFT' ? 'bg-brand-500' : 'bg-neutral-400'}`} aria-hidden="true" />
                                 <div className="min-w-0 flex-1">
                                   <p className="font-semibold text-neutral-900">{event.title}</p>
                                   <p className="mt-1 text-xs text-neutral-500">
@@ -749,9 +738,9 @@ export default function OrganizerDashboard() {
                           ))}
                           </ul>
                           {pendingRequestsByEvent.length === 0 && attentionEvents.length === 0 && !standRequestsError && (
-                            <div className="rounded-xl bg-emerald-50 px-4 py-5 text-sm text-emerald-800">
+                            <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-5 text-sm text-neutral-700">
                               <p className="font-semibold">You’re all caught up</p>
-                              <p className="mt-1 text-emerald-700">No stand requests or event actions are waiting for you.</p>
+                              <p className="mt-1 text-neutral-500">No stand requests or event actions are waiting for you.</p>
                             </div>
                           )}
                         </>
@@ -779,7 +768,7 @@ export default function OrganizerDashboard() {
                         <Spinner /> Loading recent bookings…
                       </div>
                     ) : bookingsError ? (
-                      <p role="alert" className="px-5 py-6 text-sm text-amber-800">{bookingsError}</p>
+                      <p role="alert" className="px-5 py-6 text-sm text-rose-800">{bookingsError}</p>
                     ) : recentBookings.length === 0 ? (
                       <div className="px-5 py-8 text-sm text-neutral-500">
                         No bookings yet. New attendee registrations will appear here.
@@ -837,7 +826,7 @@ export default function OrganizerDashboard() {
                     className="h-10 w-full rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                   />
                 </label>
-                <Link to="/organizer/events/new" className="organizer-create-button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm">
+                <Link to="/organizer/events/new" className="organizer-create-button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
                   <PlusIcon />
                   Create event
                 </Link>
@@ -852,7 +841,7 @@ export default function OrganizerDashboard() {
                     onClick={() => setEventFilter(filter.value)}
                     className={`shrink-0 rounded-t-lg border-b-2 px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
                       eventFilter === filter.value
-                        ? 'border-rose-600 bg-rose-50 text-rose-700'
+                        ? 'border-brand-600 bg-brand-50 text-brand-800'
                         : 'border-transparent text-neutral-700'
                     }`}
                   >
@@ -936,7 +925,7 @@ export default function OrganizerDashboard() {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <Badge variant={statusVariant[event.status]}>{statusLabel(event.status)}</Badge>
+                                <StatusBadge status={event.status} context="event" />
                               </td>
                               <td className="px-4 py-3">
                                 {event.status === 'DRAFT' ? (

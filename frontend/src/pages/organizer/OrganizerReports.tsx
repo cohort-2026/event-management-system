@@ -64,38 +64,38 @@ function EventCalendar({ events }: { events: Event[] }) {
   for (const { date } of monthEvents) counts.set(date.getDate(), (counts.get(date.getDate()) ?? 0) + 1);
 
   return (
-    <section aria-labelledby="report-event-calendar" className="min-w-0 rounded-lg border border-[#6b1834] bg-[#090909] p-3" style={{ backgroundImage: 'radial-gradient(ellipse at 72% 20%, #81132f 0%, #4d0b1c 30%, #090909 70%)' }}>
+    <section aria-labelledby="report-event-calendar" className="min-w-0 rounded-xl border border-neutral-200 bg-white p-3 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="report-event-calendar" className="text-sm font-bold text-white">Event calendar</h2>
-          <p className="mt-1 text-sm text-rose-100">Event start dates, including all statuses.</p>
+          <h2 id="report-event-calendar" className="text-sm font-bold text-neutral-950">Event calendar</h2>
+          <p className="mt-1 text-sm text-neutral-600">Event start dates, including all statuses.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-lg border border-[#9f3556] bg-[#6b1834] px-3 py-1 text-white hover:bg-[#842746]">‹</button>
-          <span aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-white">{month.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}</span>
-          <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-lg border border-[#9f3556] bg-[#6b1834] px-3 py-1 text-white hover:bg-[#842746]">›</button>
+          <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} className="rounded-lg border border-neutral-200 bg-white px-3 py-1 text-neutral-700 hover:bg-neutral-100">‹</button>
+          <span aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-neutral-950">{month.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}</span>
+          <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} className="rounded-lg border border-neutral-200 bg-white px-3 py-1 text-neutral-700 hover:bg-neutral-100">›</button>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1 text-center text-xs">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <span key={day} className="py-1 font-semibold text-rose-200">{day}</span>)}
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <span key={day} className="py-1 font-semibold text-neutral-500">{day}</span>)}
         {Array.from({ length: firstDay }, (_, index) => <span key={`empty-${index}`} />)}
         {Array.from({ length: daysInMonth }, (_, index) => {
           const day = index + 1;
           const count = counts.get(day) ?? 0;
           return (
-            <div key={day} aria-label={`${day}: ${count} ${count === 1 ? 'event' : 'events'}`} className={`rounded-lg py-1 ${count ? 'bg-yellow-200 font-semibold text-yellow-950' : 'text-neutral-100'}`}>
+            <div key={day} aria-label={`${day}: ${count} ${count === 1 ? 'event' : 'events'}`} className={`rounded-lg py-1 ${count ? 'bg-brand-100 font-semibold text-brand-900' : 'text-neutral-500'}`}>
               {day}{count > 0 && <span aria-hidden="true" className="block text-[10px]">{count} {count === 1 ? 'event' : 'events'}</span>}
             </div>
           );
         })}
       </div>
-      <div className="mt-3 border-t border-[#6b1834] pt-2">
-        {monthEvents.length === 0 ? <p className="text-sm text-rose-100">No events start this month.</p> : (
-          <ul className="divide-y divide-[#6b1834]">
+      <div className="mt-3 border-t border-neutral-200 pt-2">
+        {monthEvents.length === 0 ? <p className="text-sm text-neutral-500">No events start this month.</p> : (
+          <ul className="divide-y divide-neutral-100">
             {monthEvents.map(({ event, date }) => (
               <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <Link to={`/organizer/events/${event.id}`} className="font-semibold text-rose-200 hover:underline">{event.title}</Link>
-                <span className="text-neutral-300">{date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} · {date.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })} · {event.status}</span>
+                <Link to={`/organizer/events/${event.id}`} className="font-semibold text-brand-700 hover:underline">{event.title}</Link>
+                <span className="text-neutral-600">{date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} · {date.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })} · {event.status}</span>
               </li>
             ))}
           </ul>
@@ -562,9 +562,9 @@ export default function OrganizerReports() {
           ) : !events ? (
             <div role="status" className="flex items-center gap-3 py-12 text-neutral-700"><Spinner /> Loading reports…</div>
           ) : (
-            <section aria-labelledby="reports-visualization-title" className="rounded-3xl bg-[#f2e5e9] p-3 sm:p-5">
+            <section aria-labelledby="reports-visualization-title" className="rounded-2xl bg-rose-50 p-3 sm:p-5">
               <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-sm sm:p-5">
-                <h2 id="reports-visualization-title" className="organizer-visualization-header rounded-t-xl px-4 py-3 text-center text-sm font-bold text-white" style={{ color: '#fff', fontSize: '0.875rem', lineHeight: 1.25 }}>
+                <h2 id="reports-visualization-title" className="rounded-lg bg-neutral-950 px-4 py-3 text-center text-sm font-bold text-white">
                   Data Visualization
                 </h2>
                 <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
