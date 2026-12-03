@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import type { Event } from '@/types/event';
 import PublicEventCover from '@/components/app/PublicEventCover';
 
@@ -16,39 +16,48 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
       ? `Registration closes ${registrationClosesAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}`
       : `Registration closed ${registrationClosesAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}`;
   const filled = event.capacity - event.availableCapacity;
-  const ticketFillPct = Math.max(0, Math.min(100, Math.round((filled / event.capacity) * 100)));
+  const ticketFillPct = event.capacity > 0
+    ? Math.max(0, Math.min(100, Math.round((filled / event.capacity) * 100)))
+    : 0;
   const vendorFillPct = event.vendorStandsAvailable > 0
     ? Math.max(0, Math.min(100, Math.round(((event.vendorStandsAvailable - event.availableVendorStands) / event.vendorStandsAvailable) * 100)))
     : 0;
+  const canApplyForStand = vendorView && vendorApproved && applicationsOpen && event.availableVendorStands > 0;
+  const actionLabel = canApplyForStand
+    ? 'Apply for a stand'
+    : vendorView
+      ? 'View event'
+      : fromAttendees
+        ? 'Book tickets'
+        : fromUpcoming
+          ? 'View event'
+          : 'Explore event';
 
   return (
     <Link
       to={`/events/${event.id}`}
+      aria-label={`${actionLabel}: ${event.title}`}
       className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d48] focus-visible:ring-offset-2"
     >
-      <div className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[0_8px_30px_rgba(12,10,9,.07)] transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-[0_18px_40px_rgba(12,10,9,.14)]">
+      <article className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-brand-200 group-hover:shadow-md">
         <div className="relative h-44 overflow-hidden sm:h-48">
           <PublicEventCover title={event.title} category={event.category} imageUrl={event.bannerImageUrl} showTitle={false} className="h-full" />
           <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-[#0c0a09]/90 to-transparent px-4 pb-3 pt-8 text-xs font-semibold text-white">
             <span>{date} · {time}</span>
-            {vendorView && <span className="rounded-full bg-[#fff1f2] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#9f1239]">Vendor event</span>}
+            {vendorView && <span className="rounded-full bg-[#fff1f2] px-2.5 py-1 text-[10px] font-bold text-[#9f1239]">Vendor event</span>}
           </div>
         </div>
 
         <div className="flex flex-1 flex-col gap-3 p-5">
-
-          {/* Title */}
-          <h3 className="font-heading line-clamp-2 text-lg font-bold leading-snug text-[#0c0a09] transition-colors group-hover:text-[#be123c]">
+          <h3 className="font-heading line-clamp-2 text-lg font-bold leading-snug text-neutral-950 transition-colors group-hover:text-brand-800">
             {event.title}
           </h3>
 
-          {/* Description */}
           <p className="flex-1 line-clamp-2 text-sm leading-relaxed text-neutral-600">{event.description}</p>
 
-          {/* Meta */}
           <div className="flex flex-col gap-1.5 border-t border-neutral-200 pt-3">
             <div className="flex items-center gap-1.5 text-xs text-neutral-700">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#e11d48]" aria-hidden="true" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden="true" />
               <span className="truncate">{event.venue}</span>
             </div>
             <p className="text-xs text-neutral-600">{registrationWindowLabel}</p>
@@ -70,10 +79,9 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
             </p>
           )}
 
-          {/* Price + capacity */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             {!vendorView && (
-              <span className={`rounded-full px-3 py-1 text-sm font-extrabold ${event.isFree ? 'bg-[#fff1f2] text-[#9f1239]' : 'bg-orange-50 text-orange-900'}`}>
+              <span className={`rounded-full px-3 py-1 text-sm font-bold ${event.isFree ? 'bg-rose-50 text-rose-800' : 'bg-orange-50 text-orange-900'}`}>
                 {event.isFree ? 'Free' : `From R${event.price ?? '—'}`}
               </span>
             )}
@@ -87,14 +95,15 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
               <span className="text-xs font-semibold text-neutral-700">{vendorView ? `${event.availableVendorStands} stands left` : `${event.availableCapacity} tickets left`}</span>
             </div>
           </div>
-          {vendorView && vendorApproved && applicationsOpen && event.availableVendorStands > 0 && (
-            <p className="pt-1 text-right text-sm font-bold text-rose-700">
-              Apply for a stand →
-            </p>
-          )}
+
+          <div className="mt-auto flex justify-end border-t border-neutral-100 pt-3">
+            <span className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white transition group-hover:brightness-95 ${vendorView ? 'bg-neutral-950 group-hover:bg-neutral-800' : 'bg-gradient-to-r from-rose-600 to-orange-500'}`}>
+              {actionLabel}
+              <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </span>
+          </div>
         </div>
-      </div>
-      </Link>
-    </div>
+      </article>
+    </Link>
   );
 }

@@ -270,7 +270,16 @@ function StandCard({ application, onDownload, onPayNow }: { application: VendorA
           {paid ? (
             <Link to={`/vendor/applications/${application.id}/staff`} className="vendor-button rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium transition-colors hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">Manage staff</Link>
           ) : application.invoice && (
-            <button type="button" onClick={onDownload} className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium transition-colors hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">Download PDF</button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {application.invoice.status !== 'VOID' && (
+                <button type="button" onClick={onPayNow} className="rounded-lg bg-neutral-950 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                  Pay Now
+                </button>
+              )}
+              <button type="button" onClick={onDownload} className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium transition-colors hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
+                Download PDF
+              </button>
+            </div>
           )}
         </div>
       </div>

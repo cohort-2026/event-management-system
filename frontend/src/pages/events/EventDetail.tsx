@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Store } from 'lucide-react';
 import axios from 'axios';
-import AttendeeLayout from '@/components/attendee/AttendeeLayout';
 import PublicEventCover from '@/components/app/PublicEventCover';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
