@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/geist";
@@ -550,13 +550,6 @@ main.dashboard-shell {
   color: #6b7280;
 }
 
-.vendor-dashboard-content *,
-.vendor-notification-panel * {
-  font-size: var(--text-sm) !important;
-  font-weight: 400 !important;
-  line-height: var(--leading-normal) !important;
-}
-
 .vendor-notification-panel .notification-panel-title,
 .vendor-notification-panel .notification-item-title {
   font-size: var(--text-sm) !important;
@@ -637,20 +630,6 @@ main.dashboard-shell {
 
 .vendor-sidebar .vendor-brand-title {
   font-weight: 800 !important;
-}
-
-.vendor-sidebar .vendor-logout-button,
-.vendor-dashboard-content button:not(:disabled):not(.vendor-drawer-backdrop):hover,
-.vendor-dashboard-content .vendor-button:hover,
-.vendor-dashboard-content .vendor-sidebar-action:hover,
-.vendor-notification-panel button:not(:disabled):hover {
-  background-image: radial-gradient(ellipse at 70% 25%, #8d0d2e 0%, #61091e 28%, #1d050b 53%, #080808 75%);
-  color: #fff;
-}
-
-.vendor-dashboard-content button:not(:disabled):hover :is([class*="text-[#222]"], [class*="text-[#777]"], [class*="text-[#888]"]),
-.vendor-notification-panel button:not(:disabled):hover span {
-  color: #fff;
 }
 
 .vendor-dashboard-content button.vendor-apply-addon-button:not(:disabled):not(.vendor-drawer-backdrop):hover {
@@ -922,10 +901,40 @@ main.dashboard-shell {
   }
 }
 
-button:not(:disabled):active {
-  background-color: #f4dfe7 !important;
-  border-color: #d6a0b2 !important;
-  color: #7f1d3f !important;
+.dashboard-design {
+  --dashboard-ink: #171717;
+  --dashboard-surface: #fff;
+  --dashboard-background: #f7f7f6;
+  --dashboard-border: #e5e7eb;
+  --dashboard-accent: #ea580c;
+  --dashboard-secondary: #be123c;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+.dashboard-design :is(h1, h2, h3, .font-heading) {
+  font-family: "Bricolage Grotesque", "Inter", ui-sans-serif, sans-serif;
+}
+
+.dashboard-design .vendor-topbar {
+  min-height: 4rem;
+}
+
+.dashboard-design [data-dashboard-button="primary"],
+.dashboard-design [data-dashboard-button="brand"] {
+  background: var(--dashboard-ink);
+  color: #fff;
+}
+
+.dashboard-design [data-dashboard-button="primary"]:hover,
+.dashboard-design [data-dashboard-button="brand"]:hover {
+  background: #404040;
+}
+
+.dashboard-design [data-dashboard-button="secondary"]:hover,
+.dashboard-design [data-dashboard-button="ghost"]:hover,
+.dashboard-design [data-dashboard-button="outline"]:hover {
+  background: #f5f5f4;
+  color: var(--dashboard-ink);
 }
 
 main.dashboard-shell-light {
@@ -933,6 +942,12 @@ main.dashboard-shell-light {
   background: #f8fafc;
   color: #111827;
   box-shadow: 0 20px 60px rgb(15 23 42 / 0.1);
+}
+
+main.dashboard-shell.dashboard-shell-light {
+  background-color: #fff !important;
+  background-image: none !important;
+  color: #111827 !important;
 }
 
 main.organizer-shell {
@@ -964,22 +979,13 @@ main.organizer-shell {
     radial-gradient(ellipse at 72% 25%, #a01538 0%, #770d29 25%, #120b0d 65%, #09090b 100%);
 }
 
-.dashboard-content-light .organizer-create-button,
-.dashboard-content-light .organizer-logout,
-.dashboard-content-light .organizer-nav-link:hover,
-.dashboard-content-light .organizer-nav-link:focus-visible,
-.dashboard-content-light .organizer-action-link:not([aria-disabled="true"]):hover,
-.dashboard-content-light .organizer-action-link:not([aria-disabled="true"]):focus-visible,
-.organizer-shell .dashboard-content-light button:not(:disabled):not([aria-label="Close dashboard sidebar"]):hover,
-.organizer-shell .dashboard-content-light button:not(:disabled):not([aria-label="Close dashboard sidebar"]):focus-visible,
-.dashboard-content-light .organizer-profile-link:hover,
-.dashboard-content-light .organizer-profile-link:focus-visible {
-  background-color: #09090b !important;
-  background-image:
-    linear-gradient(90deg, transparent 32%, rgb(255 255 255 / 0.06) 33%, transparent 34%, transparent 65%, rgb(255 255 255 / 0.06) 66%, transparent 67%),
-    linear-gradient(0deg, transparent 49%, rgb(255 255 255 / 0.06) 50%, transparent 51%),
-    radial-gradient(ellipse at 72% 25%, #a01538 0%, #770d29 25%, #120b0d 65%, #09090b 100%);
-  color: #fff !important;
+.dashboard-content-light .organizer-create-button {
+  background: #171717;
+  color: #fff;
+}
+
+.dashboard-content-light .organizer-create-button:hover {
+  background: #404040;
 }
 
 .dashboard-content-light .organizer-nav-link:focus-visible {

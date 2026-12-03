@@ -1095,7 +1095,7 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 		if (!profile.businessName.trim()) return { error: 'profile_incomplete' as const };
 
 		const existing = await transaction.vendorApplication.findFirst({
-			where: { vendorId: userId, eventId, status: { not: 'REJECTED' } },
+			where: { vendorId: userId, eventId, status: { in: ['PENDING_REVIEW', 'APPROVED'] } },
 			select: { id: true },
 		});
 		if (existing) return { error: 'duplicate' as const };
@@ -1201,6 +1201,72 @@ const vendorApplicationView = {
 	staffMembers: true,
 	decidedBy: { select: { firstname: true, lastname: true } },
 } satisfies Prisma.VendorApplicationInclude;
+
+router.patch('/applications/:id/withdraw', requireAuth, requireRole('VENDOR'), async (req, res) => {
+	const applicationId = routeId(req.params.id);
+	const vendorId = req.user!.id;
+	try {
+		const result = await prisma.$transaction(async transaction => {
+			const owned = await transaction.vendorApplication.findFirst({
+				where: { id: applicationId, vendorId },
+				select: { eventId: true },
+			});
+			if (!owned) return 'not_found' as const;
+			await transaction.$queryRaw`SELECT "id" FROM "events" WHERE "id" = ${owned.eventId} FOR UPDATE`;
+			const application = await transaction.vendorApplication.findFirst({
+				where: { id: applicationId, vendorId },
+				select: {
+					id: true, status: true, companyName: true, assignedStand: true, invoiceId: true,
+					event: { select: { id: true, title: true, organizerId: true, startTime: true, status: true } },
+				},
+			});
+			if (!application) return 'not_found' as const;
+			if (application.status === 'APPROVED') return 'approved' as const;
+			if (application.status !== 'PENDING_REVIEW') return 'inactive' as const;
+
+			let paidInvoice = false;
+			if (application.invoiceId) {
+				await transaction.$queryRaw`SELECT "id" FROM "vendor_invoices" WHERE "id" = ${application.invoiceId} FOR UPDATE`;
+				const invoice = await transaction.vendorInvoice.findUniqueOrThrow({ where: { id: application.invoiceId } });
+				paidInvoice = invoice.status === VendorInvoiceStatus.PAID;
+				if (invoice.status === VendorInvoiceStatus.ISSUED) {
+					await transaction.vendorInvoice.update({ where: { id: invoice.id }, data: { status: VendorInvoiceStatus.VOID } });
+				}
+			}
+			const updated = await transaction.vendorApplication.updateMany({
+				where: { id: applicationId, vendorId, status: 'PENDING_REVIEW' },
+				data: { status: 'WITHDRAWN', assignedStand: null },
+			});
+			if (updated.count !== 1) throw new Error('Vendor application changed during withdrawal');
+			await transaction.auditLog.create({
+				data: {
+					actorId: vendorId, affectedUserId: vendorId, action: 'VENDOR_APPLICATION_WITHDRAWN', outcome: 'withdrawn',
+					metadata: { applicationId, eventId: application.event.id, assignedStand: application.assignedStand, invoiceId: application.invoiceId, manualRefundRequired: paidInvoice },
+				},
+			});
+			await transaction.notification.create({
+				data: {
+					recipientId: application.event.organizerId,
+					title: paidInvoice ? 'Vendor withdrawal: manual refund required' : 'Vendor application withdrawn',
+					message: `${application.companyName} withdrew from ${application.event.title}.${paidInvoice ? ' The paid invoice requires a manual refund.' : ''}`,
+					link: `/organizer/events/${application.event.id}/vendors`,
+				},
+			});
+			return { paidInvoice };
+		}, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+		if (result === 'not_found') return res.status(404).json({ success: false, message: 'Stand request not found' });
+		if (result === 'inactive') return res.status(409).json({ success: false, message: 'This stand request cannot be withdrawn' });
+		if (result === 'approved') return res.status(409).json({ success: false, message: 'Approved applications cannot be withdrawn. Use Pay Now to pay the issued invoice.' });
+		return res.json({ success: true, message: result.paidInvoice
+			? 'Application withdrawn. The organizer has been notified that a manual refund is required.'
+			: 'Application withdrawn. Any unpaid invoice has been voided.' });
+	} catch (error) {
+		if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+			return res.status(409).json({ success: false, message: 'Application changed; reload and try again' });
+		}
+		throw error;
+	}
+});
 
 router.get('/applications/me', requireAuth, requireRole('VENDOR'), async (req, res) => {
 	const userId = req.user?.id;

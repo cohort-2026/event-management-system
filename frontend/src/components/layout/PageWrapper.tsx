@@ -13,17 +13,21 @@ export default function PageWrapper({ children, appearance = 'default' }: PageWr
   const { user } = useAuth();
   const showAdminBackButton = pathname.startsWith('/admin/') && pathname !== '/admin/';
   const isEventDetailPage = pathname.startsWith('/events/');
-  const isUpcomingPage = pathname === '/upcoming';
+  const isEventBrowsePage = pathname === '/events' || pathname === '/upcoming';
   const isVendorEventDetail = isEventDetailPage && user?.role === 'VENDOR';
   const isDashboardRoute = isVendorEventDetail || ['/organizer', '/vendor', '/admin', '/attendee']
     .some(path => pathname === path || pathname.startsWith(`${path}/`));
   const isOrganizerRoute = pathname === '/organizer' || pathname.startsWith('/organizer/');
   const isVendorRoute = isVendorEventDetail || pathname === '/vendor' || pathname.startsWith('/vendor/');
+  const isScanner = /^\/organizer\/events\/[^/]+\/check-in$/.test(pathname);
   const lightDashboard = appearance === 'light' && isDashboardRoute;
+  const pageBackgroundClass = isOrganizerRoute || isEventBrowsePage || isEventDetailPage || lightDashboard
+    ? 'bg-white'
+    : 'bg-[radial-gradient(ellipse_at_top_left,#554271_0%,#302d46_36%,#252a3d_100%)]';
 
   return (
-    <div className={`min-h-screen flex flex-col ${isOrganizerRoute || isUpcomingPage ? 'bg-white' : lightDashboard ? 'bg-neutral-100' : 'bg-[radial-gradient(ellipse_at_top_left,#554271_0%,#302d46_36%,#252a3d_100%)]'}`}>
-      <main className={`flex-1 page-container section-gap ${isDashboardRoute ? 'dashboard-shell' : ''} ${lightDashboard ? 'dashboard-shell-light' : ''} ${isOrganizerRoute ? 'organizer-shell' : ''}`}>
+    <div className={`min-h-screen flex flex-col ${pageBackgroundClass}`}>
+      <main className={`flex-1 page-container section-gap ${isDashboardRoute ? `dashboard-shell ${isScanner ? '' : 'dashboard-design'}` : ''} ${lightDashboard ? 'dashboard-shell-light' : ''} ${isOrganizerRoute ? 'organizer-shell' : ''}`}>
         {isDashboardRoute ? (
           <DashboardNavigationProvider key={pathname.split('/')[1]}>
             {showAdminBackButton && (

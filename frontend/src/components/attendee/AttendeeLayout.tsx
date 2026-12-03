@@ -1,6 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, CalendarDays, LayoutDashboard, Ticket, CalendarCheck } from 'lucide-react';
 import NotificationBell from '@/components/layout/NotificationBell';
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import { DashboardMenuButton, type RoleNavigationItem } from '@/components/layout/RoleSidebar';
 import { useAuth } from '@/context/useAuth';
 
 interface AttendeeLayoutProps {
@@ -52,11 +55,53 @@ const navItems = [
   },
 ];
 
-export default function AttendeeLayout({
+export default function AttendeeLayout(props: AttendeeLayoutProps) {
+  const { pathname } = useLocation();
+  return pathname === '/attendee' || pathname.startsWith('/attendee/')
+    ? <AttendeeDashboardLayout {...props} />
+    : <PublicAttendeeLayout {...props} />;
+}
+
+const dashboardItems: RoleNavigationItem[] = [
+  { label: 'Overview', to: '/attendee', icon: <LayoutDashboard size={18} />, end: true },
+  { label: 'My bookings', to: '/attendee/bookings', icon: <CalendarCheck size={18} /> },
+  { label: 'All events', to: '/events', icon: <CalendarDays size={18} /> },
+  { label: 'Ticket', to: '/attendee/tickets', icon: <Ticket size={18} /> },
+  { label: 'Notifications', to: '/attendee/notifications', icon: <Bell size={18} /> },
+];
+
+function AttendeeDashboardLayout({ children, mainClassName = 'mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6' }: AttendeeLayoutProps) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const handleSearch = (event: FormEvent) => {
+    event.preventDefault();
+    const term = query.trim();
+    navigate(term ? `/events?search=${encodeURIComponent(term)}` : '/events');
+  };
+  return (
+    <DashboardLayout role="Attendee" items={dashboardItems}>
+      <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b border-neutral-200 bg-white px-4 py-3 sm:flex-nowrap sm:px-6">
+        <DashboardMenuButton />
+        <p className="font-heading min-w-0 flex-1 truncate text-base font-bold text-neutral-900 sm:text-xl">{greeting}{user?.firstname ? `, ${user.firstname}` : ''}</p>
+        <form role="search" onSubmit={handleSearch} className="w-full max-w-[12rem] sm:max-w-xs">
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search events" aria-label="Search events" className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100" />
+        </form>
+        <NotificationBell compact />
+      </header>
+      <main className={mainClassName}>{children}</main>
+    </DashboardLayout>
+  );
+}
+
+function PublicAttendeeLayout({
   children,
   mainClassName = 'mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6',
 }: AttendeeLayoutProps) {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -78,7 +123,7 @@ export default function AttendeeLayout({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f7f8] text-neutral-900 md:flex-row">
+    <div className={`flex min-h-screen flex-col ${pathname === '/events' ? 'bg-white' : 'bg-[#f7f7f8]'} text-neutral-900 md:flex-row`}>
       <aside className="attendee-sidebar hidden w-full shrink-0 flex-col border-b border-neutral-200 bg-white md:fixed md:inset-y-0 md:left-0 md:flex md:h-dvh md:w-[220px] md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex h-16 items-center gap-2.5 border-b border-neutral-200 px-4">
           <img src="/attendee-dashboard-logo.png" alt="" className="h-10 w-10 shrink-0 rounded-lg object-contain" />

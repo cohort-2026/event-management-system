@@ -3,6 +3,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { useAuth } from '@/context/useAuth';
 import ProtectedRoute from '@/components/layout/ProtectedRoute';
 import GuestRoute from '@/components/layout/GuestRoute';
+import SessionError from '@/components/layout/SessionError';
 import AdminLayout from '@/components/layout/AdminLayout';
 import Spinner from '@/components/legacy/Spinner';
 import Navbar from '@/components/layout/Navbar';
@@ -31,6 +32,7 @@ import OrganizerDashboard from '@/pages/organizer/OrganizerDashboard';
 import OrganizerEventHub from '@/pages/organizer/OrganizerEventHub';
 import OrganizerProfile from '@/pages/organizer/OrganizerProfile';
 import OrganizerReports from '@/pages/organizer/OrganizerReports';
+import OrganizerEventFinalReport from '@/pages/organizer/OrganizerEventFinalReportDashboard';
 import CreateEvent from '@/pages/organizer/CreateEvent';
 import EditEvent from '@/pages/organizer/EditEvent';
 import EventRegistrations from '@/pages/organizer/EventRegistrations';
@@ -54,7 +56,6 @@ import ApplyForStand from '@/pages/vendor/ApplyForStand';
 import MyApplications from '@/pages/vendor/MyApplications';
 import StaffManagement from '@/pages/vendor/StaffManagement';
 import VendorNotifications from '@/pages/vendor/VendorNotifications';
-import VendorPayment from '@/pages/vendor/VendorPayment';
 import PaymentHistory from '@/pages/vendor/PaymentHistory';
 
 // Admin
@@ -114,6 +115,7 @@ export default function App() {
             <Route path="/organizer/check-in"                   element={<CheckInEvents />} />
             <Route path="/organizer/vendors"                     element={<VendorApplications />} />
             <Route path="/organizer/reports"                     element={<OrganizerReports />} />
+            <Route path="/organizer/reports/events/:id"          element={<OrganizerEventFinalReport />} />
             <Route path="/organizer/notifications"               element={<OrganizerDashboard />} />
             <Route path="/organizer/events/:id"                  element={<OrganizerEventHub />} />
             <Route path="/organizer/profile"                      element={<OrganizerProfile />} />
@@ -132,7 +134,6 @@ export default function App() {
             <Route path="/vendor/staff"                    element={<StaffManagement />} />
             <Route path="/vendor/notifications"             element={<VendorNotifications />} />
             <Route path="/vendor/payments"                  element={<PaymentHistory />} />
-            <Route path="/vendor/payment/simulate"          element={<VendorPayment />} />
             <Route path="/vendor/events/:id/apply"         element={<ApplyForStand />} />
             <Route path="/vendor/applications"             element={<MyApplications />} />
             <Route path="/vendor/applications/:id/staff"   element={<StaffManagement />} />
@@ -165,16 +166,17 @@ function NavbarVisibility() {
   const { pathname } = useLocation();
   const { user, loading } = useAuth();
   const navbarPages = ['/landing', '/upcoming', '/for/attendees', '/for/organisers', '/for/vendors'];
-  const isEventBrowsePage = pathname === '/events' || pathname.startsWith('/events/');
+  const isEventBrowsePage = pathname === '/events';
+  const isEventDetailPage = pathname.startsWith('/events/');
   if (isEventBrowsePage && (loading || user?.role === 'ATTENDEE')) return null;
   if (pathname.startsWith('/events/') && user?.role === 'VENDOR') return null;
-  if (!navbarPages.includes(pathname) && !isEventBrowsePage) return null;
+  if (!navbarPages.includes(pathname) && !isEventBrowsePage && !isEventDetailPage) return null;
   return <Navbar />;
 }
 
 /* Root route: guests land on public landing page, signed-in users go to their dashboard. */
 function RootRedirect() {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError } = useAuth();
 
   if (loading) {
     return (
@@ -183,6 +185,8 @@ function RootRedirect() {
       </div>
     );
   }
+
+  if (sessionError) return <SessionError />;
 
   if (user?.mustChangePassword) return <Navigate to="/change-password" replace />;
 

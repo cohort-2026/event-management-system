@@ -191,6 +191,8 @@ export default function DashboardSidebar({ title, subtitle, items, appearance = 
 export function DashboardHeader({
   title,
   subtitle,
+  topBarTitle,
+  topBarPageTitle = false,
   topBarSubtitle,
   organizerTitleSize = 'default',
   breadcrumbs = [],
@@ -202,6 +204,8 @@ export function DashboardHeader({
 }: {
   title: string;
   subtitle?: string;
+  topBarTitle?: string;
+  topBarPageTitle?: boolean;
   topBarSubtitle?: string;
   organizerTitleSize?: 'default' | 'large';
   breadcrumbs?: Array<{ label: string; to?: string }>;
@@ -222,8 +226,8 @@ export function DashboardHeader({
   if (showOrganizerNotifications) {
     return (
       <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
-        <OrganizerTopBar title={title} subtitle={topBarSubtitle} confirmNavigation={confirmNotificationNavigation} disabled={notificationsDisabled} />
-        {!topBarSubtitle && (
+        <OrganizerTopBar title={topBarTitle ?? title} titleAsHeading={topBarPageTitle} subtitle={topBarSubtitle} confirmNavigation={confirmNotificationNavigation} disabled={notificationsDisabled} />
+        {!topBarSubtitle && !topBarPageTitle && (
           <div className="px-5 py-4">
             {showNavigation && breadcrumbs.length > 0 && (
               <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">

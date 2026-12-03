@@ -4,6 +4,8 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
+import VendorPayment from '@/pages/vendor/VendorPayment';
+import StatCard from '@/components/app/StatCard';
 import { useAuth } from '@/context/useAuth';
 import { getNotifications } from '@/services/notificationService';
 import { getAllMyApplications, getVendorProfile } from '@/services/vendorService';
@@ -24,6 +26,7 @@ export default function VendorDashboard() {
   const [actionError, setActionError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState<number | null>(null);
+  const [paymentInvoiceId, setPaymentInvoiceId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -153,7 +156,14 @@ export default function VendorDashboard() {
                     {upcomingStands.length ? (
                       <div className="grid gap-4 lg:grid-cols-2">
                         {upcomingStands.map(application => (
-                          <StandCard key={application.id} application={application} onDownload={() => downloadInvoice(application)} />
+                          <StandCard
+                            key={application.id}
+                            application={application}
+                            onDownload={() => downloadInvoice(application)}
+                            onPayNow={() => {
+                              if (application.invoice) setPaymentInvoiceId(application.invoice.id);
+                            }}
+                          />
                         ))}
                       </div>
                     ) : (
@@ -199,6 +209,10 @@ export default function VendorDashboard() {
                 </>
               )}
             </main>
+            <VendorPayment
+              invoiceId={paymentInvoiceId}
+              onClose={() => setPaymentInvoiceId(null)}
+            />
           </div>
         </div>
       </div>
@@ -207,18 +221,7 @@ export default function VendorDashboard() {
 }
 
 function StatTile({ icon, label, value, note }: { icon: 'stands' | 'review' | 'payments' | 'passes'; label: string; value: string; note?: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-[#e5e5e5] bg-white p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-[#555]">{label}</p>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-700">
-          <StatIcon name={icon} />
-        </span>
-      </div>
-      <p className="mt-1 break-words text-2xl font-extrabold leading-tight">{value}</p>
-      {note && <p className="mt-1 text-xs font-semibold text-[#c54821]">{note}</p>}
-    </div>
-  );
+  return <StatCard label={label} value={value} sub={note} icon={<StatIcon name={icon} />} />;
 }
 
 function StatIcon({ name }: { name: 'stands' | 'review' | 'payments' | 'passes' }) {
@@ -231,7 +234,7 @@ function StatIcon({ name }: { name: 'stands' | 'review' | 'payments' | 'passes' 
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8">{paths[name]}</svg>;
 }
 
-function StandCard({ application, onDownload }: { application: VendorApplication; onDownload: () => void }) {
+function StandCard({ application, onDownload, onPayNow }: { application: VendorApplication; onDownload: () => void; onPayNow: () => void }) {
   const paid = application.invoice?.status === 'PAID';
   const stages = ['Applied', 'Allocated', paid ? 'Paid' : application.invoice?.status === 'VOID' ? 'Invoice void' : 'Pay invoice', 'Staff passes'];
   return (
@@ -268,12 +271,13 @@ function StandCard({ application, onDownload }: { application: VendorApplication
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={onDownload} className="rounded border border-[#d8d8d8] bg-white px-3 py-1.5 font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">Download PDF</button>
               {application.status === 'APPROVED' && application.invoice.status !== 'VOID' && (
-                <Link
-                  to={`/vendor/payment/simulate?invoiceId=${encodeURIComponent(application.invoice.id)}`}
+                <button
+                  type="button"
+                  onClick={onPayNow}
                   className="rounded bg-[#800020] px-3 py-1.5 font-bold text-white transition-colors hover:bg-[#5f0018]"
                 >
                   Pay Now
-                </Link>
+                </button>
               )}
             </div>
           )}

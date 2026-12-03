@@ -111,7 +111,9 @@ export default function Register() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="min-h-screen bg-white lg:grid lg:h-screen lg:min-h-0 lg:grid-cols-[0.9fr_1.1fr] lg:overflow-hidden">
-      <aside className="flex flex-col border-b border-neutral-200 bg-[#fafafa] p-5 sm:p-8 lg:min-h-0 lg:border-b-0 lg:border-r lg:px-10 lg:py-8">
+      <aside className="relative isolate flex flex-col overflow-hidden border-b border-rose-200 bg-gradient-to-br from-rose-200 via-rose-100 to-orange-200 p-5 sm:p-8 lg:min-h-0 lg:border-b-0 lg:border-r lg:px-10 lg:py-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-28 -z-10 size-72 rounded-full bg-rose-300/60 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-0 -z-10 size-80 rounded-full bg-orange-300/60 blur-3xl" />
         <Link to="/" className="flex items-center gap-2 !text-neutral-950" aria-label="EventMS home">
           <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white"><CalendarDays aria-hidden="true" className="size-4" /></span>
           <span className="text-sm font-extrabold tracking-tight">EventMS</span>
@@ -121,7 +123,7 @@ export default function Register() {
         <fieldset className="flex flex-col gap-2.5">
           <legend className="sr-only">Account type</legend>
           {ROLES.map(role => (
-            <label key={role.value} className={`relative cursor-pointer rounded-lg border p-3.5 transition-colors sm:p-4 ${form.role === role.value ? 'border-rose-500 bg-rose-50/70 ring-1 ring-rose-500' : 'border-neutral-200 bg-white hover:border-neutral-400'}`}>
+            <label key={role.value} className={`relative cursor-pointer rounded-xl border p-3.5 shadow-sm transition-all sm:p-4 ${form.role === role.value ? 'border-rose-400 bg-white ring-2 ring-rose-200 shadow-md shadow-rose-900/10' : 'border-white/80 bg-white/80 hover:border-rose-200 hover:bg-white hover:shadow-md'}`}>
               <input type="radio" name="role" value={role.value} checked={form.role === role.value} required={role.value === ROLES[0].value} onChange={() => {
                 setForm(current => ({ ...current, role: role.value }));
                 setErrors(current => ({ ...current, role: undefined }));
@@ -132,13 +134,13 @@ export default function Register() {
               <span aria-hidden="true" className={`absolute right-3 top-3 flex size-4 items-center justify-center rounded-full border ${form.role === role.value ? 'border-rose-600 bg-rose-600 text-white' : 'border-neutral-300 bg-white'} peer-focus-visible:ring-2 peer-focus-visible:ring-rose-500 peer-focus-visible:ring-offset-2`}>{form.role === role.value ? '✓' : ''}</span>
             </label>
           ))}
-          {errors.role && <p id="registration-role-error" role="alert" className="text-xs font-medium text-rose-600">{errors.role}</p>}
+          {errors.role && <p id="registration-role-error" role="alert" className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 shadow-sm">{errors.role}</p>}
         </fieldset>
 
-        <p className="mt-5 text-xs leading-relaxed text-neutral-500 lg:mt-auto lg:pt-8">Your role determines which event tools are available after your email is verified.</p>
+        <p className="mt-5 text-xs leading-relaxed text-neutral-600 lg:mt-auto lg:pt-8">Your role determines which event tools are available after your email is verified.</p>
       </aside>
 
-      <section className="flex items-center justify-center px-5 py-8 sm:px-8 lg:min-h-0 lg:px-10 lg:py-4">
+      <section className="flex items-center justify-center bg-white px-5 py-8 sm:px-8 lg:min-h-0 lg:px-10 lg:py-4">
         <div className="w-full max-w-[500px]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
@@ -167,7 +169,7 @@ export default function Register() {
           </div>
 
           <p className="mt-2 text-xs text-neutral-500">A verification code will be sent to your email.</p>
-          <Button type="submit" loading={loading} className="mt-3 h-10 w-full !bg-gradient-to-r !from-rose-600 !to-orange-500 !text-white hover:!brightness-105" size="lg">Create account</Button>
+          <Button type="submit" variant="brand" loading={loading} className="mt-3 h-10 w-full !bg-neutral-950 !text-white shadow-none hover:!bg-neutral-800" size="lg">Create account</Button>
           <p className="mt-3 text-center text-sm text-neutral-600 sm:hidden">Already registered? <Link to="/login" className="font-semibold !text-rose-600 hover:underline">Sign in</Link></p>
         </div>
       </section>

@@ -17,6 +17,7 @@ const statusVariant: Record<VendorApplication['status'], BadgeVariant> = {
   APPROVED: 'success',
   PENDING_REVIEW: 'warning',
   REJECTED: 'danger',
+  WITHDRAWN: 'default',
 };
 
 const responseMessage = (error: unknown, fallback: string): string => (
@@ -251,7 +252,7 @@ export default function VendorApplications() {
         <OrganizerSidebar />
         <section className="min-w-0 flex-1 p-4 sm:p-6">
           <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
-            <OrganizerTopBar title="Stand requests" showTitle={false} headingEyebrow="My events" heading={selectedEvent?.title || 'Stand requests'} headingDetail="Review vendor applications and allocate stands." />
+            <OrganizerTopBar title="Stand requests" showTitle={false} heading={selectedEvent?.title || 'Stand requests'} headingDetail="Review vendor applications and allocate stands." />
           </div>
           <h1 className="mb-1 text-2xl font-bold text-neutral-900">Stand requests</h1>
           <p className="mb-5 text-sm text-neutral-500">{standCount} stands · {money(selectedEvent?.vendorStandRatePerSqm ?? 0)}/m²</p>

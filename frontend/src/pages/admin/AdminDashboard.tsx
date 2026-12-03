@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import NotificationBell from '@/components/layout/NotificationBell';
+import { Users } from 'lucide-react';
+import StatCard from '@/components/app/StatCard';
 import Spinner from '@/components/legacy/Spinner';
 import { useAuth } from '@/context/useAuth';
 import { getAdminAuditHistory, type AdminAuditEvent } from '@/services/adminService';
@@ -169,7 +170,6 @@ export default function AdminDashboard() {
               </div>
             )}
           </form>
-          <NotificationBell />
         </div>
       </header>
 
@@ -218,9 +218,8 @@ export default function AdminDashboard() {
   );
 }
 
-function MetricCard({ label, value, hint, tone, loading }: { label: string; value?: number; hint: string; tone: string; loading: boolean }) {
-  const tones: Record<string, string> = { rose: 'bg-[#f8e9ee] text-[#a63f61]', blue: 'bg-[#e9f1fa] text-[#38648b]', violet: 'bg-[#f0eafa] text-[#7050a0]', teal: 'bg-[#e6f5f2] text-[#287d70]' };
-  return <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold text-[#697482]">{label}</p><span className={`rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${tones[tone]}`}>Total</span></div><p className="mt-2 text-3xl font-extrabold tracking-[-0.04em]">{loading ? <span className="text-[#c2c7ce]">···</span> : formatValue(value)}</p><p className="mt-1 text-xs text-[#7b8491]">{hint}</p></div>;
+function MetricCard({ label, value, hint, loading }: { label: string; value?: number; hint: string; tone: string; loading: boolean }) {
+  return <StatCard label={label} value={loading ? '…' : formatValue(value)} sub={hint} icon={<Users size={20} aria-hidden="true" />} />;
 }
 
 function ReviewCard({ title, description, count, loading, to, tone }: { title: string; description: string; count?: number; loading: boolean; to: string; tone: 'violet' | 'teal' }) {

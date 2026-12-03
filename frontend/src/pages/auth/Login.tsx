@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { CalendarDays, Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import axios from "axios";
 import { isValidEmailAddress } from "@/utils/formValidation";
+import { getReturnPath } from "@/lib/returnPath";
 
 interface FieldErrors {
   email?: string;
@@ -48,7 +49,12 @@ export default function Login() {
       const normalizedEmail = email.trim().toLowerCase();
       const response = await login({ email: normalizedEmail, password });
       setUser(response.data.data);
-      navigate(response.data.data.mustChangePassword ? "/change-password" : "/");
+      const returnPath = getReturnPath(location.state);
+      if (response.data.data.mustChangePassword) {
+        navigate("/change-password", { replace: true, state: location.state });
+      } else {
+        navigate(returnPath ?? "/", { replace: true });
+      }
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const message = error.response?.data?.message;
