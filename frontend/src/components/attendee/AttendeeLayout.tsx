@@ -57,7 +57,9 @@ const navItems = [
 
 export default function AttendeeLayout(props: AttendeeLayoutProps) {
   const { pathname } = useLocation();
-  return pathname === '/attendee' || pathname.startsWith('/attendee/')
+  const { user } = useAuth();
+  const isAttendeeEventPage = user?.role === 'ATTENDEE' && (pathname === '/events' || pathname.startsWith('/events/'));
+  return pathname === '/attendee' || pathname.startsWith('/attendee/') || isAttendeeEventPage
     ? <AttendeeDashboardLayout {...props} />
     : <PublicAttendeeLayout {...props} />;
 }
