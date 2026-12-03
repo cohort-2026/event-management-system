@@ -93,11 +93,10 @@ approved vendors. Admins review events through
 `GET /api/events/admin/approval-queue`, then use the approve/reject endpoints.
 Approval and rejection decisions trigger organizer email notifications.
 
-The organizer inbox records profile approvals and vendor stand submissions.
-Notifications are scoped to their recipient, can be marked read individually or
-all at once, and the inbox shows the 30 most recent entries. The unread count
-refreshes every 30 seconds. Attendee booking notifications remain pending until
-the booking workflow is implemented.
+The organizer inbox records profile decisions, vendor applications, invoice
+payments, bookings, and capacity updates. Notifications are recipient-scoped,
+can be marked read individually or all at once, and are paginated. The unread
+count refreshes every 30 seconds.
 
 ---
 
@@ -128,7 +127,10 @@ Organizers and vendors can download the invoice from their application views.
 After receiving payment, the event organizer can mark the invoice paid using
 `PATCH /api/vendors/:id/invoice/paid`. This notifies the vendor and unlocks
 staff passes in the vendor dashboard; use the refresh button if it is already open.
-Vendors may add up to 20 staff members to an approved stand before the event starts.
+Vendors may add staff up to their stand's configured allocation before the event
+starts; reaching the allocation generates a notification.
+Simulated invoice payment success or failure notifies the vendor, and success
+also notifies the organizer. These messages explicitly say no real payment occurred.
 
 ---
 

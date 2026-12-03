@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { useNotifications } from '@/hooks/useNotifications';
 import type { AppNotification } from '@/services/notificationService';
 
 export default function OrganizerNotificationInbox() {
   const navigate = useNavigate();
-  const { notifications, unreadCount, loading, busy, error, markRead, markAllRead } = useNotifications();
+  const [page, setPage] = useState(1);
+  const { notifications, unreadCount, totalPages, loading, busy, error, markRead, markAllRead } = useNotifications(page);
 
   const openNotification = async (notification: AppNotification) => {
     if (!notification.readAt && !await markRead(notification.id)) return;
@@ -38,6 +40,13 @@ export default function OrganizerNotificationInbox() {
             </li>
           ))}
         </ul>
+      )}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between border-t border-black/20 px-5 py-4 text-sm">
+          <button type="button" disabled={page === 1 || loading} onClick={() => setPage(current => current - 1)} className="font-semibold underline disabled:opacity-50">Previous</button>
+          <span>Page {page} of {totalPages}</span>
+          <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage(current => current + 1)} className="font-semibold underline disabled:opacity-50">Next</button>
+        </div>
       )}
     </section>
   );

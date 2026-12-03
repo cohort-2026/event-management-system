@@ -692,7 +692,14 @@ export const processVendorInvoicePayment = async (
           application: { is: { vendorId: req.user!.id, status: 'APPROVED' } },
         },
         include: {
-          application: { select: { id: true, vendorId: true, status: true } },
+          application: {
+            select: {
+              id: true,
+              vendorId: true,
+              status: true,
+              event: { select: { id: true, title: true, organizerId: true } },
+            },
+          },
           vendorPayment: true,
         },
       });
@@ -752,6 +759,28 @@ export const processVendorInvoicePayment = async (
           data: { status: VendorInvoiceStatus.PAID },
         });
         if (invoiceUpdate.count !== 1) throw new Error('Invoice state changed during simulated vendor payment');
+      }
+      if (outcome === 'SUCCESS' || outcome === 'FAILED') {
+        await transaction.notification.create({
+          data: {
+            recipientId: invoice.application.vendorId,
+            title: outcome === 'SUCCESS' ? 'Simulated payment successful' : 'Simulated payment failed',
+            message: outcome === 'SUCCESS'
+              ? `The simulated payment for invoice ${invoice.invoiceNumber} for ${invoice.application.event.title} succeeded. No real money was transferred.`
+              : `The simulated payment for invoice ${invoice.invoiceNumber} for ${invoice.application.event.title} failed. The invoice remains unpaid; you can retry.`,
+            link: outcome === 'SUCCESS' ? `/vendor/applications/${invoice.application.id}/staff` : '/vendor/applications',
+          },
+        });
+      }
+      if (outcome === 'SUCCESS') {
+        await transaction.notification.create({
+          data: {
+            recipientId: invoice.application.event.organizerId,
+            title: 'Simulated vendor payment completed',
+            message: `The simulated payment for invoice ${invoice.invoiceNumber} for ${invoice.application.event.title} succeeded. No real money was transferred.`,
+            link: `/organizer/events/${invoice.application.event.id}/vendors`,
+          },
+        });
       }
       return { kind: outcome === 'SUCCESS' ? 'success' as const : outcome === 'FAILED' ? 'failed' as const : 'cancelled' as const, payment };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

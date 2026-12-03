@@ -6,7 +6,7 @@ import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
-import { addStaffMember, getMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
+import { addStaffMember, getAllMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
 import type { VendorApplication, VendorStaffWithEvent } from '@/types/vendor';
 import { isValidEmailAddress } from '@/utils/formValidation';
 
@@ -21,10 +21,10 @@ export default function StaffManagement() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMyApplications(), getMyStaffMembers()])
-      .then(([applicationsResponse, staffResponse]) => {
+    Promise.all([getAllMyApplications(), getMyStaffMembers()])
+      .then(([loadedApplications, staffResponse]) => {
         if (!active) return;
-        setApplications(applicationsResponse.data.data);
+        setApplications(loadedApplications);
         setStaffMembers(staffResponse.data.data);
       })
       .catch(() => {
@@ -41,8 +41,8 @@ export default function StaffManagement() {
     setRefreshing(true);
     setError('');
     try {
-      const [applicationsResponse, staffResponse] = await Promise.all([getMyApplications(), getMyStaffMembers()]);
-      setApplications(applicationsResponse.data.data);
+      const [loadedApplications, staffResponse] = await Promise.all([getAllMyApplications(), getMyStaffMembers()]);
+      setApplications(loadedApplications);
       setStaffMembers(staffResponse.data.data);
     } catch {
       setError('Unable to refresh your staff passes. Please try again.');

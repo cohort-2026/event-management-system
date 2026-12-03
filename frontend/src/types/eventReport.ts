@@ -50,7 +50,7 @@ export interface FinalEventReport {
       areaSqm: number;
       quotedAmount: number;
       invoiceNumber: string | null;
-      invoiceStatus: 'ISSUED' | 'PAID' | 'VOID' | null;
+      invoiceStatus: 'ISSUED' | 'PAID' | 'VOID' | 'OVERDUE' | null;
     }>;
   };
   vendorInvoices: {

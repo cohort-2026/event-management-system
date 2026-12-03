@@ -91,14 +91,20 @@ export default function Register() {
     if (!role) return;
     setLoading(true);
     try {
-      await register({
+      const response = await register({
         firstname: form.firstname,
         lastname: form.lastname,
         email: form.email.trim().toLowerCase(),
         password: form.password,
         role,
       });
-      navigate('/verify-email', { replace: true, state: { email: form.email.trim().toLowerCase() } });
+      navigate('/verify-email', {
+        replace: true,
+        state: {
+          email: form.email.trim().toLowerCase(),
+          ...(response.data.verificationEmailSent ? {} : { verificationError: response.data.message }),
+        },
+      });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const msg = err.response?.data?.message;

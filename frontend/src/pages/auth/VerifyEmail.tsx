@@ -10,6 +10,7 @@ import { isValidEmailAddress } from '@/utils/formValidation';
 interface LocationState {
   email?: string;
   verificationNotice?: string;
+  verificationError?: string;
   resendCooldown?: number;
 }
 
@@ -21,7 +22,7 @@ export default function VerifyEmail() {
   const [email, setEmail] = useState(initialEmail);
   const [emailEditable, setEmailEditable] = useState(false);
   const [code, setCode] = useState('');
-  const [serverError, setServerError] = useState('');
+  const [serverError, setServerError] = useState(locationState.verificationError ?? '');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; code?: string }>({});
   const [notice, setNotice] = useState(locationState.verificationNotice ?? '');
   const [loading, setLoading] = useState(false);

@@ -33,9 +33,21 @@ function client(getState) {
       },
     },
     vendorProfile: { findUnique: async () => ({ status: 'APPROVED', businessName: 'Vendor Co', businessRegistrationNumber: '123', businessDescription: 'Products', productsServices: [] }) },
+    vendorStaffPassAllocationRule: { findFirst: async () => ({ maxStaffPasses: 2 }) },
+    vendorStaffMember: {
+      findFirst: async ({ where }) => getState().staff.find(member =>
+        member.applicationId === where.applicationId && member.email === where.email) || null,
+      create: async ({ data }) => { getState().staff.push(data); return data; },
+    },
     event: { findUnique: async ({ where }) => getState().events.find(event => event.id === where.id) || null },
     vendorApplication: {
-      findFirst: async ({ where }) => getState().applications.find(item => item.vendorId === where.vendorId && item.eventId === where.eventId && item.status !== 'REJECTED') || null,
+      findFirst: async ({ where }) => {
+        if (where.id) {
+          const item = getState().applications.find(application => application.id === where.id && application.vendorId === where.vendorId);
+          return item ? { ...item, _count: { staffMembers: getState().staff.filter(member => member.applicationId === item.id).length } } : null;
+        }
+        return getState().applications.find(item => item.vendorId === where.vendorId && item.eventId === where.eventId && item.status !== 'REJECTED') || null;
+      },
       create: async ({ data }) => {
         const application = { id: `application-${getState().applications.length + 1}`, ...data, status: 'PENDING_REVIEW' };
         getState().applications.push(application);
@@ -117,6 +129,7 @@ test.beforeEach(() => {
     ],
     events: [{ id: userIds.event, title: 'Market', organizerId: userIds.organizer, organizer: { id: userIds.organizer, firstname: 'Org', email: 'org@example.test' }, status: 'PUBLISHED', startTime: new Date('2100-01-01'), vendorStandsAvailable: 4, vendorStandRatePerSqm: 10, _count: { vendorApplications: 0 } }],
     applications: [],
+    staff: [],
     notifications: [],
     audits: [],
   };
@@ -146,6 +159,37 @@ test('stand submissions notify only the event organizer, including resubmissions
   assert.equal(inbox.body.data[0].link, `/organizer/events/${userIds.event}/vendors`);
   assert.match(inbox.body.data[0].message, /Vendor Co.*Market/);
   assert.equal((await request('/notifications', 'other')).body.unreadCount, 0);
+});
+
+test('staff-pass notifications use the configured allocation for submissions and later additions', async () => {
+  const staffMembers = [
+    { name: 'First Staff', email: 'first@example.test' },
+    { name: 'Second Staff', email: 'second@example.test' },
+  ];
+  assert.equal((await request('/vendors/apply', 'vendor', 'POST', { ...application, staffMembers })).status, 201);
+  const submissionNotice = state.notifications.find(item => item.title === 'Staff-pass allocation reached');
+  assert.equal(submissionNotice.recipientId, userIds.vendor);
+  assert.match(submissionNotice.message, /Market.*2 staff passes/);
+  assert.equal(submissionNotice.link, '/vendor/applications');
+
+  state.notifications = [];
+  state.applications = [{
+    id: '00000000-0000-4000-8000-000000000010',
+    vendorId: userIds.vendor,
+    status: 'APPROVED',
+    allocatedStaffPasses: 2,
+    invoice: { status: 'PAID' },
+    event: { title: 'Market', status: 'PUBLISHED', startTime: new Date('2100-01-01') },
+  }];
+  const path = `/vendors/${state.applications[0].id}/staff`;
+  assert.equal((await request(path, 'vendor', 'POST', staffMembers[0])).status, 201);
+  assert.equal(state.notifications.length, 0);
+  assert.equal((await request(path, 'vendor', 'POST', staffMembers[1])).status, 201);
+  assert.equal(state.notifications.length, 1);
+  assert.match(state.notifications[0].message, /Market.*2 staff passes/);
+  assert.equal(state.notifications[0].link, `/vendor/applications/${state.applications[0].id}/staff`);
+  assert.equal((await request(path, 'vendor', 'POST', { name: 'Third Staff', email: 'third@example.test' })).status, 409);
+  assert.equal(state.notifications.length, 1);
 });
 
 test('profile approval notifies its organizer once and read operations are recipient-scoped', async () => {

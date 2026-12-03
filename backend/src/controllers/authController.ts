@@ -175,16 +175,25 @@ export const register = async (req: Request, res: Response, next: NextFunction):
 
       return createdUser;
     });
-    await sendVerificationCode(email, code);
+    let verificationEmailSent = true;
+    try {
+      await sendVerificationCode(email, code);
+    } catch (error) {
+      verificationEmailSent = false;
+      console.error('Registration verification email failed:', error);
+    }
 
     res.status(201).json({
       success: true,
-      message: role === 'ORGANIZER'
+      message: !verificationEmailSent
+        ? 'Account created, but the verification email could not be sent. Request a new code to verify your email.'
+        : role === 'ORGANIZER'
         ? 'Organizer account created. Verify your email, complete your profile, and wait for admin approval before creating events.'
         : role === 'VENDOR'
           ? 'Vendor account created. Verify your email, then sign in to create and submit your business profile.'
           : 'Account created. Check your email for the verification code.',
       data: { email: user.email, role: user.role },
+      verificationEmailSent,
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {

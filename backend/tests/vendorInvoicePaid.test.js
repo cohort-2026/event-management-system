@@ -48,6 +48,7 @@ const prisma = {
     status: 'APPROVED', businessName: 'Test Vendor Company', businessRegistrationNumber: '123',
     businessDescription: 'Test business', productsServices: [],
   }) },
+  vendorStaffPassAllocationRule: { findFirst: async () => ({ maxStaffPasses: 2 }) },
   vendorApplication: {
     findFirst: async ({ where, select }) => {
       if (where.id !== application.id) return null;

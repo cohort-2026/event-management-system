@@ -100,6 +100,9 @@ The email contains the six-digit OTP and states that it expires in ten minutes.
 10. Returns the email address and asks the frontend to begin verification.
 
 The registration response does not return the OTP or the password hash.
+If SMTP delivery fails after the account is created, registration still returns
+success with `verificationEmailSent: false`. The verification page explains
+the failure and lets the user request another code after the resend cooldown.
 
 ## Verification Flow
 

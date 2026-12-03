@@ -3,7 +3,8 @@ import type { User, CreateUserDto, LoginDto } from '@/types/user';
 
 interface ApiResponse<T> { success: boolean; data: T; }
 
-export const register = (data: CreateUserDto) => api.post<ApiResponse<User>>('/auth/register', data);
+export const register = (data: CreateUserDto) =>
+	api.post<{ success: boolean; data: { email: string; role: User['role'] }; message: string; verificationEmailSent: boolean }>('/auth/register', data);
 export const verifyEmail = (data: { email: string; code: string }) =>
 	api.post<{ success: boolean; message: string }>('/auth/verify-email', data);
 export const resendVerificationEmail = (email: string) =>

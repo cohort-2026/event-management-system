@@ -6,6 +6,7 @@ import {
   Prisma,
   TicketStatus,
   VendorApplicationStatus,
+  VendorInvoiceStatus,
   WaitlistStatus,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -416,8 +417,8 @@ export const getFinalEventReport = async (req: Request, res: Response, next: Nex
       const bookingCounts = countMap(bookingRows);
       const ticketCounts = countMap(ticketRows);
       const paymentTotals = amountMap(paymentRows);
-      const invoiceAmounts = { ISSUED: 0, PAID: 0, VOID: 0 };
-      const invoiceCounts = { ISSUED: 0, PAID: 0, VOID: 0 };
+      const invoiceAmounts: Record<VendorInvoiceStatus, number> = { ISSUED: 0, PAID: 0, VOID: 0, OVERDUE: 0 };
+      const invoiceCounts: Record<VendorInvoiceStatus, number> = { ISSUED: 0, PAID: 0, VOID: 0, OVERDUE: 0 };
       for (const application of applications) {
         if (!application.invoice) continue;
         invoiceAmounts[application.invoice.status] += Number(application.invoice.amount);
@@ -494,13 +495,13 @@ export const getFinalEventReport = async (req: Request, res: Response, next: Nex
             })),
           },
           vendorInvoices: {
-            issuedCount: invoiceCounts.ISSUED,
-            issuedAmount: invoiceAmounts.ISSUED,
+            issuedCount: invoiceCounts.ISSUED + invoiceCounts.OVERDUE,
+            issuedAmount: invoiceAmounts.ISSUED + invoiceAmounts.OVERDUE,
             paidCount: invoiceCounts.PAID,
             paidAmount: invoiceAmounts.PAID,
             voidCount: invoiceCounts.VOID,
             voidAmount: invoiceAmounts.VOID,
-            outstandingAmount: invoiceAmounts.ISSUED,
+            outstandingAmount: invoiceAmounts.ISSUED + invoiceAmounts.OVERDUE,
           },
           revenue: {
             ticketRevenue,

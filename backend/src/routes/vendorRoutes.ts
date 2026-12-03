@@ -1156,13 +1156,13 @@ const submitVendorApplication = async (req: Request, res: Response) => {
 				link: '/vendor/applications',
 			},
 		});
-		if (staffMembers.length === 20) {
+		if (staffMembers.length === allocationRule.maxStaffPasses) {
 			await transaction.notification.create({
 				data: {
 					recipientId: userId,
 					title: 'Staff-pass allocation reached',
-					message: `Your application for ${event.title} has reached the limit of 20 staff members.`,
-					link: `/vendor/applications/${application.id}/staff`,
+					message: `Your application for ${event.title} has reached its allocation of ${allocationRule.maxStaffPasses} staff passes.`,
+					link: '/vendor/applications',
 				},
 			});
 		}
@@ -1563,7 +1563,7 @@ router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) =
 				status: true,
 				allocatedStaffPasses: true,
 				invoice: { select: { status: true } },
-				event: { select: { status: true, startTime: true } },
+				event: { select: { title: true, status: true, startTime: true } },
 				_count: { select: { staffMembers: true } },
 			},
 		});
@@ -1588,12 +1588,12 @@ router.post('/:id/staff', requireAuth, requireRole('VENDOR'), async (req, res) =
 				entryPassId: `VND-${randomUUID().slice(0, 8).toUpperCase()}`,
 			},
 		});
-		if (application._count.staffMembers === 19) {
+		if (application._count.staffMembers + 1 === application.allocatedStaffPasses) {
 			await transaction.notification.create({
 				data: {
 					recipientId: vendorId,
 					title: 'Staff-pass allocation reached',
-					message: `Your application for ${application.event.title} has reached the limit of 20 staff members.`,
+					message: `Your application for ${application.event.title} has reached its allocation of ${application.allocatedStaffPasses} staff passes.`,
 					link: `/vendor/applications/${applicationId}/staff`,
 				},
 			});
