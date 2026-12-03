@@ -5,6 +5,7 @@ import Input from '@/components/legacy/Input';
 import Button from '@/components/legacy/Button';
 import { resendVerificationEmail, verifyEmail } from '@/services/authService';
 import { Mail } from 'lucide-react';
+import { isValidEmailAddress } from '@/utils/formValidation';
 
 interface LocationState {
   email?: string;
@@ -21,6 +22,7 @@ export default function VerifyEmail() {
   const [emailEditable, setEmailEditable] = useState(false);
   const [code, setCode] = useState('');
   const [serverError, setServerError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; code?: string }>({});
   const [notice, setNotice] = useState(locationState.verificationNotice ?? '');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -44,17 +46,21 @@ export default function VerifyEmail() {
     setServerError('');
     setNotice('');
 
-    if (!email || !/^\d{6}$/.test(code)) {
-      setServerError('Enter your email address and the six-digit code.');
+    const errors: { email?: string; code?: string } = {};
+    if (!isValidEmailAddress(email)) errors.email = 'Enter a valid email address (254 characters or fewer).';
+    if (!/^\d{6}$/.test(code)) errors.code = 'Enter the six-digit code sent to your email.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
     setLoading(true);
     try {
-      await verifyEmail({ email, code });
+      const normalizedEmail = email.trim().toLowerCase();
+      await verifyEmail({ email: normalizedEmail, code });
       navigate('/login', {
         replace: true,
-        state: { registrationSuccess: true, email },
+        state: { registrationSuccess: true, email: normalizedEmail },
       });
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -68,13 +74,19 @@ export default function VerifyEmail() {
   };
 
   const handleResend = async () => {
-    if (!email || resendCooldown > 0 || resending) return;
+    if (!isValidEmailAddress(email) || resendCooldown > 0 || resending) {
+      if (!isValidEmailAddress(email)) setFieldErrors(current => ({
+        ...current,
+        email: 'Enter a valid email address (254 characters or fewer).',
+      }));
+      return;
+    }
 
     setServerError('');
     setNotice('');
     setResending(true);
     try {
-      const response = await resendVerificationEmail(email);
+      const response = await resendVerificationEmail(email.trim().toLowerCase());
       setSecondsRemaining(response.data.expiresIn ?? 10 * 60);
       setResendCooldown(response.data.retryAfter ?? 60);
       setCode('');
@@ -130,19 +142,32 @@ export default function VerifyEmail() {
             label="Email address"
             type="email"
             autoComplete="email"
+            maxLength={254}
+            required
             value={email}
             disabled={!emailEditable}
-            onChange={event => setEmail(event.target.value)}
+            onChange={event => {
+              setEmail(event.target.value);
+              setFieldErrors(current => ({ ...current, email: undefined }));
+            }}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? 'verify-email-error' : undefined}
           />
+          {fieldErrors.email && <p id="verify-email-error" role="alert" className="text-xs font-medium text-rose-600">{fieldErrors.email}</p>}
           <div className="flex flex-col gap-2">
             <label htmlFor="verification-code" className="text-sm font-medium text-neutral-800">Verification code</label>
             <div className="relative">
-              <input id="verification-code" type="text" inputMode="numeric" maxLength={6} autoComplete="one-time-code" aria-label="Six-digit verification code" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0" />
+              <input id="verification-code" type="text" inputMode="numeric" maxLength={6} autoComplete="one-time-code" aria-label="Six-digit verification code" aria-invalid={Boolean(fieldErrors.code)} aria-describedby={fieldErrors.code ? 'verify-code-error' : undefined} value={code} onChange={event => {
+                const nextCode = event.target.value.replace(/\D/g, '').slice(0, 6);
+                setCode(nextCode);
+                setFieldErrors(current => ({ ...current, code: undefined }));
+              }} className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0" />
               <div aria-hidden="true" className="flex justify-center gap-2">
                 {Array.from({ length: 6 }, (_, index) => <span key={index} className={`flex h-10 w-9 items-center justify-center rounded-md border bg-white text-lg font-semibold text-neutral-950 sm:w-10 ${index === code.length ? 'border-rose-500 ring-2 ring-rose-100' : 'border-neutral-300'}`}>{code[index] ?? ''}</span>)}
               </div>
             </div>
             <p className="text-xs text-neutral-500">Enter the code from the email.</p>
+            {fieldErrors.code && <p id="verify-code-error" role="alert" className="text-xs font-medium text-rose-600">{fieldErrors.code}</p>}
           </div>
           <Button type="submit" loading={loading} className="h-10 w-full !bg-neutral-950 !text-white hover:!bg-neutral-800" size="lg">
             Verify email

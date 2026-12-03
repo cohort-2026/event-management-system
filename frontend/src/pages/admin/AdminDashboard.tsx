@@ -101,6 +101,10 @@ export default function AdminDashboard() {
     event.preventDefault();
     const query = search.trim();
     if (!query) { setSearchResults([]); setSearchError(''); return; }
+    if (query.length > 100) {
+      setSearchError('Search must be 100 characters or fewer.');
+      return;
+    }
     setSearching(true);
     setSearchError('');
     try {
@@ -155,7 +159,7 @@ export default function AdminDashboard() {
           <form onSubmit={handleSearch} className="relative">
             <label className="sr-only" htmlFor="admin-global-search">Search events and people</label>
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9aa3af]"><SearchIcon /></span>
-            <input id="admin-global-search" value={search} onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchError(''); }} placeholder="Search events, people..." className="h-10 w-[min(230px,52vw)] rounded-lg border border-[#dfe3ea] bg-white pl-9 pr-3 text-[13px] outline-none focus:border-[#d14d74] focus:ring-2 focus:ring-[#f7dfe4]" />
+            <input id="admin-global-search" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchError(''); }} placeholder="Search events, people..." className="h-10 w-[min(230px,52vw)] rounded-lg border border-[#dfe3ea] bg-white pl-9 pr-3 text-[13px] outline-none focus:border-[#d14d74] focus:ring-2 focus:ring-[#f7dfe4]" />
             {(searchResults.length > 0 || searchError || searching) && (
               <div className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-3rem))] overflow-hidden rounded-xl border border-[#dfe3ea] bg-white shadow-xl">
                 {searching ? <p className="px-4 py-3 text-sm text-[#6b7280]">Searching...</p> : searchError ? <p className="px-4 py-3 text-sm text-[#6b7280]">{searchError}</p> : (

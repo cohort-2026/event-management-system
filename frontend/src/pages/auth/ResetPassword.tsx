@@ -9,20 +9,13 @@ import Button from "@/components/legacy/Button";
 import Input from "@/components/legacy/Input";
 import { resetPassword, requestPasswordReset } from "@/services/authService";
 import { LockKeyhole } from "lucide-react";
+import { isStrongPassword, isValidEmailAddress, PASSWORD_RULES } from "@/utils/formValidation";
 
 interface FieldErrors {
   code?: string;
   password?: string;
   confirmPassword?: string;
 }
-
-const PASSWORD_RULES = [
-  { label: "At least 8 characters", test: (value: string) => value.length >= 8 },
-  { label: "One uppercase letter", test: (value: string) => /[A-Z]/.test(value) },
-  { label: "One lowercase letter", test: (value: string) => /[a-z]/.test(value) },
-  { label: "One number", test: (value: string) => /\d/.test(value) },
-  { label: "One special character", test: (value: string) => /[^A-Za-z0-9]/.test(value) },
-];
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -48,7 +41,7 @@ export default function ResetPassword() {
 
   const handlePasswordChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const nextPassword = event.target.value;
-    const passwordIsValid = PASSWORD_RULES.every((rule) => rule.test(nextPassword));
+    const passwordIsValid = isStrongPassword(nextPassword);
     setPassword(nextPassword);
     setFieldErrors((current) => ({
       ...current,
@@ -79,7 +72,7 @@ export default function ResetPassword() {
     }
     if (!password) {
       next.password = "Password is required";
-    } else if (!PASSWORD_RULES.every((rule) => rule.test(password))) {
+    } else if (!isStrongPassword(password)) {
       next.password = "Password does not meet all requirements";
     }
     if (!confirmPassword) {
@@ -97,7 +90,7 @@ export default function ResetPassword() {
     setServerError("");
     setNotice("");
 
-    if (!email) {
+    if (!isValidEmailAddress(email)) {
       setServerError("Your email address is missing. Please try again.");
       return;
     }
@@ -131,8 +124,8 @@ export default function ResetPassword() {
     setServerError("");
     setNotice("");
 
-    if (!email) {
-      setServerError("The email address is missing. Request a new reset code.");
+    if (!isValidEmailAddress(email)) {
+      setServerError("The reset link does not contain a valid email address. Request a new reset code.");
       return;
     }
     if (!validate()) return;
@@ -287,6 +280,7 @@ export default function ResetPassword() {
               label="New password"
               type="password"
               autoComplete="new-password"
+              maxLength={128}
               showPasswordToggle
               value={password}
               onChange={handlePasswordChange}
@@ -306,6 +300,7 @@ export default function ResetPassword() {
               label="Confirm new password"
               type="password"
               autoComplete="new-password"
+              maxLength={128}
               showPasswordToggle
               value={confirmPassword}
               onChange={handleConfirmPasswordChange}

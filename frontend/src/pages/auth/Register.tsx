@@ -6,6 +6,7 @@ import Input from '@/components/legacy/Input';
 import Button from '@/components/legacy/Button';
 import type { RegistrationRole } from '@/types/user';
 import axios from 'axios';
+import { isStrongPassword, isValidEmailAddress, PASSWORD_RULES } from '@/utils/formValidation';
 
 interface FieldErrors {
   firstname?: string;
@@ -20,14 +21,6 @@ const ROLES: { value: RegistrationRole; label: string; desc: string }[] = [
   { value: 'ATTENDEE',  label: 'Attendee',  desc: 'Book events and get QR tickets. Ready after you verify your email.' },
   { value: 'ORGANIZER', label: 'Organiser', desc: 'Host events. An admin approves your organisation profile first.' },
   { value: 'VENDOR',    label: 'Vendor',    desc: 'Apply for stands. Submit your business profile for approval.' },
-];
-
-const PASSWORD_RULES = [
-  { label: 'At least 8 characters', test: (value: string) => value.length >= 8 },
-  { label: 'One uppercase letter', test: (value: string) => /[A-Z]/.test(value) },
-  { label: 'One lowercase letter', test: (value: string) => /[a-z]/.test(value) },
-  { label: 'One number', test: (value: string) => /\d/.test(value) },
-  { label: 'One special character', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
 ];
 
 export default function Register() {
@@ -53,7 +46,7 @@ export default function Register() {
 
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const password = e.target.value;
-    const passwordIsValid = PASSWORD_RULES.every(rule => rule.test(password));
+    const passwordIsValid = isStrongPassword(password);
     setForm(f => ({ ...f, password }));
     setErrors(current => ({
       ...current,
@@ -78,11 +71,11 @@ export default function Register() {
     if (!form.lastname.trim()) next.lastname = 'Last name is required';
     else if (form.lastname.trim().length > 80) next.lastname = 'Use 80 characters or fewer';
     if (!form.email.trim()) next.email = 'Email is required';
-    else if (form.email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    else if (!isValidEmailAddress(form.email)) {
       next.email = 'Enter a valid email address (254 characters or fewer)';
     }
     if (!form.password) next.password = 'Password is required';
-    else if (!PASSWORD_RULES.every(rule => rule.test(form.password))) next.password = 'Password does not meet all requirements';
+    else if (!isStrongPassword(form.password)) next.password = 'Password does not meet all requirements';
     if (!form.confirmPassword) next.confirmPassword = 'Please confirm your password';
     else if (form.password !== form.confirmPassword) next.confirmPassword = 'Passwords do not match';
     if (!form.role)              next.role      = 'Please select a role';
@@ -101,11 +94,11 @@ export default function Register() {
       await register({
         firstname: form.firstname,
         lastname: form.lastname,
-        email: form.email,
+        email: form.email.trim().toLowerCase(),
         password: form.password,
         role,
       });
-      navigate('/verify-email', { replace: true, state: { email: form.email } });
+      navigate('/verify-email', { replace: true, state: { email: form.email.trim().toLowerCase() } });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const msg = err.response?.data?.message;
@@ -165,7 +158,7 @@ export default function Register() {
               <Input label="Last name" autoComplete="family-name" maxLength={80} required value={form.lastname} onChange={set('lastname')} error={errors.lastname} placeholder="e.g. Khoza" />
             </div>
             <Input label="Email" type="email" autoComplete="email" maxLength={254} required value={form.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
-            <Input label="Password" type="password" autoComplete="new-password" showPasswordToggle required value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="Create a password" />
+            <Input label="Password" type="password" autoComplete="new-password" showPasswordToggle required maxLength={128} value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="Create a password" />
             <div className="-mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]" aria-live="polite">
               {PASSWORD_RULES.map(rule => {
                 const passed = rule.test(form.password);

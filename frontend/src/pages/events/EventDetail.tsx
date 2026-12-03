@@ -497,6 +497,8 @@ export default function EventDetail() {
                         type="number"
                         min={1}
                         max={maxQuantity}
+                        step={1}
+                        required
                         value={bookingQuantity}
                         onChange={change => {
                           const next = Number(change.target.value);
