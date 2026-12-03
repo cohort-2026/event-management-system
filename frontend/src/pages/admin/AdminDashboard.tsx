@@ -101,6 +101,10 @@ export default function AdminDashboard() {
     event.preventDefault();
     const query = search.trim();
     if (!query) { setSearchResults([]); setSearchError(''); return; }
+    if (query.length > 100) {
+      setSearchError('Search must be 100 characters or fewer.');
+      return;
+    }
     setSearching(true);
     setSearchError('');
     try {

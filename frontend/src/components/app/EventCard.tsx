@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react';
 import type { Event } from '@/types/event';
 import PublicEventCover from '@/components/app/PublicEventCover';
 
-export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean }) {
+export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false, fromUpcoming = false, fromAttendees = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean; fromUpcoming?: boolean; fromAttendees?: boolean }) {
   const date = new Date(event.startTime ?? event.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
   const time = new Date(event.startTime).toLocaleTimeString('en-ZA', { hour: 'numeric', minute: '2-digit' });
   const now = new Date();
@@ -87,8 +87,14 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
               <span className="text-xs font-semibold text-neutral-700">{vendorView ? `${event.availableVendorStands} stands left` : `${event.availableCapacity} tickets left`}</span>
             </div>
           </div>
+          {vendorView && vendorApproved && applicationsOpen && event.availableVendorStands > 0 && (
+            <p className="pt-1 text-right text-sm font-bold text-rose-700">
+              Apply for a stand →
+            </p>
+          )}
         </div>
       </div>
-    </Link>
+      </Link>
+    </div>
   );
 }

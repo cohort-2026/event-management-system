@@ -6,8 +6,9 @@ import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
-import { addStaffMember, getMyApplications, getMyStaffMembers } from '@/services/vendorService';
+import { addStaffMember, getMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
 import type { VendorApplication, VendorStaffWithEvent } from '@/types/vendor';
+import { isValidEmailAddress } from '@/utils/formValidation';
 
 export default function StaffManagement() {
   const { id: routeApplicationId } = useParams<{ id: string }>();
@@ -56,7 +57,17 @@ export default function StaffManagement() {
       setStaffMembers(response.data.data);
       setError('');
     } catch {
-      setError('Staff member was added, but passes could not be refreshed. Please refresh payment status.');
+      setError('Staff member was changed, but passes could not be refreshed. Please refresh the page.');
+    }
+  };
+
+  const removeStaff = async (id: string) => {
+    setError('');
+    try {
+      await removeStaffMember(id);
+      await refreshStaff();
+    } catch {
+      setError('Unable to remove this staff member. Please try again.');
     }
   };
 
@@ -67,8 +78,11 @@ export default function StaffManagement() {
   const selectedApplication = approvedApplications.find(application => application.id === routeApplicationId)
     ?? approvedApplications.find(application => application.invoice?.status === 'PAID')
     ?? approvedApplications[0];
-  const selectedStaff = selectedApplication && selectedApplication.invoice?.status === 'PAID'
+  const registeredStaff = selectedApplication
     ? staffMembers.filter(member => member.application.id === selectedApplication.id)
+    : [];
+  const selectedStaff = selectedApplication && selectedApplication.invoice?.status === 'PAID'
+    ? registeredStaff
     : [];
   const query = searchQuery.trim().toLocaleLowerCase();
   const selectedApplicationMatches = Boolean(selectedApplication && (
@@ -158,15 +172,20 @@ export default function StaffManagement() {
                         </button>
                       </div>
 
-                      <InvoiceSummary application={selectedApplication} staffCount={selectedStaff.length} />
+                      <InvoiceSummary application={selectedApplication} staffCount={registeredStaff.length} />
 
                       {selectedApplication.invoice?.status === 'PAID' ? (
                         <div className="mt-2 grid gap-2 lg:grid-cols-3">
                           {visibleSelectedStaff.map(member => (
-                            <StaffPassCard key={member.id} member={member} application={selectedApplication} />
+                            <StaffPassCard key={member.id} member={member} application={selectedApplication} onRemove={() => removeStaff(member.id)} />
                           ))}
                           {!query && (
-                            <AddStaffForm key={selectedApplication.id} applicationId={selectedApplication.id} onAdded={refreshStaff} />
+                            <AddStaffForm
+                              key={selectedApplication.id}
+                              applicationId={selectedApplication.id}
+                              remainingPasses={Math.max(0, selectedApplication.allocatedStaffPasses - registeredStaff.length)}
+                              onAdded={refreshStaff}
+                            />
                           )}
                         </div>
                       ) : (
@@ -196,12 +215,30 @@ export default function StaffManagement() {
   );
 }
 
-function AddStaffForm({ applicationId, onAdded }: { applicationId: string; onAdded: () => Promise<void> }) {
+function AddStaffForm({
+  applicationId,
+  remainingPasses,
+  onAdded,
+}: {
+  applicationId: string;
+  remainingPasses: number;
+  onAdded: () => Promise<void>;
+}) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string }>({});
   const [message, setMessage] = useState('');
+
+  if (remainingPasses <= 0) {
+    return (
+      <div className="flex flex-col justify-center rounded-lg border border-amber-200 bg-amber-50 p-3">
+        <h2 className="text-[12px] font-bold text-amber-900">Staff-pass limit reached</h2>
+        <p className="mt-1 text-[11px] text-amber-800">All passes allocated to this stand are in use. Remove a staff member to free a pass.</p>
+      </div>
+    );
+  }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -209,12 +246,17 @@ function AddStaffForm({ applicationId, onAdded }: { applicationId: string; onAdd
     const trimmedEmail = email.trim();
     setError('');
     setMessage('');
+    const errors: typeof fieldErrors = {};
     if (trimmedName.length < 2) {
-      setError('Enter a staff name of at least 2 characters.');
-      return;
+      errors.name = 'Enter a staff name of at least 2 characters.';
+    } else if (trimmedName.length > 120) {
+      errors.name = 'Use 120 characters or fewer.';
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError('Enter a valid staff email address.');
+    if (!isValidEmailAddress(trimmedEmail)) {
+      errors.email = 'Enter a valid staff email address (254 characters or fewer).';
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
@@ -237,13 +279,16 @@ function AddStaffForm({ applicationId, onAdded }: { applicationId: string; onAdd
   return (
     <form onSubmit={submit} noValidate className="space-y-2 rounded-lg border border-[#e5e5e5] bg-white p-3">
       <h2 className="text-[12px] font-bold text-[#222]">Add staff member</h2>
+      <p className="text-[11px] text-[#555]">{remainingPasses} pass{remainingPasses === 1 ? '' : 'es'} remaining.</p>
       <label className="block text-[12px] font-semibold text-[#444]">
         Name
-        <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        <input required maxLength={120} value={name} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? 'staff-name-error' : undefined} onChange={event => { setName(event.target.value); setFieldErrors(current => ({ ...current, name: undefined })); }} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        {fieldErrors.name && <span id="staff-name-error" role="alert" className="mt-1 block text-[11px] text-rose-700">{fieldErrors.name}</span>}
       </label>
       <label className="block text-[12px] font-semibold text-[#444]">
         Email
-        <input required type="email" maxLength={254} value={email} onChange={event => setEmail(event.target.value)} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        <input required type="email" maxLength={254} value={email} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? 'staff-email-error' : undefined} onChange={event => { setEmail(event.target.value); setFieldErrors(current => ({ ...current, email: undefined })); }} className="mt-1 w-full rounded border border-[#d8d8d8] px-2 py-1 text-[12px]" />
+        {fieldErrors.email && <span id="staff-email-error" role="alert" className="mt-1 block text-[11px] text-rose-700">{fieldErrors.email}</span>}
       </label>
       {error && <p role="alert" className="text-[12px] text-rose-700">{error}</p>}
       {message && <p role="status" className="text-[12px] text-emerald-700">{message}</p>}
@@ -256,6 +301,7 @@ function AddStaffForm({ applicationId, onAdded }: { applicationId: string; onAdd
 
 function InvoiceSummary({ application, staffCount }: { application: VendorApplication; staffCount: number }) {
   const paid = application.invoice?.status === 'PAID';
+  const remaining = Math.max(0, application.allocatedStaffPasses - staffCount);
 
   return (
     <section className={`flex min-h-[24px] flex-wrap items-center justify-between gap-2 rounded-lg border px-2 py-1 ${
@@ -273,11 +319,9 @@ function InvoiceSummary({ application, staffCount }: { application: VendorApplic
             : 'No invoice is available for this application.'}
         </p>
       </div>
-      {paid && (
-        <p className="shrink-0 text-[11px] font-semibold text-[#333]">
-          {staffCount} staff pass{staffCount === 1 ? '' : 'es'} issued
-        </p>
-      )}
+      <p className="shrink-0 text-[11px] font-semibold text-[#333]">
+        {staffCount} used · {application.allocatedStaffPasses} allocated · {remaining} remaining
+      </p>
     </section>
   );
 }
@@ -285,10 +329,13 @@ function InvoiceSummary({ application, staffCount }: { application: VendorApplic
 function StaffPassCard({
   member,
   application,
+  onRemove,
 }: {
   member: VendorStaffWithEvent;
   application: VendorApplication;
+  onRemove: () => Promise<void>;
 }) {
+  const [removing, setRemoving] = useState(false);
   const initials = member.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
   const emailHref = `mailto:${member.email}?subject=${encodeURIComponent(`Staff pass: ${application.event?.title ?? 'Event'}`)}&body=${encodeURIComponent(
     `Your entry pass for ${application.event?.title ?? 'the event'} is ${member.entryPassId}${application.assignedStand ? ` (Stand ${application.assignedStand})` : ''}.`,
@@ -322,11 +369,15 @@ function StaffPassCard({
         </a>
         <button
           type="button"
-          disabled
-          title="Removing staff passes is not supported yet."
-          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-[10px] font-medium text-[#777]"
+          disabled={removing}
+          onClick={async () => {
+            setRemoving(true);
+            await onRemove();
+            setRemoving(false);
+          }}
+          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-[10px] font-medium text-[#444] disabled:opacity-50"
         >
-          Remove
+          {removing ? 'Removing…' : 'Remove'}
         </button>
       </div>
     </article>

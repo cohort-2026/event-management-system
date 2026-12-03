@@ -4,7 +4,7 @@ import { useAuth } from "@/context/useAuth";
 import type { UserRole } from "@/types/user";
 
 const roleLinks: Record<UserRole, { label: string; to: string }[]> = {
-  ATTENDEE: [{ label: "Events", to: "/events" }],
+  ATTENDEE: [],
   ORGANIZER: [
     { label: "Events", to: "/events" },
     { label: "Dashboard", to: "/organizer" },
@@ -86,8 +86,8 @@ export default function Navbar() {
                 key={l.to}
                 to={l.to}
                 className={({ isActive }) =>
-                  `px-3.5 py-2 rounded-lg text-sm ${l.to === "/for/vendors" ? "font-bold" : "font-medium"} transition-colors duration-150
-                ${isActive ? "!text-neutral-950 bg-neutral-100 dark:bg-neutral-800 dark:!text-white" : "!text-neutral-600 hover:!text-neutral-950 hover:bg-neutral-100 dark:!text-neutral-300 dark:hover:!text-white dark:hover:bg-neutral-800"}`
+                  `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors duration-150
+                ${isActive ? "bg-rose-50 !text-rose-700 dark:bg-rose-950/40 dark:!text-rose-200" : "!text-neutral-600 hover:bg-neutral-100 hover:!text-neutral-900 dark:!text-neutral-300 dark:hover:bg-neutral-800 dark:hover:!text-white"}`
                 }
               >
                 {l.label}
@@ -191,14 +191,14 @@ export default function Navbar() {
                 {l.label}
               </a>
             ) : (
-              <Link
+              <NavLink
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className={`px-3 py-2.5 rounded-lg text-sm ${l.to === "/for/vendors" ? "font-bold" : "font-medium"} text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 transition-colors dark:!text-neutral-300 dark:hover:bg-neutral-800 dark:hover:!text-white`}
+                className={({ isActive }) => `px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-rose-50 !text-rose-700 dark:bg-rose-950/40 dark:!text-rose-200" : "!text-neutral-700 hover:bg-neutral-100 dark:!text-neutral-300 dark:hover:bg-neutral-800"}`}
               >
                 {l.label}
-              </Link>
+              </NavLink>
             ),
           )}
           <div className="border-t border-neutral-100 mt-2 pt-3 flex flex-col gap-2 dark:border-neutral-800">

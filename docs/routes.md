@@ -2,7 +2,26 @@
 
 All routes are defined in `frontend/src/App.tsx` using React Router v7 (`react-router-dom`).
 
-Protected routes use `ProtectedRoute` (`components/layout/ProtectedRoute.tsx`), which redirects unauthenticated users to `/login` and users without the required role to `/events`.
+Protected routes wait for cookie session restoration. Unauthenticated users are
+sent to `/login` and returned to their requested path after signing in; users
+without the required role are redirected to `/`. A session service error offers
+a retry instead of treating the user as logged out.
+
+## Vercel deployment
+
+Set the frontend project's root directory to `frontend` and framework preset to
+Vite. The frontend `vercel.json` rewrites client routes to `index.html`, except
+`/api` and `/api/*`; the repository-root configuration provides the same rule
+if the project is configured to build the frontend from the repository root.
+The backend is a separate deployment: set `VITE_API_URL` at frontend build time
+to its absolute HTTPS API URL ending in `/api`. Set the backend `CLIENT_URL` to
+the frontend origin and use production cookie settings. A request to `/api` on
+the frontend host is not a backend proxy; API clients must use the configured
+backend URL. Redeploy after changing project settings or environment variables.
+
+Unknown frontend paths render the client-side 404 page after the SPA loads.
+The SPA fallback returns the HTML shell with HTTP 200; it does not produce an
+HTTP 404 for unknown client routes. Unknown backend API routes return JSON 404.
 
 ---
 
@@ -28,10 +47,27 @@ Required role: `ORGANIZER`
 | `/organizer` | `pages/organizer/OrganizerDashboard.tsx` | Overview of own events |
 | `/organizer/notifications` | `pages/organizer/OrganizerDashboard.tsx` | In-app inbox and current organization activity |
 | `/organizer/events/new` | `pages/organizer/CreateEvent.tsx` | Create event details and ticket tiers; save a draft or submit for approval |
-| `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Correct a draft or rejected event and resubmit it |
+| `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Edit an existing draft or published event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
 | `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
+| `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Reports including links to completed events |
+| `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Final report for an organizer's completed event |
+
+Final reports are generated from current data when opened, not stored as fixed
+snapshots. Published events are completed after their end time by the server
+job, or when the organizer opens their event list or final report if the job is
+not running (for example on a serverless deployment). The weekly chart counts
+attendees in currently confirmed bookings by booking creation date; weeks run
+Monday through Sunday in South Africa time. Revenue includes simulated paid
+ticket transactions and paid vendor invoices. Use **Download PDF** on a completed
+event's final report to download a blue-and-white report containing the event
+details, summary cards, attendance charts, weekly counts, vendors, revenue, and
+payment limitations.
+
+After an event is created, continuing to edit it uses its existing event ID.
+Published events remain published when edited. Once an event has started, its
+original start time may be retained, but a changed start time must be in the future.
 
 Camera lookup requires browser camera permission and a secure context (HTTPS or
 localhost). The scanner prefers the rear camera and falls back to the default

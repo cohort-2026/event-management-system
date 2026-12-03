@@ -1,42 +1,126 @@
+import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowRight, CalendarCheck, Store, Users } from "lucide-react";
+import {
+  ArrowRight, BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Check,
+  ChevronLeft, ChevronRight, ClipboardCheck, Compass, CreditCard,
+  LayoutDashboard, Search, Store, Ticket, Users, type LucideIcon,
+} from "lucide-react";
 
-const audiences = {
+type AudienceContent = {
+  eyebrow: string;
+  title: string;
+  description: string;
+  action: string;
+  actionTo: string;
+  image: string;
+  imageAlt: string;
+  imageLabel: string;
+  imageNote: string;
+  imageIcon: LucideIcon;
+  theme: "rose" | "blue" | "amber";
+  benefits: { title: string; description: string; icon: LucideIcon; image: string }[];
+};
+
+const audiences: Record<string, AudienceContent> = {
   attendees: {
     eyebrow: "For attendees",
     title: "Find your next event and make it a day to remember.",
     description: "Explore workshops, training sessions, and networking events. Book your place and keep your digital tickets together.",
-    action: "Browse events",
-    actionTo: "/events",
-    icon: CalendarCheck,
-    benefits: ["Discover published events in one place", "Reserve your spot online", "Keep your event tickets ready for check-in"],
+    action: "Browse Events",
+    actionTo: "/events?from=attendees",
+    image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1400&q=85",
+    imageAlt: "Audience gathered at a live conference",
+    imageLabel: "Your next great day out",
+    imageNote: "Discover events worth showing up for",
+    imageIcon: Ticket,
+    theme: "rose",
+    benefits: [
+      { title: "Discover published events", description: "Explore events currently available on EventMS.", icon: Compass, image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Browse event categories", description: "Find workshops, training, networking and more.", icon: Search, image: "https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Reserve tickets online", description: "Book your place through the event listing.", icon: CreditCard, image: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Keep digital tickets close", description: "Find your tickets together in your account.", icon: Ticket, image: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Stay ready for what's next", description: "Keep an eye on your upcoming event plans.", icon: CalendarCheck, image: "https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&w=1600&q=85" },
+    ],
   },
   organisers: {
     eyebrow: "For organisers",
     title: "Bring your event together in one place.",
     description: "Publish events, manage attendee registrations, review vendor applications, and keep check-in organised.",
-    action: "Create events",
+    action: "Create Events",
     actionTo: "/login",
-    icon: Users,
-    benefits: ["Create and publish event listings", "Track registrations and confirmations", "Review vendor applications and manage check-in"],
+    image: "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1400&q=85",
+    imageAlt: "Event team coordinating a conference",
+    imageLabel: "Your event, at a glance",
+    imageNote: "One place for the details that keep things moving",
+    imageIcon: LayoutDashboard,
+    theme: "rose",
+    benefits: [
+      { title: "Create and publish", description: "Build an event listing and make it available to guests.", icon: CalendarDays, image: "https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Track registrations", description: "Review attendee registrations and confirmations.", icon: Users, image: "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Review applications", description: "Keep vendor applications connected to your events.", icon: ClipboardCheck, image: "https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Organise check-in", description: "Use event check-in tools to welcome attendees.", icon: BadgeCheck, image: "https://images.unsplash.com/photo-1505236858219-8359eb29e329?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Monitor performance", description: "Review event activity from your organiser workspace.", icon: BarChart3, image: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1600&q=85" },
+    ],
   },
   vendors: {
     eyebrow: "For vendors",
     title: "Find the right events for your business.",
     description: "Browse published events with available vendor stands without an account. Create a vendor account when you are ready to apply.",
-    action: "Browse events",
+    action: "Browse Events",
     actionTo: "/events?stands=available",
-    icon: Store,
-    benefits: ["Discover events accepting vendor applications", "Create an account to apply for a stand", "Keep track of your applications"],
+    image: "https://media.timeout.com/images/106287344/image.jpg",
+    imageAlt: "Vendors displaying products at an outdoor arts market",
+    imageLabel: "Make your next connection",
+    imageNote: "Find event opportunities that fit your business",
+    imageIcon: Store,
+    theme: "rose",
+    benefits: [
+      { title: "Find open opportunities", description: "Discover events accepting vendor applications.", icon: Compass, image: "https://media.timeout.com/images/106287344/image.jpg" },
+      { title: "Compare event details", description: "Review opportunities and the stand rates listed.", icon: Search, image: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Apply for a stand", description: "Create an account when you are ready to apply.", icon: Store, image: "https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Follow application status", description: "Keep track of your submitted applications.", icon: ClipboardCheck, image: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1600&q=85" },
+      { title: "Manage your profile", description: "Maintain your business details in one place.", icon: Users, image: "https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=1600&q=85" },
+    ],
+  },
+};
+
+const themeClasses = {
+  rose: {
+    eyebrow: "text-rose-700", glow: "bg-rose-200/70",
+    button: "from-rose-600 to-orange-500 hover:from-rose-700 hover:to-orange-600", icon: "bg-rose-100 text-rose-700",
+    bullet: "text-rose-600", panel: "from-rose-50 via-white to-orange-50", step: "bg-rose-600",
+  },
+  blue: {
+    eyebrow: "text-blue-700", glow: "bg-sky-200/70",
+    button: "from-blue-700 to-cyan-500 hover:from-blue-800 hover:to-cyan-600", icon: "bg-blue-100 text-blue-700",
+    bullet: "text-blue-600", panel: "from-blue-50 via-white to-cyan-50", step: "bg-blue-700",
+  },
+  amber: {
+    eyebrow: "text-amber-700", glow: "bg-amber-200/70",
+    button: "from-amber-600 to-orange-500 hover:from-amber-700 hover:to-orange-600", icon: "bg-amber-100 text-amber-800",
+    bullet: "text-amber-700", panel: "from-amber-50 via-white to-orange-50", step: "bg-amber-600",
   },
 } as const;
 
 export default function AudiencePage() {
   const { audience } = useParams();
-  const content = audience && audience in audiences ? audiences[audience as keyof typeof audiences] : null;
+  const content = audience ? audiences[audience] : undefined;
   if (!content) return <Navigate to="/missing-page" replace />;
 
-  const Icon = content.icon;
+  const colors = themeClasses[content.theme];
+  const ImageIcon = content.imageIcon;
+  const [activeBenefit, setActiveBenefit] = useState(0);
+  useEffect(() => {
+    setActiveBenefit(0);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const timer = window.setInterval(() => {
+      setActiveBenefit(index => (index + 1) % content.benefits.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [audience, content.benefits.length]);
+  const showPreviousBenefit = () => setActiveBenefit(index => (index - 1 + content.benefits.length) % content.benefits.length);
+  const showNextBenefit = () => setActiveBenefit(index => (index + 1) % content.benefits.length);
   return (
     <div className="min-h-screen bg-[#fff1f2] text-[#0c0a09]">
       <main className="page-container py-8 sm:py-14">
@@ -64,6 +148,7 @@ export default function AudiencePage() {
               </article>
             ))}
         </section>
+
       </main>
     </div>
   );

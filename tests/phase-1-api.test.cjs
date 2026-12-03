@@ -627,7 +627,13 @@ if (!testDatabaseUrl) {
     });
     assert.equal(vendorApplication.response.status, 201, 'approved vendor submits an event application');
     assert.equal(Number(vendorApplication.data.data.quotedAmount), 450);
+    assert.equal(vendorApplication.data.data.allocatedStaffPasses, 2, 'stand allocation is returned from the configured policy');
     const vendorApplicationId = vendorApplication.data.data.id;
+    assert.equal((await request(`/api/vendors/${vendorApplicationId}/staff`, {
+      method: 'POST',
+      cookie: accounts.vendor.cookie,
+      body: { name: 'Premature Staff', email: 'premature@vendor.test' },
+    })).response.status, 409, 'staff cannot be added before the application is approved');
     assert.equal((await request('/api/vendors/applications', {
       method: 'POST',
       cookie: accounts.vendor.cookie,
@@ -691,12 +697,19 @@ if (!testDatabaseUrl) {
       method: 'PATCH',
       cookie: accounts.organizer.cookie,
     })).response.status, 409, 'an invoice cannot be marked paid twice');
-    const newStaff = await request(`/api/vendors/${vendorApplicationId}/staff`, {
-      method: 'POST',
-      cookie: accounts.vendor.cookie,
-      body: { name: 'Second Staff', email: 'second@vendor.test' },
-    });
-    assert.equal(newStaff.response.status, 201);
+    const simultaneousStaff = await Promise.all(['Second Staff', 'Third Staff'].map(name =>
+      request(`/api/vendors/${vendorApplicationId}/staff`, {
+        method: 'POST',
+        cookie: accounts.vendor.cookie,
+        body: { name, email: `${name.split(' ')[0].toLowerCase()}@vendor.test` },
+      }),
+    ));
+    assert.deepEqual(simultaneousStaff.map(result => result.response.status).sort(), [201, 409],
+      'concurrent registrations cannot exceed the stand allocation');
+    const newStaff = simultaneousStaff.find(result => result.response.status === 201);
+    const rejectedStaff = simultaneousStaff.find(result => result.response.status === 409);
+    assert.ok(newStaff);
+    assert.match(rejectedStaff.data.message, /staff passes allocated/i);
     assert.equal((await request(`/api/vendors/staff/${newStaff.data.data.id}`, {
       method: 'PATCH',
       cookie: accounts.vendor.cookie,

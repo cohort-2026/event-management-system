@@ -101,6 +101,7 @@ function PublicAttendeeLayout({
   mainClassName = 'mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6',
 }: AttendeeLayoutProps) {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

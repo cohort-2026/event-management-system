@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/useAuth';
 import type { UserRole } from '@/types/user';
 import Spinner from '@/components/legacy/Spinner';
+import SessionError from '@/components/layout/SessionError';
 
 interface Props {
   roles?: UserRole[];
@@ -17,7 +18,7 @@ const dashboardPath: Record<UserRole, string> = {
 };
 
 export default function ProtectedRoute({ roles, redirectGuest = '/login' }: Props) {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -28,10 +29,12 @@ export default function ProtectedRoute({ roles, redirectGuest = '/login' }: Prop
     );
   }
 
+  if (sessionError) return <SessionError />;
+
   // Not logged in → send to login (or custom redirectGuest)
   if (!user) return <Navigate to={redirectGuest} state={{ from: location }} replace />;
   if (user.mustChangePassword && location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
+    return <Navigate to="/change-password" state={{ from: location }} replace />;
   }
 
   // Root redirect: send to role-specific dashboard

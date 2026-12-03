@@ -132,6 +132,7 @@ export default function VendorSearchField({
         </svg>
         <input
           type="search"
+          maxLength={100}
           aria-label="Search events and people"
           aria-expanded={open}
           aria-controls="global-search-results"

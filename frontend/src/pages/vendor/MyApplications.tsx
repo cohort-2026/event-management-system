@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import { Link } from 'react-router-dom';
 import PageWrapper from '@/components/layout/PageWrapper';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
-import { getAllMyApplications } from '@/services/vendorService';
+import Modal from '@/components/legacy/Modal';
+import { getAllMyApplications, withdrawVendorApplication } from '@/services/vendorService';
 import { downloadInvoicePdf } from '@/services/vendorInvoicePdf';
+import VendorPayment from '@/pages/vendor/VendorPayment';
 import type { VendorApplication } from '@/types/vendor';
 
 type ApplicationTab = 'all' | 'pending' | 'approved' | 'rejected' | 'past';
@@ -19,6 +22,29 @@ export default function MyApplications() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [withdrawalCandidate, setWithdrawalCandidate] = useState<VendorApplication | null>(null);
+  const [paymentInvoiceId, setPaymentInvoiceId] = useState<string | null>(null);
+
+  const withdraw = async (application: VendorApplication) => {
+    setWithdrawingId(application.id);
+    setActionError('');
+    setNotice('');
+    try {
+      const response = await withdrawVendorApplication(application.id);
+      setNotice(response.data.message ?? 'Application withdrawn.');
+      setWithdrawalCandidate(null);
+      setApplications(await getAllMyApplications());
+    } catch (actionError) {
+      setActionError(axios.isAxiosError<{ message?: string }>(actionError)
+        ? actionError.response?.data?.message ?? 'Could not withdraw the application. Please refresh and try again.'
+        : 'Could not refresh applications. Please reload this page.');
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -140,6 +166,9 @@ export default function MyApplications() {
                 <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Search applications or events..." className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" />
               </label>
               <h2 className="mb-3 text-sm font-bold text-slate-800">Your applications</h2>
+              <p className="mb-3 text-xs text-slate-500">Pending applications can be withdrawn. Once approved, use Pay Now to pay the issued invoice.</p>
+              {actionError && <p role="alert" className="mb-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{actionError}</p>}
+              {notice && <p role="status" className="mb-3 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700">{notice}</p>}
 
               {loading ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500" role="status">
@@ -182,6 +211,9 @@ export default function MyApplications() {
                             key={application.id}
                             application={application}
                             index={index}
+                            onWithdraw={() => setWithdrawalCandidate(application)}
+                            withdrawing={withdrawingId === application.id}
+                            onPayNow={invoiceId => setPaymentInvoiceId(invoiceId)}
                           />
                         ))}
                       </div>
@@ -214,6 +246,56 @@ export default function MyApplications() {
                 </>
               )}
             </main>
+            <Modal
+              open={Boolean(withdrawalCandidate)}
+              onClose={() => { if (!withdrawingId) setWithdrawalCandidate(null); }}
+              title="Withdraw stand application"
+              size="sm"
+            >
+              {withdrawalCandidate && (
+                <div className="space-y-5">
+                  <p className="text-sm leading-6 text-neutral-700">
+                    Are you sure you want to withdraw your application for <strong>{withdrawalCandidate.event?.title ?? 'this event'}</strong>?
+                  </p>
+                  {withdrawalCandidate.invoice?.status === 'PAID' ? (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900">
+                      This invoice is already paid. Withdrawing does not issue a refund; the organizer will be notified that a manual refund may be required.
+                    </p>
+                  ) : withdrawalCandidate.invoice?.status === 'ISSUED' ? (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-900">
+                      The issued invoice will be voided and your allocated stand will be released.
+                    </p>
+                  ) : (
+                    <p className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm leading-5 text-neutral-600">
+                      This action cannot be undone. Your application will be withdrawn and the organizer will be notified.
+                    </p>
+                  )}
+                  {actionError && <p role="alert" className="text-sm text-rose-700">{actionError}</p>}
+                  <div className="flex justify-end gap-3">
+                    <button
+                      type="button"
+                      disabled={Boolean(withdrawingId)}
+                      onClick={() => setWithdrawalCandidate(null)}
+                      className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+                    >
+                      Keep application
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(withdrawingId)}
+                      onClick={() => void withdraw(withdrawalCandidate)}
+                      className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+                    >
+                      {withdrawingId ? 'Withdrawing…' : 'Confirm withdrawal'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </Modal>
+            <VendorPayment
+              invoiceId={paymentInvoiceId}
+              onClose={() => setPaymentInvoiceId(null)}
+            />
           </div>
         </div>
       </div>
@@ -258,10 +340,23 @@ function ApplicationsTable({
   );
 }
 
-function MobileApplicationCard({ application, index }: { application: VendorApplication; index: number }) {
+function MobileApplicationCard({
+  application,
+  index,
+  onWithdraw,
+  withdrawing,
+  onPayNow,
+}: {
+  application: VendorApplication;
+  index: number;
+  onWithdraw: () => void;
+  withdrawing: boolean;
+  onPayNow: (invoiceId: string) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const paid = application.invoice?.status === 'PAID';
   const pending = application.status === 'PENDING_REVIEW';
+  const invoiceId = application.invoice?.id;
 
   return (
     <article className="rounded-lg border border-[#e5e5e5] bg-white p-3">
@@ -315,13 +410,41 @@ function MobileApplicationCard({ application, index }: { application: VendorAppl
             {expanded ? 'Hide details' : 'Application details'}
           </button>
         )}
-        {paid ? (
+        {application.status === 'APPROVED' && paid ? (
           <Link
             to={`/vendor/applications/${application.id}/staff`}
             className="vendor-button rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             Staff passes
           </Link>
+        ) : application.status === 'APPROVED' && application.invoice && application.invoice.status !== 'VOID' ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => downloadInvoicePdf(application)}
+              className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Download invoice
+            </button>
+            {application.status === 'APPROVED' && invoiceId && (
+              <button
+                type="button"
+                onClick={() => onPayNow(invoiceId)}
+                className="rounded bg-[#800020] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#5f0018]"
+              >
+                Pay Now
+              </button>
+            )}
+          </div>
+        ) : application.status === 'PENDING_REVIEW' ? (
+          <button
+            type="button"
+            disabled={withdrawing}
+            onClick={onWithdraw}
+            className="rounded border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {withdrawing ? 'Withdrawing…' : 'Withdraw'}
+          </button>
         ) : application.invoice && application.invoice.status !== 'VOID' ? (
           <button
             type="button"
@@ -329,10 +452,6 @@ function MobileApplicationCard({ application, index }: { application: VendorAppl
             className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             Download invoice
-          </button>
-        ) : pending ? (
-          <button type="button" disabled title="Withdrawing applications is not available yet." className="rounded border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-400">
-            Withdraw
           </button>
         ) : null}
       </div>
@@ -445,15 +564,6 @@ function ApplicationRow({
               className="whitespace-nowrap rounded border border-[#d8d8d8] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#444] hover:bg-slate-50"
             >
               Download
-            </button>
-          ) : pending ? (
-            <button
-              type="button"
-              disabled
-              title="Withdrawing applications is not available yet."
-              className="whitespace-nowrap rounded border border-[#d8d8d8] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#444]"
-            >
-              Withdraw
             </button>
           ) : null}
         </div>
@@ -615,6 +725,7 @@ function formatCurrency(value: number | string, currency = 'ZAR') {
 }
 
 function getStatusLabel(application: VendorApplication, paid: boolean) {
+  if (application.status === 'WITHDRAWN') return 'Withdrawn';
   if (application.status === 'REJECTED') return 'Rejected';
   if (application.status === 'PENDING_REVIEW') return 'Applied';
   if (paid) return 'Paid';
@@ -623,6 +734,7 @@ function getStatusLabel(application: VendorApplication, paid: boolean) {
 }
 
 function getStatusClass(application: VendorApplication, paid: boolean) {
+  if (application.status === 'WITHDRAWN') return 'bg-slate-100 text-slate-600';
   if (application.status === 'REJECTED') return 'bg-rose-50 text-rose-700';
   if (application.status === 'PENDING_REVIEW') return 'bg-amber-50 text-amber-800';
   if (paid) return 'bg-emerald-50 text-emerald-700';

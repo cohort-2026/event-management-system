@@ -2,6 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '@/context/useAuth';
 import Spinner from '@/components/legacy/Spinner';
 import type { UserRole } from '@/types/user';
+import SessionError from '@/components/layout/SessionError';
 
 const dashboardPath: Record<UserRole, string> = {
   ORGANIZER: '/organizer',
@@ -11,7 +12,7 @@ const dashboardPath: Record<UserRole, string> = {
 };
 
 export default function GuestRoute() {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError } = useAuth();
 
   if (loading) {
     return (
@@ -20,6 +21,8 @@ export default function GuestRoute() {
       </div>
     );
   }
+
+  if (sessionError) return <SessionError />;
 
   // Already logged in → send to their dashboard
   if (user) return <Navigate to={user.mustChangePassword ? '/change-password' : dashboardPath[user.role]} replace />;

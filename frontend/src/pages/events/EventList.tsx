@@ -18,10 +18,11 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
   const { pathname } = useLocation();
   const { user } = useAuth();
   const standsOnly = searchParams.get('stands') === 'available';
+  const fromAttendeeLanding = searchParams.get('from') === 'attendees';
   const [events, setEvents] = useState<Event[]>([]);
   const [search, setSearch] = useState('');
   const [searchBy, setSearchBy] = useState<'all' | 'name' | 'location'>('all');
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState(() => searchParams.get('category') ?? 'All');
   const [datePreset, setDatePreset] = useState<'any' | 'today' | 'next7' | 'month' | 'custom'>('any');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -134,7 +135,7 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
                 <option value="name">Name or keyword</option>
                 <option value="location">Location</option>
               </select>
-              {searchBy !== 'all' && <Input id="event-search" aria-label={searchBy === 'location' ? 'Search by location' : 'Search by name or keyword'} placeholder={searchBy === 'location' ? 'Enter a venue or city' : 'Enter a name or keyword'} value={search} onChange={event => setSearch(event.target.value)} className="!h-10 !min-w-0 !rounded-lg !border-neutral-200 !bg-neutral-50 !px-3 !py-2 text-sm focus:!border-rose-400 focus:!bg-white focus:!ring-4 focus:!ring-rose-100" />}
+              {searchBy !== 'all' && <Input id="event-search" aria-label={searchBy === 'location' ? 'Search by location' : 'Search by name or keyword'} maxLength={100} placeholder={searchBy === 'location' ? 'Enter a venue or city' : 'Enter a name or keyword'} value={search} onChange={event => setSearch(event.target.value)} className="!h-10 !min-w-0 !rounded-lg !border-neutral-200 !bg-neutral-50 !px-3 !py-2 text-sm focus:!border-rose-400 focus:!bg-white focus:!ring-4 focus:!ring-rose-100" />}
             </div>
           </div>
           <label className="block text-xs font-semibold text-neutral-700">Category
@@ -187,7 +188,7 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
             </label>
           </div>
           {filtered.length > 0 ? (
-            <div className="card-grid">{filtered.map(event => <EventCard key={event.id} event={event} vendorView={user?.role === 'VENDOR' || standsOnly} vendorApproved={user?.vendorProfileStatus === 'APPROVED'} vendorPublicView={standsOnly} />)}</div>
+            <div className="card-grid">{filtered.map(event => <EventCard key={event.id} event={event} vendorView={user?.role === 'VENDOR' || standsOnly} vendorApproved={user?.vendorProfileStatus === 'APPROVED'} vendorPublicView={standsOnly} fromUpcoming={upcomingOnly} fromAttendees={fromAttendeeLanding} />)}</div>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <p className="font-medium text-neutral-700">{standsOnly ? 'No events with available stands found' : upcomingOnly ? 'No upcoming events found' : 'No approved events found'}</p>
@@ -202,7 +203,7 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
   if (user?.role === 'ATTENDEE') return <AttendeeLayout>{content}</AttendeeLayout>;
   if (user?.role === 'VENDOR' && pathname === '/vendor/events') {
     return (
-      <PageWrapper>
+      <PageWrapper appearance="light">
         <div className="vendor-events-page min-h-screen bg-[#fafafa] text-[#171717]">
           <div className="flex min-h-screen">
             <VendorSidebar />

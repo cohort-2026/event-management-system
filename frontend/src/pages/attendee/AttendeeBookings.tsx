@@ -130,7 +130,7 @@ export default function AttendeeBookings() {
               My bookings
             </h1>
             <p className="mt-1 text-sm text-neutral-500">
-              Review your reservations, complete pending payments, or cancel upcoming bookings.
+              Review your reservations, complete pending payments, or cancel at least 7 days before the event.
             </p>
           </div>
           <div className="flex gap-2">
@@ -165,7 +165,7 @@ export default function AttendeeBookings() {
           <div className="space-y-2">
             {visibleBookings.map(booking => {
               const canCancel = booking.status !== 'CANCELLED' &&
-                new Date(booking.event.startTime) > new Date() &&
+                new Date(booking.event.startTime).getTime() - Date.now() >= 7 * 24 * 60 * 60 * 1000 &&
                 !booking.tickets.some(ticket => ticket.status === 'USED');
               const canPay = booking.status === 'PENDING' && booking.paymentStatus === 'PENDING';
 

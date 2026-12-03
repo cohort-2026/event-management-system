@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/primitives/input";
 import { Label } from "@/components/ui/label";
 import { CalendarDays, Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import axios from "axios";
+import { isValidEmailAddress } from "@/utils/formValidation";
+import { getReturnPath } from "@/lib/returnPath";
 
 interface FieldErrors {
   email?: string;
@@ -29,9 +31,9 @@ export default function Login() {
 
   const validate = (): boolean => {
     const next: FieldErrors = {};
-    if (!email) next.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      next.email = "Enter a valid email address";
+    if (!email.trim()) next.email = "Email is required";
+    else if (!isValidEmailAddress(email))
+      next.email = "Enter a valid email address (254 characters or fewer)";
     if (!password) next.password = "Password is required";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -44,9 +46,15 @@ export default function Login() {
     if (!validate()) return;
     setLoading(true);
     try {
-      const response = await login({ email, password });
+      const normalizedEmail = email.trim().toLowerCase();
+      const response = await login({ email: normalizedEmail, password });
       setUser(response.data.data);
-      navigate(response.data.data.mustChangePassword ? "/change-password" : "/");
+      const returnPath = getReturnPath(location.state);
+      if (response.data.data.mustChangePassword) {
+        navigate("/change-password", { replace: true, state: location.state });
+      } else {
+        navigate(returnPath ?? "/", { replace: true });
+      }
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const message = error.response?.data?.message;
@@ -143,13 +151,13 @@ export default function Login() {
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="login-email" className="text-xs font-medium text-neutral-900">Email</Label>
-              <Input id="login-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} placeholder="you@example.com" className="h-10 border-neutral-300 bg-white text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
+              <Input id="login-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={event => { setEmail(event.target.value); setErrors(current => ({ ...current, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} placeholder="you@example.com" className="h-10 border-neutral-300 bg-white text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
               {errors.email && <p id="login-email-error" role="alert" className="text-xs font-medium text-rose-600">{errors.email}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="login-password" className="text-xs font-medium text-neutral-900">Password</Label>
               <div className="relative">
-                <Input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} placeholder="Enter your password" className="h-10 border-neutral-300 bg-white pr-11 text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
+                <Input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={1024} value={password} onChange={event => { setPassword(event.target.value); setErrors(current => ({ ...current, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} placeholder="Enter your password" className="h-10 border-neutral-300 bg-white pr-11 text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
                 <button type="button" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-neutral-500 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-700">
                   {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
                 </button>

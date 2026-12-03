@@ -13,6 +13,7 @@ import {
 } from '../services/emailService';
 import { prisma } from '../lib/prisma';
 import { VENDOR_INVOICE_TAX_RATE } from '../services/vendorPricing';
+import { completeElapsedEvents } from '../services/eventCompletion';
 const MAX_CAPACITY = 1_000_000;
 const MAX_TICKETS = 20;
 const MAX_PRICE = 99_999_999.99;
@@ -99,7 +100,7 @@ const validWebUrl = (value: string): boolean => {
   }
 };
 
-const parseEventInput = (body: Record<string, unknown>, defaultVendorStandRatePerSqm = 0):
+const parseEventInput = (body: Record<string, unknown>, defaultVendorStandRatePerSqm = 0, unchangedPublishedStart?: Date):
   { value: EventInput; error?: never } | { value?: never; error: string } => {
   const title = text(body.title);
   const description = text(body.description);
@@ -143,7 +144,7 @@ const parseEventInput = (body: Record<string, unknown>, defaultVendorStandRatePe
     return { error: 'Choose a valid event type' };
   }
   const normalizedEventType = eventType as EventType;
-  if (!Number.isFinite(startTime.getTime()) || startTime <= new Date()) {
+  if (!Number.isFinite(startTime.getTime()) || (startTime <= new Date() && startTime.getTime() !== unchangedPublishedStart?.getTime())) {
     return { error: 'Event start date and time must be in the future' };
   }
   if (!Number.isFinite(endTime.getTime()) || endTime <= startTime) {
@@ -565,20 +566,16 @@ export const updateEvent = async (req: Request, res: Response, next: NextFunctio
       return;
     }
     const body = req.body ?? {};
-    let defaultVendorStandRatePerSqm = 0;
-    if (body.vendorStandRatePerSqm === undefined) {
-      const event = await prisma.event.findFirst({
-        where: { id: eventId, organizerId: req.user!.id },
-        select: { vendorStandRatePerSqm: true },
-      });
-      if (!event) {
-        res.status(404).json({ success: false, message: 'Event not found' });
-        return;
-      }
-      defaultVendorStandRatePerSqm = Number(event.vendorStandRatePerSqm);
+    const event = await prisma.event.findFirst({
+      where: { id: eventId, organizerId: req.user!.id },
+      select: { vendorStandRatePerSqm: true, startTime: true, status: true, updatedAt: true },
+    });
+    if (!event) {
+      res.status(404).json({ success: false, message: 'Event not found' });
+      return;
     }
 
-    const parsed = parseEventInput(body, defaultVendorStandRatePerSqm);
+    const parsed = parseEventInput(body, Number(event.vendorStandRatePerSqm), event.status === EventStatus.PUBLISHED ? event.startTime : undefined);
     if (!parsed.value) {
       res.status(400).json({ success: false, message: parsed.error });
       return;
@@ -586,7 +583,7 @@ export const updateEvent = async (req: Request, res: Response, next: NextFunctio
 
     await sendEventUpdateResponse(
       eventId,
-      await updateEventRecord(eventId, req.user!.id, parsed.value),
+      await updateEventRecord(eventId, req.user!.id, parsed.value, event.updatedAt),
       res,
     );
   } catch (err) {
@@ -675,7 +672,7 @@ export const patchEvent = async (req: Request, res: Response, next: NextFunction
       delete merged.categoryOther;
     }
 
-    const parsed = parseEventInput(merged);
+    const parsed = parseEventInput(merged, 0, event.status === EventStatus.PUBLISHED ? event.startTime : undefined);
     if (!parsed.value) {
       res.status(400).json({ success: false, message: parsed.error });
       return;
@@ -815,6 +812,7 @@ export const publishEvent = async (req: Request, res: Response, next: NextFuncti
 
 export const listMyEvents = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
+    await completeElapsedEvents(new Date(), { organizerId: req.user!.id });
     const pagination = getPagination(req);
     const where = { organizerId: req.user!.id };
     const [events, total] = await Promise.all([
