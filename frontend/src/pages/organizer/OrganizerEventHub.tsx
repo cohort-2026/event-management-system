@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
 import { DashboardHeader } from '@/components/layout/DashboardSidebar';
@@ -11,6 +11,9 @@ import { getEventRegistrations, getManagedEvent, type EventRegistration } from '
 import { getEventApplications } from '@/services/vendorService';
 import type { Event } from '@/types/event';
 import type { VendorApplication } from '@/types/vendor';
+import { OrganizerEventFinalReport } from '@/pages/organizer/OrganizerEventFinalReportDashboard';
+import { EventRegistrationsContent } from '@/pages/organizer/EventRegistrations';
+import { VendorApplicationsContent } from '@/pages/organizer/VendorApplications';
 
 const eventStatusVariant: Record<Event['status'], BadgeVariant> = {
   DRAFT: 'default',
@@ -62,7 +65,7 @@ function TicketSales({ event }: { event: Event }) {
           <h2 id="ticket-sales-title" className="font-bold text-neutral-900">Sales by ticket type</h2>
           <p className="mt-1 text-xs text-neutral-500">Sold places are calculated from each ticket type’s remaining quantity.</p>
         </div>
-        <Link to={`/organizer/events/${event.id}/registrations`} className="shrink-0 text-xs font-semibold text-brand-700 hover:underline">
+        <Link to={`/organizer/events/${event.id}?tab=guest-list`} className="shrink-0 text-xs font-semibold text-brand-700 hover:underline">
           Guest list
         </Link>
       </div>
@@ -146,6 +149,9 @@ function BookingsChart({ registrations }: { registrations: EventRegistration[] }
 
 export default function OrganizerEventHub() {
   const { id = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeTab = requestedTab === 'guest-list' || requestedTab === 'stands' || requestedTab === 'final-report' ? requestedTab : 'overview';
   const [event, setEvent] = useState<Event | null>(null);
   const [registrations, setRegistrations] = useState<EventRegistration[] | null>(null);
   const [applications, setApplications] = useState<VendorApplication[] | null>(null);
@@ -155,6 +161,11 @@ export default function OrganizerEventHub() {
   const [eventError, setEventError] = useState('');
   const [registrationsError, setRegistrationsError] = useState('');
   const [applicationsError, setApplicationsError] = useState('');
+  const markEventCompleted = useCallback((eventId: string) => {
+    setEvent(current => current?.id === eventId && current.status !== 'COMPLETED'
+      ? { ...current, status: 'COMPLETED' }
+      : current);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -184,13 +195,23 @@ export default function OrganizerEventHub() {
       .then(response => { if (active) setRegistrations(response.data.data); })
       .catch(error => { if (active) setRegistrationsError(responseMessage(error, 'Guest list data could not be loaded.')); })
       .finally(() => { if (active) setRegistrationsLoading(false); });
-    getEventApplications(id)
-      .then(response => { if (active) setApplications(response.data.data); })
-      .catch(error => { if (active) setApplicationsError(responseMessage(error, 'Stand request data could not be loaded.')); })
-      .finally(() => { if (active) setApplicationsLoading(false); });
-
     return () => { active = false; };
   }, [id]);
+
+  useEffect(() => {
+    if (!id || activeTab !== 'overview') return;
+    let active = true;
+    getEventApplications(id)
+      .then(response => {
+        if (active) {
+          setApplications(response.data.data);
+          setApplicationsError('');
+        }
+      })
+      .catch(error => { if (active) setApplicationsError(responseMessage(error, 'Stand request data could not be loaded.')); })
+      .finally(() => { if (active) setApplicationsLoading(false); });
+    return () => { active = false; };
+  }, [id, activeTab]);
 
   const booked = event ? Math.max(0, event.capacity - event.availableCapacity) : 0;
   const checkedIn = registrations?.filter(registration =>
@@ -264,13 +285,22 @@ export default function OrganizerEventHub() {
                 </div>
 
                 <nav aria-label="Event management sections" className="flex gap-1 overflow-x-auto border-b border-neutral-200 px-4 sm:px-6">
-                  <span aria-current="page" className="border-b-2 border-rose-600 px-4 py-3 text-sm font-bold text-rose-700">Overview</span>
-                  <Link to={`/organizer/events/${event.id}/registrations`} className="whitespace-nowrap px-4 py-3 text-sm font-medium text-neutral-600 hover:text-brand-700">Guest list</Link>
+                  <Link to={`/organizer/events/${event.id}`} aria-current={activeTab === 'overview' ? 'page' : undefined} className={`whitespace-nowrap px-4 py-3 text-sm ${activeTab === 'overview' ? 'border-b-2 border-rose-600 font-bold text-rose-700' : 'font-medium text-neutral-600 hover:text-brand-700'}`}>Overview</Link>
+                  <Link to={`/organizer/events/${event.id}?tab=guest-list`} aria-current={activeTab === 'guest-list' ? 'page' : undefined} className={`whitespace-nowrap px-4 py-3 text-sm ${activeTab === 'guest-list' ? 'border-b-2 border-rose-600 font-bold text-rose-700' : 'font-medium text-neutral-600 hover:text-brand-700'}`}>Guest list</Link>
                   <Link to={`/organizer/events/${event.id}/check-in`} className="whitespace-nowrap px-4 py-3 text-sm font-medium text-neutral-600 hover:text-brand-700">Check-in</Link>
-                  <Link to={`/organizer/events/${event.id}/vendors`} className="whitespace-nowrap px-4 py-3 text-sm font-medium text-neutral-600 hover:text-brand-700">Stands</Link>
+                  <Link to={`/organizer/events/${event.id}?tab=stands`} aria-current={activeTab === 'stands' ? 'page' : undefined} className={`whitespace-nowrap px-4 py-3 text-sm ${activeTab === 'stands' ? 'border-b-2 border-rose-600 font-bold text-rose-700' : 'font-medium text-neutral-600 hover:text-brand-700'}`}>Stands</Link>
+                  <Link to={`/organizer/events/${event.id}?tab=final-report`} aria-current={activeTab === 'final-report' ? 'page' : undefined} className={`whitespace-nowrap px-4 py-3 text-sm ${activeTab === 'final-report' ? 'border-b-2 border-rose-600 font-bold text-rose-700' : 'font-medium text-neutral-600 hover:text-brand-700'}`}>View final report</Link>
                 </nav>
               </section>
 
+              {activeTab === 'final-report' ? (
+                <OrganizerEventFinalReport id={event.id} onCompleted={markEventCompleted} />
+              ) : activeTab === 'guest-list' ? (
+                <EventRegistrationsContent key={event.id} id={event.id} />
+              ) : activeTab === 'stands' ? (
+                <VendorApplicationsContent key={event.id} eventId={event.id} embedded />
+              ) : (
+                <>
               {registrationsError && <p role="alert" className="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{registrationsError}</p>}
               {applicationsError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{applicationsError}</p>}
 
@@ -374,7 +404,7 @@ export default function OrganizerEventHub() {
                         {applicationsLoading ? 'Loading requests…' : `${pendingStandRequests} awaiting review`}
                       </p>
                     </div>
-                    <Link to={`/organizer/events/${event.id}/vendors`} className="text-xs font-semibold text-brand-700 hover:underline">Review</Link>
+                    <Link to={`/organizer/events/${event.id}?tab=stands`} className="text-xs font-semibold text-brand-700 hover:underline">Review</Link>
                   </div>
                   {applicationsLoading ? (
                     <div role="status" className="py-8 text-center text-sm text-neutral-500"><Spinner /></div>
@@ -399,6 +429,8 @@ export default function OrganizerEventHub() {
                   )}
                 </section>
               </div>
+                </>
+              )}
             </>
           )}
         </section>

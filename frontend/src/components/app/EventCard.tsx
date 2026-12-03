@@ -11,7 +11,7 @@ const categoryThemes: Record<string, { banner: string; accent: string }> = {
   other: { banner: 'from-fuchsia-600 via-pink-600 to-rose-600', accent: 'border-fuchsia-300' },
 };
 
-export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false, fromUpcoming = false, fromAttendees = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean; fromUpcoming?: boolean; fromAttendees?: boolean }) {
+export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false, fromUpcoming = false, fromAttendees = false, attendeeDashboard = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean; fromUpcoming?: boolean; fromAttendees?: boolean; attendeeDashboard?: boolean }) {
   const date = new Date(event.startTime ?? event.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
   const time = new Date(event.startTime).toLocaleTimeString('en-ZA', { hour: 'numeric', minute: '2-digit' });
   const now = new Date();
@@ -33,7 +33,9 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
   return (
     <div className="h-full">
       <Link
-        to={vendorView || vendorPublicView
+        to={attendeeDashboard
+          ? `/attendee/events/${event.id}`
+          : vendorView || vendorPublicView
           ? `/events/${event.id}?vendor=true${fromUpcoming ? '&from=upcoming' : ''}`
           : `/events/${event.id}${fromUpcoming ? '?from=upcoming' : fromAttendees ? '?from=attendees' : ''}`}
         className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"

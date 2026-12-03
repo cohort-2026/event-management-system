@@ -57,7 +57,9 @@ const navItems = [
 
 export default function AttendeeLayout(props: AttendeeLayoutProps) {
   const { pathname } = useLocation();
-  return pathname === '/attendee' || pathname.startsWith('/attendee/')
+  const { user } = useAuth();
+  const isAttendeeEventPage = user?.role === 'ATTENDEE' && (pathname === '/events' || pathname.startsWith('/events/'));
+  return pathname === '/attendee' || pathname.startsWith('/attendee/') || isAttendeeEventPage
     ? <AttendeeDashboardLayout {...props} />
     : <PublicAttendeeLayout {...props} />;
 }
@@ -65,7 +67,7 @@ export default function AttendeeLayout(props: AttendeeLayoutProps) {
 const dashboardItems: RoleNavigationItem[] = [
   { label: 'Overview', to: '/attendee', icon: <LayoutDashboard size={18} />, end: true },
   { label: 'My bookings', to: '/attendee/bookings', icon: <CalendarCheck size={18} /> },
-  { label: 'All events', to: '/events', icon: <CalendarDays size={18} /> },
+  { label: 'All events', to: '/attendee/events', icon: <CalendarDays size={18} /> },
   { label: 'Ticket', to: '/attendee/tickets', icon: <Ticket size={18} /> },
   { label: 'Notifications', to: '/attendee/notifications', icon: <Bell size={18} /> },
 ];
@@ -79,7 +81,7 @@ function AttendeeDashboardLayout({ children, mainClassName = 'mx-auto w-full max
   const handleSearch = (event: FormEvent) => {
     event.preventDefault();
     const term = query.trim();
-    navigate(term ? `/events?search=${encodeURIComponent(term)}` : '/events');
+    navigate(term ? `/attendee/events?search=${encodeURIComponent(term)}` : '/attendee/events');
   };
   return (
     <DashboardLayout role="Attendee" items={dashboardItems}>
