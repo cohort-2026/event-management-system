@@ -4,7 +4,7 @@ import { useAuth } from "@/context/useAuth";
 import type { UserRole } from "@/types/user";
 
 const roleLinks: Record<UserRole, { label: string; to: string }[]> = {
-  ATTENDEE: [{ label: "Events", to: "/events" }],
+  ATTENDEE: [],
   ORGANIZER: [
     { label: "Events", to: "/events" },
     { label: "Dashboard", to: "/organizer" },
