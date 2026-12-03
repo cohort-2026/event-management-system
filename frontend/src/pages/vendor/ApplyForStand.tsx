@@ -7,9 +7,9 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import Button from '@/components/legacy/Button';
 import { getEventById } from '@/services/eventService';
-import { applyForStand, getAllMyApplications, getVendorProfile } from '@/services/vendorService';
+import { applyForStand, getAllMyApplications, getStaffPassAllocations, getVendorProfile } from '@/services/vendorService';
 import type { Event } from '@/types/event';
-import type { VendorApplication, VendorProfile } from '@/types/vendor';
+import type { VendorApplication, VendorProfile, VendorStaffPassAllocationRule } from '@/types/vendor';
 
 interface ApplicationStaffMember {
   name: string;
@@ -25,6 +25,7 @@ export default function ApplyForStand() {
   const { id: eventId } = useParams<{ id: string }>();
   const [profile, setProfile] = useState<VendorProfile | null>(null);
   const [applications, setApplications] = useState<VendorApplication[]>([]);
+  const [staffPassAllocationRules, setStaffPassAllocationRules] = useState<VendorStaffPassAllocationRule[]>([]);
   const [event, setEvent] = useState<Event | null>(null);
   const [requestedStandType, setRequestedStandType] = useState(standOptions[0].type);
   const [requestedStandSize, setRequestedStandSize] = useState(standOptions[0].size);
@@ -45,12 +46,13 @@ export default function ApplyForStand() {
     let active = true;
     if (!eventId) return;
 
-    Promise.all([getVendorProfile(), getAllMyApplications(), getEventById(eventId)])
-      .then(([profileResponse, loadedApplications, eventResponse]) => {
+    Promise.all([getVendorProfile(), getAllMyApplications(), getEventById(eventId), getStaffPassAllocations()])
+      .then(([profileResponse, loadedApplications, eventResponse, allocationResponse]) => {
         if (!active) return;
         setProfile(profileResponse.data.data);
         setApplications(loadedApplications);
         setEvent(eventResponse.data.data);
+        setStaffPassAllocationRules(allocationResponse.data.data);
         const previousApplication = loadedApplications
           .filter(application => application.eventId === eventId && application.status === 'REJECTED')
           .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())[0];
@@ -110,6 +112,7 @@ export default function ApplyForStand() {
     registrationOpensAt <= now && registrationClosesAt > now && new Date(event.startTime) > now);
   const selectedPreset = standOptions.find(option => option.size === requestedStandSize && option.type === requestedStandType);
   const customSize = !selectedPreset;
+  const allocatedStaffPasses = findStaffPassAllocation(staffPassAllocationRules, requestedStandType, standArea);
 
   const selectStand = (type: string, size: string) => {
     setRequestedStandType(type);
@@ -125,6 +128,14 @@ export default function ApplyForStand() {
     }
     if (!dimensions || standWidth <= 0 || standDepth <= 0 || standWidth > 100 || standDepth > 100) {
       setError('Enter a valid stand size in metres, such as 3m x 3m.');
+      return;
+    }
+    if (allocatedStaffPasses === null) {
+      setError('Staff-pass allocation is not available for this stand. Please try again later.');
+      return;
+    }
+    if (staffMembers.length > allocatedStaffPasses) {
+      setError(`This stand allows up to ${allocatedStaffPasses} staff passes. Remove extra staff before submitting.`);
       return;
     }
     if (standDescription.trim().length < 10) {
@@ -324,7 +335,7 @@ export default function ApplyForStand() {
                                   <span className="min-w-0">
                                     <span className="block truncate text-[8px] font-bold leading-[10px] text-neutral-900">{option.type} · {option.size}</span>
                                     <span className="mt-1 block text-xs text-neutral-500">
-                                      {area} m² · {formatRate(ratePerSquareMetre)}/m² · {option.type === 'Standard' ? '2 staff passes' : '4 staff passes'}
+                                      {area} m² · {formatRate(ratePerSquareMetre)}/m² · {findStaffPassAllocation(staffPassAllocationRules, option.type, area) ?? 'Allocation unavailable'} staff passes
                                     </span>
                                   </span>
                                   <span className={`h-3 w-3 shrink-0 rounded-full border ${
@@ -454,12 +465,19 @@ export default function ApplyForStand() {
                               <div className="flex items-center justify-between gap-2">
                                 <div>
                                   <h3 className="text-[8px] font-bold text-neutral-900">Staff passes</h3>
-                                  <p className="text-[7px] text-neutral-500">Add the people who will work at your stand. Up to 20.</p>
+                                  <p className="text-[7px] text-neutral-500">
+                                    {allocatedStaffPasses === null
+                                      ? 'Staff-pass allocation is unavailable.'
+                                      : `Add up to ${allocatedStaffPasses} staff members for this stand.`}
+                                  </p>
                                 </div>
-                                <Button type="button" variant="secondary" size="sm" disabled={staffMembers.length >= 20} onClick={() => setStaffMembers(current => [...current, { name: '', email: '' }])}>
+                                <Button type="button" variant="secondary" size="sm" disabled={allocatedStaffPasses === null || staffMembers.length >= allocatedStaffPasses} onClick={() => setStaffMembers(current => [...current, { name: '', email: '' }])}>
                                   + Add staff
                                 </Button>
                               </div>
+                              {allocatedStaffPasses !== null && staffMembers.length >= allocatedStaffPasses && (
+                                <p className="text-[7px] text-amber-700">All {allocatedStaffPasses} staff passes for this stand are in use.</p>
+                              )}
                               {staffMembers.map((member, index) => (
                                 <div key={index} className="grid gap-1.5 rounded-md border border-neutral-200 p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                                   <label className="block text-[8px] font-semibold text-neutral-700">
@@ -557,4 +575,23 @@ function formatRate(value: number) {
 
 function formatTime(value: string) {
   return new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function findStaffPassAllocation(
+  rules: VendorStaffPassAllocationRule[],
+  standType: string,
+  standAreaSqm: number,
+): number | null {
+  const matchingRules = rules
+    .filter(rule => rule.standType.toLocaleLowerCase() === standType.toLocaleLowerCase()
+      || rule.standType === '*')
+    .filter(rule => Number(rule.minStandAreaSqm) <= standAreaSqm
+      && (rule.maxStandAreaSqm === null || Number(rule.maxStandAreaSqm) > standAreaSqm))
+    .sort((left, right) => {
+      const leftMatchesType = left.standType.toLocaleLowerCase() === standType.toLocaleLowerCase();
+      const rightMatchesType = right.standType.toLocaleLowerCase() === standType.toLocaleLowerCase();
+      if (leftMatchesType !== rightMatchesType) return leftMatchesType ? -1 : 1;
+      return Number(right.minStandAreaSqm) - Number(left.minStandAreaSqm);
+    });
+  return matchingRules[0]?.maxStaffPasses ?? null;
 }

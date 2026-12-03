@@ -17,6 +17,7 @@ const statusVariant: Record<VendorApplication['status'], BadgeVariant> = {
   APPROVED: 'success',
   PENDING_REVIEW: 'warning',
   REJECTED: 'danger',
+  WITHDRAWN: 'default',
 };
 
 const responseMessage = (error: unknown, fallback: string): string => (
@@ -247,7 +248,7 @@ export default function VendorApplications() {
         <OrganizerSidebar />
         <section className="min-w-0 flex-1 p-4 sm:p-6">
           <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
-            <OrganizerTopBar title="Stand requests" showTitle={false} headingEyebrow="My events" heading={selectedEvent?.title || 'Stand requests'} headingDetail="Review vendor applications and allocate stands." />
+            <OrganizerTopBar title="Stand requests" showTitle={false} heading={selectedEvent?.title || 'Stand requests'} headingDetail="Review vendor applications and allocate stands." />
           </div>
           <h1 className="mb-1 text-2xl font-bold text-neutral-900">Stand requests</h1>
           <p className="mb-5 text-sm text-neutral-500">{standCount} stands · {money(selectedEvent?.vendorStandRatePerSqm ?? 0)}/m²</p>
@@ -411,7 +412,10 @@ export default function VendorApplications() {
                         {application.rejectionReason && <p className="mt-1 whitespace-pre-line text-rose-700">Reason: {application.rejectionReason}</p>}
                         {application.status === 'APPROVED' && application.invoice && (
                           <div className="mt-3 flex flex-wrap items-center gap-3">
-                            <p className="font-medium text-neutral-700">Invoice {application.invoice.invoiceNumber}: {application.invoice.status === 'ISSUED' ? 'Unpaid' : application.invoice.status === 'PAID' ? 'Paid' : 'Void'}</p>
+                            <p className="font-medium text-neutral-700">
+                              Invoice {application.invoice.invoiceNumber}: {application.invoice.vendorPayment?.status ?? (application.invoice.status === 'ISSUED' ? 'UNPAID' : application.invoice.status)}
+                              {application.invoice.vendorPayment?.paymentType === 'SIMULATED' && ' · SIMULATED'}
+                            </p>
                             <Button type="button" size="sm" variant="secondary" onClick={() => downloadInvoicePdf(application)}>
                               Download invoice
                             </Button>
