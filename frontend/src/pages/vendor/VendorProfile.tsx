@@ -18,8 +18,15 @@ import {
 } from '@/services/vendorService';
 import type { ApiError } from '@/types/api';
 import type { UpdateVendorProfileDto, VendorDocument, VendorProfile } from '@/types/vendor';
+import { isValidEmailAddress } from '@/utils/formValidation';
 
-const businessRegistrationRegex = /^\d{4}\/\d{6}\/\d{2}$/;
+const isValidBusinessRegistrationNumber = (value: string): boolean => {
+  const match = /^(\d{4})\/\d{6}\/(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return year >= 1 && year < new Date().getFullYear() && month >= 1 && month <= 12;
+};
 const businessCategories = [
   'Food & Beverages',
   'Clothing & Fashion',
@@ -215,10 +222,10 @@ export default function VendorProfilePage() {
     const errors: Record<string, string> = {};
     if (profile.businessName.trim().length < 2) errors.businessName = 'Enter a business name of at least 2 characters.';
     if (profile.contactPerson.trim().length < 2) errors.contactPerson = 'Enter a contact person of at least 2 characters.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.contactEmail.trim())) errors.contactEmail = 'Enter a valid email address.';
+    if (!isValidEmailAddress(profile.contactEmail)) errors.contactEmail = 'Enter a valid email address (254 characters or fewer).';
     const registrationNumber = profile.businessRegistrationNumber.trim();
-    if (registrationNumber && !businessRegistrationRegex.test(registrationNumber)) {
-      errors.businessRegistrationNumber = 'Use the format 2020/123456/07.';
+    if (!isValidBusinessRegistrationNumber(registrationNumber)) {
+      errors.businessRegistrationNumber = 'The year must be less than the current year, and the final two digits must be a month from 01 to 12.';
     }
     if (submitForReview && profile.businessType.trim().length < 2) errors.businessType = 'Enter a business type or category.';
     if (submitForReview && profile.businessAddress.trim().length < 5) errors.businessAddress = 'Enter a business address.';
@@ -404,12 +411,16 @@ export default function VendorProfilePage() {
                       <Field label="CIPC registration number" error={fieldErrors.businessRegistrationNumber}>
                         <input
                           disabled={!isEditable}
-                          maxLength={100}
+                          required
+                          maxLength={14}
                           value={profile.businessRegistrationNumber}
                           onChange={event => updateField('businessRegistrationNumber', event.target.value)}
-                          placeholder="2020/123456/07"
+                          aria-describedby="business-registration-number-hint"
                           className={fieldClassName}
                         />
+                        <span id="business-registration-number-hint" className="mt-1 block text-xs font-normal text-slate-500">
+                          Format: 2020/123456/07.
+                        </span>
                       </Field>
                     </div>
                   

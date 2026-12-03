@@ -9,7 +9,7 @@ export default function NotFound() {
         </div>
         <h1 className="text-4xl font-black text-neutral-900 mb-3">Page not found</h1>
         <p className="text-sm text-neutral-500 leading-relaxed mb-7">
-          The event page you are looking for may have moved or no longer exists.
+          The page you are looking for may have moved or no longer exists.
         </p>
         <div className="flex items-center justify-center gap-3">
           <Link to="/" className="rounded-full bg-brand-700 text-white px-6 py-3 font-bold hover:bg-brand-800 transition-colors shadow-sm">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
 import { DashboardHeader } from '@/components/layout/DashboardSidebar';
@@ -82,7 +82,7 @@ function EventStatusPage({ title, children }: { title: string; children: ReactNo
       <div className="flex flex-col lg:flex-row">
         <OrganizerSidebar />
         <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <DashboardHeader title={title} showNavigation={false} />
+          <DashboardHeader title={title} topBarPageTitle={title === 'Create event'} showNavigation={false} />
           {children}
         </section>
       </div>
@@ -94,6 +94,16 @@ const asLocalDateTime = (iso: string): string => {
   const date = new Date(iso);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
+
+const formDate = (value: string, original?: string | null): Date =>
+  new Date(original && value === asLocalDateTime(original) ? original : value);
+
+function isSavedResult(value: unknown): value is { eventId: string; completed: boolean; message: string } {
+  return value !== null && typeof value === 'object' &&
+    'eventId' in value && typeof value.eventId === 'string' &&
+    'completed' in value && typeof value.completed === 'boolean' &&
+    'message' in value && typeof value.message === 'string';
+}
 
 const formatReviewDate = (value: string): string => {
   const date = new Date(value);
@@ -136,9 +146,14 @@ const toForm = (event: Event): EventForm => ({
 export default function CreateEvent() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEditing = Boolean(id);
   const formRef = useRef<HTMLFormElement>(null);
   const reviewConfirmed = useRef(false);
+  const savingRef = useRef(false);
+  const createdEventId = useRef<string | null>(null);
+  const state: unknown = location.state;
+  const savedResult = isSavedResult(state) && state.eventId === id ? state : null;
   const [form, setForm] = useState<EventForm>(EMPTY_FORM);
   const [bannerImageFile, setBannerImageFile] = useState<File | null>(null);
   const [bannerPreviewUrl, setBannerPreviewUrl] = useState('');
@@ -149,10 +164,10 @@ export default function CreateEvent() {
   const [profileRejectionReason, setProfileRejectionReason] = useState<string | null>(null);
   const [profileCheckError, setProfileCheckError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => savedResult && !savedResult.completed ? savedResult.message : '');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState('');
-  const [completed, setCompleted] = useState(false);
+  const [notice, setNotice] = useState(() => savedResult?.completed ? savedResult.message : '');
+  const [completed, setCompleted] = useState(() => savedResult?.completed ?? false);
   const [step, setStep] = useState(0);
   const [expandedTicketIndex, setExpandedTicketIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -161,6 +176,10 @@ export default function CreateEvent() {
     if (!bannerPreviewUrl.startsWith('blob:')) return;
     return () => URL.revokeObjectURL(bannerPreviewUrl);
   }, [bannerPreviewUrl]);
+
+  useEffect(() => {
+    if (savedResult) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, navigate, savedResult]);
 
   useEffect(() => {
     if (!id) return;
@@ -284,16 +303,17 @@ export default function CreateEvent() {
     }
 
     if (step === 1) {
-      const startTime = new Date(form.startTime);
-      const endTime = new Date(form.endTime);
-      if (!errors['start-date-and-time'] && (!Number.isFinite(startTime.getTime()) || startTime <= new Date())) {
+      const unchangedStart = existingEvent !== null && form.startTime === asLocalDateTime(existingEvent.startTime);
+      const startTime = formDate(form.startTime, existingEvent?.startTime);
+      const endTime = formDate(form.endTime, existingEvent?.endTime);
+      if (!errors['start-date-and-time'] && (!Number.isFinite(startTime.getTime()) || (startTime <= new Date() && !(unchangedStart && existingEvent?.status === 'PUBLISHED')))) {
         errors['start-date-and-time'] = 'Event start date and time must be in the future.';
       }
       if (!errors['end-date-and-time'] && !errors['start-date-and-time'] && (!Number.isFinite(endTime.getTime()) || endTime <= startTime)) {
         errors['end-date-and-time'] = 'Event end date and time must be after the start date and time.';
       }
-      const registrationOpensAt = new Date(form.registrationOpensAt);
-      const registrationClosesAt = new Date(form.registrationClosesAt);
+      const registrationOpensAt = formDate(form.registrationOpensAt, existingEvent?.registrationOpensAt ?? existingEvent?.createdAt);
+      const registrationClosesAt = formDate(form.registrationClosesAt, existingEvent?.registrationClosesAt ?? existingEvent?.startTime);
       if (!Number.isFinite(registrationOpensAt.getTime())) {
         errors['registration-opens-at'] = 'Choose when registration opens.';
       }
@@ -402,6 +422,7 @@ export default function CreateEvent() {
 
   const handleSubmit = async (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault();
+    if (savingRef.current) return;
     if (step < CREATE_STEPS.length - 1) {
       goToNextStep();
       return;
@@ -419,9 +440,10 @@ export default function CreateEvent() {
       setStep(targetStep);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    const startTime = new Date(form.startTime);
-    const endTime = new Date(form.endTime);
-    if (!Number.isFinite(startTime.getTime()) || startTime <= new Date()) {
+    const unchangedStart = existingEvent !== null && form.startTime === asLocalDateTime(existingEvent.startTime);
+    const startTime = formDate(form.startTime, existingEvent?.startTime);
+    const endTime = formDate(form.endTime, existingEvent?.endTime);
+    if (!Number.isFinite(startTime.getTime()) || (startTime <= new Date() && !(unchangedStart && existingEvent?.status === 'PUBLISHED'))) {
       showEarlierStepError(1, 'start-date-and-time', 'Event start date and time must be in the future.');
       return;
     }
@@ -429,8 +451,8 @@ export default function CreateEvent() {
       showEarlierStepError(1, 'end-date-and-time', 'Event end date and time must be after the start date and time.');
       return;
     }
-    const registrationOpensAt = new Date(form.registrationOpensAt);
-    const registrationClosesAt = new Date(form.registrationClosesAt);
+    const registrationOpensAt = formDate(form.registrationOpensAt, existingEvent?.registrationOpensAt ?? existingEvent?.createdAt);
+    const registrationClosesAt = formDate(form.registrationClosesAt, existingEvent?.registrationClosesAt ?? existingEvent?.startTime);
     if (!Number.isFinite(registrationOpensAt.getTime()) || !Number.isFinite(registrationClosesAt.getTime()) || registrationOpensAt >= registrationClosesAt || registrationClosesAt > startTime) {
       showEarlierStepError(1, 'registration-closes-at', 'Set a valid registration window that closes by the event start time.');
       return;
@@ -494,6 +516,7 @@ export default function CreateEvent() {
       return;
     }
     reviewConfirmed.current = false;
+    savingRef.current = true;
     setSaving(true);
     try {
       const bannerImageUrl = bannerImageFile
@@ -529,29 +552,36 @@ export default function CreateEvent() {
           quantity: ticket.quantity,
         })),
       };
-      const saved = isEditing && id
-        ? await updateEvent(id, payload)
+      const eventId = id || createdEventId.current;
+      const saved = eventId
+        ? await updateEvent(eventId, payload)
         : await createEvent(payload);
       let event = saved.data.data;
+      let successMessage = saved.data.message ?? (isEditing ? 'Event changes saved.' : 'Event saved as a draft.');
+      if (!eventId) createdEventId.current = event.id;
       if (publishAfterSave) {
         try {
           const published = await publishEvent(event.id);
           event = published.data.data;
-          setNotice(published.data.message ?? 'Event Published');
+          successMessage = published.data.message ?? 'Event published.';
         } catch (publishError) {
           setExistingEvent(event);
-          setError(`Event was saved as a draft, but could not be published: ${getApiError(publishError, 'Please try again.')}`);
-          if (!isEditing) navigate(`/organizer/events/${event.id}/edit`, { replace: true });
+          const message = `Event was saved as a draft, but could not be published: ${getApiError(publishError, 'Please try again.')}`;
+          setError(message);
+          if (!isEditing) navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: false, message } });
           return;
         }
-      } else {
-        setNotice(isEditing ? 'Event changes saved.' : 'Event saved as a draft.');
       }
+      setNotice(successMessage);
       setExistingEvent(event);
       setCompleted(true);
+      if (!isEditing) {
+        navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: true, message: successMessage } });
+      }
     } catch (submitError) {
       setError(getApiError(submitError, 'The event could not be saved. Check the details and try again.'));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -576,7 +606,7 @@ export default function CreateEvent() {
     return (
       <EventStatusPage title="Create event">
         <div className="mx-auto max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-6">
-          <h1 className="text-xl font-bold text-neutral-900">Event creation unavailable</h1>
+          <h2 className="text-xl font-bold text-neutral-900">Event creation unavailable</h2>
           <p role={profileCheckError ? 'alert' : 'status'} className="mt-3 text-sm text-amber-900">
             {profileCheckError || 'Please complete your organizer profile and wait for its approval before creating events.'}
           </p>
@@ -585,7 +615,7 @@ export default function CreateEvent() {
           )}
           {!profileCheckError && profileApprovalStatus === 'REJECTED' && profileRejectionReason && (
             <section className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-4">
-              <h2 className="font-bold text-rose-900">Admin feedback</h2>
+              <h3 className="font-bold text-rose-900">Admin feedback</h3>
               <p className="mt-1 whitespace-pre-line text-sm text-rose-800">{profileRejectionReason}</p>
             </section>
           )}
@@ -616,6 +646,7 @@ export default function CreateEvent() {
         <section className="min-w-0 flex-1 p-4 sm:p-6">
           <DashboardHeader
             title={isEditing ? 'Edit event' : 'Create event'}
+            topBarPageTitle={!isEditing}
             subtitle={isEditing ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
             topBarSubtitle={!isEditing ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
             showNavigation={isEditing}
@@ -900,7 +931,7 @@ export default function CreateEvent() {
                                     {ticket.name || `Ticket type ${index + 1}`}
                                   </button>
                                   {expanded ? (
-                                    <div role="group" aria-label={`${ticket.name} price type`} className="inline-flex shrink-0 rounded-md border border-neutral-200 bg-neutral-50 p-0.5">
+                                    <div role="group" aria-label={`${ticket.name} price type`} className="inline-flex shrink-0 rounded-lg border border-neutral-200 bg-neutral-50 p-1">
                                       <button
                                         type="button"
                                         aria-pressed={ticket.isFree}
@@ -912,7 +943,7 @@ export default function CreateEvent() {
                                             return next;
                                           });
                                         }}
-                                        className={`rounded px-2 py-1 text-[9px] font-semibold ${ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
+                                        className={`min-h-11 min-w-16 rounded-md px-3 text-sm font-semibold ${ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
                                       >
                                         Free
                                       </button>
@@ -923,7 +954,7 @@ export default function CreateEvent() {
                                           isFree: false,
                                           ...(Number(ticket.price) === 0 ? { price: '' } : {}),
                                         })}
-                                        className={`rounded px-2 py-1 text-[9px] font-semibold ${!ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
+                                        className={`min-h-11 min-w-16 rounded-md px-3 text-sm font-semibold ${!ticket.isFree ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500'}`}
                                       >
                                         Paid
                                       </button>

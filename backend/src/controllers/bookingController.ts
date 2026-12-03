@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BookingStatus, EventStatus, PaymentStatus, Prisma, TicketStatus, TicketTypes, TypeOfTickets } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
+import { canCancelBeforeEvent } from '../utils/cancellationDeadline';
 import { prisma } from '../lib/prisma';
 import { isUuid } from '../middleware/requestValidation';
 import {
@@ -322,7 +323,7 @@ export const cancelBooking = async (req: Request, res: Response, next: NextFunct
       });
       if (!booking) return 'not_found' as const;
       if (booking.status === BookingStatus.CANCELLED) return 'already_cancelled' as const;
-      if (booking.event.startTime <= new Date()) return 'started' as const;
+      if (!canCancelBeforeEvent(booking.event.startTime, new Date())) return 'deadline_passed' as const;
       if (booking.tickets.some(ticket => ticket.status === TicketStatus.USED)) return 'checked_in' as const;
 
       const cancelledAt = new Date();
@@ -424,8 +425,8 @@ export const cancelBooking = async (req: Request, res: Response, next: NextFunct
       res.status(404).json({ success: false, message: 'Booking not found' });
       return;
     }
-    if (result === 'started') {
-      res.status(409).json({ success: false, message: 'Bookings cannot be cancelled after an event starts' });
+    if (result === 'deadline_passed') {
+      res.status(409).json({ success: false, message: 'Bookings must be cancelled at least 7 days before the event starts' });
       return;
     }
     if (result === 'already_cancelled') {

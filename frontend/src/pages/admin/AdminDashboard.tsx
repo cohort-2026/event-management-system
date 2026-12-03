@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import NotificationBell from '@/components/layout/NotificationBell';
+import { Users } from 'lucide-react';
+import StatCard from '@/components/app/StatCard';
 import Spinner from '@/components/legacy/Spinner';
 import { useAuth } from '@/context/useAuth';
 import { getAdminAuditHistory, type AdminAuditEvent } from '@/services/adminService';
@@ -100,6 +101,10 @@ export default function AdminDashboard() {
     event.preventDefault();
     const query = search.trim();
     if (!query) { setSearchResults([]); setSearchError(''); return; }
+    if (query.length > 100) {
+      setSearchError('Search must be 100 characters or fewer.');
+      return;
+    }
     setSearching(true);
     setSearchError('');
     try {
@@ -154,7 +159,7 @@ export default function AdminDashboard() {
           <form onSubmit={handleSearch} className="relative">
             <label className="sr-only" htmlFor="admin-global-search">Search events and people</label>
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9aa3af]"><SearchIcon /></span>
-            <input id="admin-global-search" value={search} onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchError(''); }} placeholder="Search events, people..." className="h-10 w-[min(230px,52vw)] rounded-lg border border-[#dfe3ea] bg-white pl-9 pr-3 text-[13px] outline-none focus:border-[#d14d74] focus:ring-2 focus:ring-[#f7dfe4]" />
+            <input id="admin-global-search" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchError(''); }} placeholder="Search events, people..." className="h-10 w-[min(230px,52vw)] rounded-lg border border-[#dfe3ea] bg-white pl-9 pr-3 text-[13px] outline-none focus:border-[#d14d74] focus:ring-2 focus:ring-[#f7dfe4]" />
             {(searchResults.length > 0 || searchError || searching) && (
               <div className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-3rem))] overflow-hidden rounded-xl border border-[#dfe3ea] bg-white shadow-xl">
                 {searching ? <p className="px-4 py-3 text-sm text-[#6b7280]">Searching...</p> : searchError ? <p className="px-4 py-3 text-sm text-[#6b7280]">{searchError}</p> : (
@@ -165,7 +170,6 @@ export default function AdminDashboard() {
               </div>
             )}
           </form>
-          <NotificationBell />
         </div>
       </header>
 
@@ -214,9 +218,8 @@ export default function AdminDashboard() {
   );
 }
 
-function MetricCard({ label, value, hint, tone, loading }: { label: string; value?: number; hint: string; tone: string; loading: boolean }) {
-  const tones: Record<string, string> = { rose: 'bg-[#f8e9ee] text-[#a63f61]', blue: 'bg-[#e9f1fa] text-[#38648b]', violet: 'bg-[#f0eafa] text-[#7050a0]', teal: 'bg-[#e6f5f2] text-[#287d70]' };
-  return <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><p className="text-xs font-semibold text-[#697482]">{label}</p><span className={`rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${tones[tone]}`}>Total</span></div><p className="mt-2 text-3xl font-extrabold tracking-[-0.04em]">{loading ? <span className="text-[#c2c7ce]">···</span> : formatValue(value)}</p><p className="mt-1 text-xs text-[#7b8491]">{hint}</p></div>;
+function MetricCard({ label, value, hint, loading }: { label: string; value?: number; hint: string; tone: string; loading: boolean }) {
+  return <StatCard label={label} value={loading ? '…' : formatValue(value)} sub={hint} icon={<Users size={20} aria-hidden="true" />} />;
 }
 
 function ReviewCard({ title, description, count, loading, to, tone }: { title: string; description: string; count?: number; loading: boolean; to: string; tone: 'violet' | 'teal' }) {
