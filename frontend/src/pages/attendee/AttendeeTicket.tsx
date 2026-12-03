@@ -207,7 +207,7 @@ export default function AttendeeTicket() {
         )}
         {cancelled && (
           <Link
-            to={`/events/${ticket.eventId}`}
+            to={`/attendee/events/${ticket.eventId}`}
             className="w-full rounded-lg bg-gradient-to-r from-rose-600 to-orange-500 px-4 py-2.5 text-center text-sm font-bold text-white"
           >
             Book again

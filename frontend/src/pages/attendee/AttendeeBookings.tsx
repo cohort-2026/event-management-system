@@ -173,7 +173,7 @@ export default function AttendeeBookings() {
                   <BookingDate date={new Date(booking.event.startTime)} />
                   <EventArtwork title="" category={booking.event.category} bannerImageUrl={booking.event.bannerImageUrl} className="h-14 w-16 shrink-0 rounded-lg" />
                   <div className="min-w-[180px] flex-1">
-                    <Link to={`/events/${booking.eventId}`} className="block truncate text-sm font-bold text-neutral-950 hover:text-rose-700">
+                    <Link to={`/attendee/events/${booking.eventId}`} className="block truncate text-sm font-bold text-neutral-950 hover:text-rose-700">
                       {booking.event.title}
                     </Link>
                     <p className="mt-0.5 truncate text-xs text-neutral-500">

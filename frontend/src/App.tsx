@@ -101,6 +101,8 @@ export default function App() {
           {/* ── Attendee ── */}
           <Route element={<ProtectedRoute roles={['ATTENDEE']} />}> 
             <Route path="/attendee" element={<AttendeeDashboard />} />
+            <Route path="/attendee/events" element={<EventList />} />
+            <Route path="/attendee/events/:id" element={<EventDetail />} />
             <Route path="/attendee/bookings" element={<AttendeeBookings />} />
             <Route path="/attendee/notifications" element={<AttendeeNotifications />} />
             <Route path="/attendee/tickets" element={<AttendeeTickets />} />
