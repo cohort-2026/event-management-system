@@ -9,6 +9,7 @@ export default function PublishedEventNotice({ eventTitle }: { eventTitle: strin
         <p className="mt-1 text-sm leading-6 text-emerald-400">
           <span className="font-semibold">{eventTitle}</span> is published. Attendees can see it and book tickets.
         </p>
+        <p className="mt-1 text-sm leading-6 text-emerald-400">New event stand open for vendors</p>
       </div>
     </section>
   );
