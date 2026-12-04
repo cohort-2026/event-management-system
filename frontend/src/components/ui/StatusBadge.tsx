@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
 type StatusContext = 'event' | 'booking' | 'application' | 'invoice' | 'payment' | 'ticket' | 'user';
-type Tone = 'neutral' | 'orange' | 'blue' | 'green' | 'rose' | 'purple' | 'ink';
+type Tone = 'neutral' | 'orange' | 'blue' | 'green' | 'rose' | 'ink';
 
 const toneClasses: Record<Tone, string> = {
   neutral: 'border-neutral-200 bg-neutral-100 text-neutral-700',
@@ -10,7 +10,6 @@ const toneClasses: Record<Tone, string> = {
   blue: 'border-blue-200 bg-blue-50 text-blue-800',
   green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   rose: 'border-rose-200 bg-rose-50 text-rose-800',
-  purple: 'border-purple-200 bg-purple-50 text-purple-800',
   ink: 'border-neutral-900 bg-neutral-900 text-white',
 };
 
@@ -28,7 +27,7 @@ const statuses: Record<StatusContext, Record<string, Tone>> = {
     CONFIRMED: 'green',
     WAITLISTED: 'orange',
     CANCELLED: 'neutral',
-    CHECKED_IN: 'purple',
+    CHECKED_IN: 'green',
   },
   application: {
     PENDING_REVIEW: 'orange',
@@ -57,7 +56,7 @@ const statuses: Record<StatusContext, Record<string, Tone>> = {
   },
   ticket: {
     ACTIVE: 'green',
-    USED: 'purple',
+    USED: 'green',
     CANCELLED: 'neutral',
   },
   user: {

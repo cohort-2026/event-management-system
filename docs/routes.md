@@ -34,7 +34,7 @@ HTTP 404 for unknown client routes. Unknown backend API routes return JSON 404.
 | `/register` | `pages/auth/Register.tsx` | |
 | `/forgot-password` | `pages/auth/ForgotPassword.tsx` | |
 | `/events` | `pages/events/EventList.tsx` | Browse & search published events |
-| `/events/:id` | `pages/events/EventDetail.tsx` | View event details; book from here |
+| `/events/:id` | `pages/events/EventDetail.tsx` | Public guest details and ticket information; attendee sign-in is required to book |
 
 ---
 
@@ -99,6 +99,21 @@ Notifications are scoped to their recipient, can be marked read individually or
 all at once, and the inbox shows the 30 most recent entries. The unread count
 refreshes every 30 seconds. Attendee booking notifications remain pending until
 the booking workflow is implemented.
+
+---
+
+## Attendee Routes
+
+Required role: `ATTENDEE`
+
+| Path | Page file | Notes |
+|---|---|---|
+| `/attendee/events` | `pages/events/EventList.tsx` | Browse published events from the attendee dashboard |
+| `/attendee/events/:id` | `pages/events/EventDetail.tsx` | Attendee event view with booking, waitlist, and personal booking status |
+
+The public and attendee event detail routes share event data, but render separate
+views. Guest pages do not expose online meeting details or personal booking data;
+attendees can view their booking and attendee-only event information.
 
 ---
 

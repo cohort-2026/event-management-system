@@ -17,9 +17,9 @@ export default function AuthCard({
   width = 'sm',
 }: AuthCardProps) {
   return (
-    <main className="flex min-h-screen items-start justify-center bg-[#f7f7f5] px-4 py-8 text-neutral-950 sm:items-center">
+    <main className="flex min-h-screen items-start justify-center bg-neutral-50 px-4 py-8 text-neutral-950 sm:items-center">
       <section className={`w-full ${width === 'md' ? 'max-w-[560px]' : 'max-w-[380px]'}`}>
-        <div className="rounded-lg border border-neutral-200 bg-white p-5 shadow-[0_12px_35px_-24px_rgba(15,23,42,0.35)] sm:p-7">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-md sm:p-7">
           <div className="mb-6 text-center">
             <span className="mx-auto mb-4 flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-sm">
               <Icon aria-hidden="true" className="size-5" strokeWidth={2.25} />

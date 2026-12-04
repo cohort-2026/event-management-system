@@ -308,7 +308,7 @@ function InvoiceSummary({ application, staffCount }: { application: VendorApplic
       paid ? 'border-[#e5e5e5] bg-white' : 'border-[#f2dfb6] bg-white'
     }`}>
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className={`shrink-0 rounded-full border px-1 py-0.5 text-[10px] font-bold leading-none ${
+        <span className={`shrink-0 rounded-full border px-1 py-0.5 text-xs font-bold leading-none ${
           paid ? 'border-[#8bd9ba] bg-[#e8fff5] text-[#138a61]' : 'border-[#ffc66d] bg-white text-[#bf6a00]'
         }`}>
           {paid ? 'Paid' : application.invoice ? 'Unpaid' : 'Pending'}
@@ -344,12 +344,12 @@ function StaffPassCard({
   return (
     <article className="min-w-0 rounded-lg border border-[#e5e5e5] bg-white p-2">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="flex h-6 w-[18px] shrink-0 items-center justify-center rounded-full bg-[#f58a00] text-[10px] font-bold text-white">
+        <span className="flex h-6 w-[18px] shrink-0 items-center justify-center rounded-full bg-[#f58a00] text-xs font-bold text-white">
           {initials || 'S'}
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-[11px] font-bold leading-tight text-[#222]">{member.name}</h2>
-          <a href={`mailto:${member.email}`} className="block truncate text-[10px] leading-tight text-[#777] hover:text-[#d15d2d]">
+          <a href={`mailto:${member.email}`} className="block truncate text-xs leading-tight text-[#777] hover:text-[#d15d2d]">
             {member.email}
           </a>
         </div>
@@ -358,12 +358,12 @@ function StaffPassCard({
       <div className="my-1 flex justify-center">
         <QRCodeSVG value={member.entryPassId} size={76} level="M" title={`Staff entry pass ${member.entryPassId}`} />
       </div>
-      <p className="text-center font-mono text-[10px] leading-tight text-[#333]">{member.entryPassId}</p>
+      <p className="text-center font-mono text-xs leading-tight text-[#333]">{member.entryPassId}</p>
 
       <div className="mt-1 grid grid-cols-2 gap-1">
         <a
           href={emailHref}
-          className="vendor-button rounded border border-[#d8d8d8] bg-white px-1 py-1 text-center text-[10px] font-medium text-[#444] hover:bg-slate-50"
+          className="vendor-button rounded border border-[#d8d8d8] bg-white px-1 py-1 text-center text-xs font-medium text-[#444] hover:bg-slate-50"
         >
           Email pass
         </a>
@@ -375,7 +375,7 @@ function StaffPassCard({
             await onRemove();
             setRemoving(false);
           }}
-          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-[10px] font-medium text-[#444] disabled:opacity-50"
+          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-xs font-medium text-[#444] disabled:opacity-50"
         >
           {removing ? 'Removing…' : 'Remove'}
         </button>
@@ -398,7 +398,7 @@ function OtherApplication({ application }: { application: VendorApplication }) {
             {application.event?.title ?? 'Event'}
             {application.assignedStand ? ` · Stand ${application.assignedStand}` : ''}
           </h2>
-          <p className="truncate text-[10px] leading-tight text-[#777]">
+          <p className="truncate text-xs leading-tight text-[#777]">
             {paid
               ? 'Staff passes are available for this paid application.'
               : `Staff passes unlock when ${application.invoice?.invoiceNumber ?? 'the invoice'} (${formatCurrency(application.invoice?.amount ?? application.quotedAmount)}) is marked paid by the organizer.`}
@@ -407,7 +407,7 @@ function OtherApplication({ application }: { application: VendorApplication }) {
       </div>
       <Link
         to={paid ? `/vendor/applications/${application.id}/staff` : '/vendor/applications'}
-        className="vendor-button shrink-0 rounded border border-[#d8d8d8] bg-white px-1.5 py-1 text-[10px] font-medium text-[#444] hover:bg-slate-50"
+        className="vendor-button shrink-0 rounded border border-[#d8d8d8] bg-white px-1.5 py-1 text-xs font-medium text-[#444] hover:bg-slate-50"
       >
         {paid ? 'View passes' : 'View invoice'}
       </Link>

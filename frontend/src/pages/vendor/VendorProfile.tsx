@@ -432,7 +432,7 @@ export default function VendorProfilePage() {
                       {documents.map(document => (
                         <li key={document.id} className="flex min-h-[32px] items-center justify-between gap-2 px-1.5 py-1">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-rose-50 text-[10px] font-black text-rose-600">PDF</span>
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-rose-50 text-xs font-black text-rose-600">PDF</span>
                             <div className="min-w-0">
                               <p className="truncate text-[12px] font-semibold text-slate-900">{document.originalName}</p>
                               <p className="text-[11px] text-slate-500">

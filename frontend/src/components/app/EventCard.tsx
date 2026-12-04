@@ -23,6 +23,7 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
     ? Math.max(0, Math.min(100, Math.round(((event.vendorStandsAvailable - event.availableVendorStands) / event.vendorStandsAvailable) * 100)))
     : 0;
   const canApplyForStand = vendorView && vendorApproved && applicationsOpen && event.availableVendorStands > 0;
+  const eventDetailPath = attendeeDashboard ? `/attendee/events/${event.id}` : `/events/${event.id}`;
   const actionLabel = canApplyForStand
     ? 'Apply for a stand'
     : vendorView
@@ -35,7 +36,7 @@ export default function EventCard({ event, vendorView = false, vendorApproved = 
 
   return (
     <Link
-      to={`/events/${event.id}`}
+      to={eventDetailPath}
       aria-label={`${actionLabel}: ${event.title}`}
       className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d48] focus-visible:ring-offset-2"
     >

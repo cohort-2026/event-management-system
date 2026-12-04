@@ -61,7 +61,7 @@ export default function LandingPage() {
   if (user) return <Navigate to="/" replace />;
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-white dark:bg-neutral-950">
+    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-white">
       <a
         href="#main-content"
         className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:m-0 focus:h-auto focus:w-auto focus:overflow-visible focus:whitespace-normal focus:[clip:auto] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-neutral-900 focus:shadow-lg"
@@ -69,28 +69,28 @@ export default function LandingPage() {
         Skip to main content
       </a>
       <main id="main-content" className="flex-1">
-        <section className="flex min-h-[calc(100dvh-9rem)] items-center overflow-hidden bg-white dark:bg-neutral-950">
+        <section className="flex min-h-[calc(100dvh-9rem)] items-center overflow-hidden bg-white">
           <div className="page-container grid items-center gap-5 py-5 sm:gap-8 sm:py-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:py-8">
             <div className="flex flex-col items-start">
-              <p className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold !text-rose-700 ring-1 ring-rose-100 dark:bg-rose-950/40 dark:!text-rose-200 dark:ring-rose-900">
+              <p className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold !text-rose-700 ring-1 ring-rose-100">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-rose-500" />
                 {eventCountLabel}
               </p>
-              <h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight text-neutral-950 dark:!text-white sm:text-5xl lg:text-[3.5rem]">
+              <h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight text-neutral-950 sm:text-5xl lg:text-[3.5rem]">
                 Events people actually <span className="text-rose-600">show up</span> to.
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed !text-neutral-600 dark:!text-neutral-300 sm:text-lg">
+              <p className="mt-4 max-w-xl text-base leading-relaxed !text-neutral-600 sm:text-lg">
                 Workshops, training days and networking evenings in one place. Book in a few taps, get your ticket, and walk straight in.
               </p>
               <div className="mt-6 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <Link to="/upcoming" className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-gradient-to-r from-rose-600 to-orange-500 px-5 text-sm font-bold !text-white shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
                   Browse events <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
-                <Link to="/for/organisers" className="inline-flex h-11 items-center justify-center rounded-md border border-neutral-300 bg-white px-5 text-sm font-semibold !text-neutral-900 transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:!text-white dark:hover:bg-neutral-800">
+                <Link to="/for/organisers" className="inline-flex h-11 items-center justify-center rounded-md border border-neutral-300 bg-white px-5 text-sm font-semibold !text-neutral-900 transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900">
                   Host an event
                 </Link>
               </div>
-              <div className="mt-6 flex items-center gap-2 text-sm text-neutral-500 dark:!text-neutral-400">
+              <div className="mt-6 flex items-center gap-2 text-sm text-neutral-500">
                 <Ticket aria-hidden="true" className="size-4 text-rose-600" />
                 <span>Tickets, vendor stands, and event tools together.</span>
               </div>
@@ -108,17 +108,17 @@ export default function LandingPage() {
                   </div>
                 </div>
               )}
-              {eventsLoading && <div className="absolute inset-x-10 inset-y-5 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-800" />}
+              {eventsLoading && <div className="absolute inset-x-10 inset-y-5 animate-pulse rounded-2xl bg-neutral-100" />}
             </div>
           </div>
         </section>
-        <section aria-label="Upcoming event categories" className="border-t border-neutral-100 bg-gradient-to-r from-rose-50 via-orange-50 to-sky-50 py-8 sm:py-10 dark:border-neutral-800 dark:from-neutral-900 dark:via-neutral-950 dark:to-neutral-900">
+        <section aria-label="Upcoming event categories" className="border-t border-neutral-100 bg-gradient-to-r from-rose-50 via-orange-50 to-sky-50 py-8 sm:py-10">
           <div className="page-container">
             <div className="mb-4 flex items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">Find your kind of event</p>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-700">Find your kind of event</p>
               </div>
-              <Link to="/events" className="shrink-0 text-sm font-bold text-rose-700 hover:text-rose-800 dark:text-rose-300">All events <ArrowRight aria-hidden="true" className="ml-1 inline size-4" /></Link>
+              <Link to="/events" className="shrink-0 text-sm font-bold text-rose-700 hover:text-rose-800">All events <ArrowRight aria-hidden="true" className="ml-1 inline size-4" /></Link>
             </div>
             {categoryCards.length ? (
               <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3 sm:gap-4" aria-label="Event categories">
@@ -134,13 +134,13 @@ export default function LandingPage() {
                 ))}
               </div>
             ) : (
-              <p className="rounded-xl border border-white/80 bg-white/70 px-4 py-5 text-sm text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900/70 dark:text-neutral-300">New events by category will appear here. <Link to="/events" className="font-bold text-rose-700 underline dark:text-rose-300">Browse all events</Link></p>
+              <p className="rounded-xl border border-white/80 bg-white/70 px-4 py-5 text-sm text-neutral-600">New events by category will appear here. <Link to="/events" className="font-bold text-rose-700 underline">Browse all events</Link></p>
             )}
           </div>
         </section>
       </main>
-      <footer className="mt-auto border-t border-neutral-200 bg-white py-5 dark:border-neutral-800 dark:bg-neutral-950">
-        <div className="page-container text-center text-xs text-neutral-500 dark:text-neutral-400">
+      <footer className="mt-auto border-t border-neutral-200 bg-white py-5">
+        <div className="page-container text-center text-xs text-neutral-500">
           © {new Date().getFullYear()} EventMS. All rights reserved.
         </div>
       </footer>

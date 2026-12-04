@@ -171,7 +171,7 @@ function NavbarVisibility() {
   const isEventBrowsePage = pathname === '/events';
   const isEventDetailPage = pathname.startsWith('/events/');
   if (isEventBrowsePage && (loading || user?.role === 'ATTENDEE')) return null;
-  if (pathname.startsWith('/events/') && user?.role === 'VENDOR') return null;
+  if (isEventDetailPage && (user?.role === 'ATTENDEE' || user?.role === 'VENDOR')) return null;
   if (!navbarPages.includes(pathname) && !isEventBrowsePage && !isEventDetailPage) return null;
   return <Navbar />;
 }
