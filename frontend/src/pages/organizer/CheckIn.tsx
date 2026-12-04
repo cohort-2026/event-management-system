@@ -10,10 +10,13 @@ const errorMessage = (error: unknown, fallback: string) =>
   axios.isAxiosError<{ message?: string }>(error) ? error.response?.data?.message ?? fallback : fallback;
 
 type CheckInFeedback = {
-  kind: 'success' | 'warning' | 'error';
+  kind: 'success' | 'already_checked_in' | 'invalid' | 'error';
   title: string;
   message: string;
   ticket?: TicketCheckInResult;
+  attendee?: TicketCheckInResult['attendee'];
+  ticketType?: string;
+  checkedInAt?: string | null;
 };
 
 const checkInError = (error: unknown): CheckInFeedback => {
@@ -23,16 +26,13 @@ const checkInError = (error: unknown): CheckInFeedback => {
   const status = error.response?.status;
   const message = error.response?.data?.message?.toLowerCase() ?? '';
   if (status === 400) {
-    return { kind: 'error', title: 'Invalid QR code', message: 'The QR code could not be validated.' };
+    return { kind: 'invalid', title: 'Invalid QR code', message: 'The QR code could not be validated.' };
   }
   if (status === 403) {
     return { kind: 'error', title: 'Organizer access required', message: 'Your account is not authorized to check in tickets.' };
   }
   if (status === 404) {
-    return { kind: 'error', title: 'Ticket not found', message: 'This ticket is invalid or does not belong to an event you organize.' };
-  }
-  if (status === 409 && message.includes('already been checked in')) {
-    return { kind: 'warning', title: 'Already checked in', message: 'This ticket has already been used.' };
+    return { kind: 'invalid', title: 'Invalid code or ticket', message: 'This code or ticket is invalid for this event.' };
   }
   if (status === 409 && message.includes('payment')) {
     return { kind: 'error', title: 'Payment not completed', message: 'This ticket cannot be checked in until its payment is confirmed.' };
@@ -41,7 +41,7 @@ const checkInError = (error: unknown): CheckInFeedback => {
     return { kind: 'error', title: 'Booking not confirmed', message: 'This ticket is not eligible for check-in.' };
   }
   if (status === 409 && message.includes('event')) {
-    return { kind: 'error', title: 'Event unavailable', message: 'Check-in is only available while the event is in progress.' };
+    return { kind: 'invalid', title: 'Invalid code or ticket', message: 'This code or ticket is invalid for this event.' };
   }
   if (status === 409) {
     return { kind: 'error', title: 'Ticket invalid', message: 'This ticket is cancelled or not eligible for check-in.' };
@@ -171,6 +171,7 @@ export default function CheckIn() {
     setFeedback(null);
     try {
       const response = await request();
+      const ticket = response.data.data;
       setAttendance(current => {
         if (!current) return current;
         const totalCheckedInTickets = current.totalCheckedInTickets + 1;
@@ -185,9 +186,12 @@ export default function CheckIn() {
       });
       setFeedback({
         kind: 'success',
-        title: 'Check-in successful',
-        message: `${response.data.data.event.title} · ${response.data.data.referenceNumber}`,
-        ticket: response.data.data,
+        title: 'Checked in',
+        message: `${ticket.event.title} · ${ticket.referenceNumber}`,
+        ticket,
+        attendee: response.data.attendee,
+        ticketType: response.data.ticketType,
+        checkedInAt: response.data.checkedInAt,
       });
       try {
         await refreshAttendance();
@@ -195,7 +199,32 @@ export default function CheckIn() {
         // The successful ticket response remains authoritative; attendance can be refreshed later.
       }
     } catch (error) {
-      setFeedback(checkInError(error));
+      const payload = axios.isAxiosError<{
+        status?: string;
+        attendee?: TicketCheckInResult['attendee'];
+        ticketType?: string;
+        checkedInAt?: string | null;
+        data?: TicketCheckInResult;
+      }>(error) ? error.response?.data : undefined;
+      if (payload?.status === 'already_checked_in' && payload.data) {
+        setFeedback({
+          kind: 'already_checked_in',
+          title: 'Already checked in',
+          message: 'This attendee was checked in previously.',
+          ticket: payload.data,
+          attendee: payload.attendee ?? payload.data.attendee,
+          ticketType: payload.ticketType ?? payload.data.ticketType,
+          checkedInAt: payload.checkedInAt ?? payload.data.checkedInAt,
+        });
+      } else if (payload?.status === 'invalid') {
+        setFeedback({
+          kind: 'invalid',
+          title: 'Invalid code or ticket',
+          message: 'This code or ticket is invalid for this event.',
+        });
+      } else {
+        setFeedback(checkInError(error));
+      }
     } finally {
       checkInBusyRef.current = false;
       if (mountedRef.current) setCheckInBusy(false);
@@ -228,8 +257,7 @@ export default function CheckIn() {
       const onScan = (decodedText: string) => {
         if (scannedRef.current || checkInBusyRef.current || !mountedRef.current) return;
         scannedRef.current = true;
-        void stopCamera();
-        void submitCheckIn(() => scanTicketQr(decodedText));
+        void submitCheckIn(() => scanTicketQr(decodedText.trim(), id));
       };
       const scanConfig = { fps: 10, qrbox: (width: number, height: number) => {
         const size = Math.floor(Math.min(width, height) * 0.65);
@@ -296,6 +324,13 @@ export default function CheckIn() {
   };
 
   const checkedIn = attendance?.totalCheckedInTickets;
+  const screenBackground = feedback?.kind === 'success'
+    ? 'bg-emerald-600'
+    : feedback?.kind === 'already_checked_in'
+      ? 'bg-rose-600'
+      : feedback?.kind === 'invalid'
+        ? 'bg-orange-600'
+        : 'bg-black';
   const query = search.trim().toLowerCase();
   const matches = query && registrations
     ? registrations.filter(registration =>
@@ -304,8 +339,11 @@ export default function CheckIn() {
     : [];
 
   return (
-    <main className="min-h-dvh bg-black text-white">
-      <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-4 pb-8 pt-5">
+    <main className={`min-h-screen min-h-dvh text-white transition-colors duration-300 ${screenBackground}`}>
+      <div
+        aria-hidden={Boolean(feedback && feedback.kind !== 'error')}
+        className={`mx-auto flex min-h-screen min-h-dvh max-w-lg flex-col px-4 pb-8 pt-5 transition-opacity duration-200 ${feedback && feedback.kind !== 'error' ? 'pointer-events-none opacity-0' : ''}`}
+      >
         <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 bg-black px-4">
           <Link to={id ? `/organizer/events/${id}` : '/organizer/events'} aria-label="Close scanner" className="rounded-lg p-2 text-2xl text-white hover:bg-white/10">×</Link>
           <div className="text-center">
@@ -346,12 +384,11 @@ export default function CheckIn() {
 
             {checkInBusy && <p role="status" className="mt-4 rounded-xl bg-blue-950 p-4 text-sm text-blue-100">Checking ticket with the server…</p>}
 
-            {feedback && (
-              <section role={feedback.kind === 'error' ? 'alert' : 'status'} className={`mt-4 rounded-xl border p-4 ${feedback.kind === 'success' ? 'border-emerald-500 bg-emerald-950' : feedback.kind === 'warning' ? 'border-amber-500 bg-amber-950' : 'border-rose-500 bg-rose-950'}`}>
-                <h1 className="font-bold">{feedback.title}</h1>
-                <p className="mt-2 text-sm">{feedback.message}</p>
-                {feedback.ticket && <p className="mt-2 text-xs text-emerald-100">Ticket {feedback.ticket.referenceNumber} · {new Date(feedback.ticket.checkedInAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}</p>}
-                {(!selected || feedback.kind !== 'success') && <button type="button" onClick={resetForNext} className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black">Scan or search next</button>}
+            {feedback?.kind === 'error' && (
+              <section role="alert" className="mt-4 rounded-xl border border-rose-500 bg-rose-950 p-4">
+                <h1 className="font-bold text-white">{feedback.title}</h1>
+                <p className="mt-2 text-sm text-white">{feedback.message}</p>
+                <button type="button" onClick={resetForNext} className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black">Scan or search next</button>
               </section>
             )}
 
@@ -364,7 +401,7 @@ export default function CheckIn() {
                     <div key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/20 p-3">
                       <div><p className="text-sm font-semibold">{ticket.type} · {ticket.status}</p><p className="font-mono text-xs text-white/70">{ticket.referenceNumber}</p></div>
                       {ticket.status === 'ACTIVE' && feedback?.ticket?.id !== ticket.id ? (
-                        <button type="button" disabled={checkInBusy} onClick={() => void submitCheckIn(() => checkInTicket(ticket.id))} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+                        <button type="button" disabled={checkInBusy} onClick={() => void submitCheckIn(() => checkInTicket(ticket.id, id))} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
                           {checkInBusy ? 'Checking in…' : 'Check in ticket'}
                         </button>
                       ) : <span className="text-xs text-white/70">{ticket.status === 'USED' ? 'Already checked in' : 'Not eligible for entry'}</span>}
@@ -397,6 +434,48 @@ export default function CheckIn() {
           </>
         )}
       </div>
+      {feedback && feedback.kind !== 'error' && (
+        <section
+          role={feedback.kind === 'invalid' ? 'alert' : 'status'}
+          onClick={resetForNext}
+          className="fixed inset-0 z-30 flex min-h-screen min-h-dvh flex-col items-center justify-between bg-transparent px-6 pb-8 pt-12 text-center text-white"
+        >
+          <div className="w-full max-w-sm">
+            <div aria-hidden="true" className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl font-bold shadow-lg ${feedback.kind === 'success' ? 'text-emerald-700' : feedback.kind === 'already_checked_in' ? 'text-rose-600' : 'text-orange-600'}`}>
+              {feedback.kind === 'success' ? '✓' : feedback.kind === 'already_checked_in' ? '×' : '!'}
+            </div>
+            <p className="mt-6 text-xs font-extrabold uppercase tracking-[0.25em] text-white/90">
+              {feedback.kind === 'success' ? 'Welcome in' : feedback.kind === 'already_checked_in' ? 'Do not admit' : 'Check ticket'}
+            </p>
+            <h1 className="mt-2 text-4xl font-black leading-tight text-white">
+              {feedback.kind === 'success' ? 'Checked in' : feedback.kind === 'already_checked_in' ? 'Already checked in' : feedback.title}
+            </h1>
+            {feedback.attendee && (
+              <p className="mt-3 text-3xl font-extrabold leading-tight text-white">
+                {feedback.attendee.firstname} {feedback.attendee.lastname}
+              </p>
+            )}
+            {feedback.kind === 'invalid' ? (
+              <p className="mt-4 text-lg font-semibold text-white">{feedback.message}</p>
+            ) : (
+              <>
+                {feedback.ticketType && <p className="mt-2 text-lg text-white">{feedback.ticketType}</p>}
+                {feedback.kind === 'already_checked_in' && (
+                  <p className="mt-5 rounded-xl bg-black/15 p-4 text-base font-semibold text-white">
+                    First scanned{feedback.checkedInAt
+                      ? ` at ${new Date(feedback.checkedInAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
+                    {feedback.ticket?.referenceNumber ? ` · ${feedback.ticket.referenceNumber}` : ''}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+          <button type="button" onClick={resetForNext} className="w-full max-w-sm rounded-xl bg-white px-5 py-4 text-base font-bold text-neutral-900 shadow-lg">
+            Tap to scan next
+          </button>
+        </section>
+      )}
     </main>
   );
 }

@@ -91,7 +91,13 @@ Every protected API endpoint is guarded by two middleware functions defined in
 |--------|------|------|-------|
 | GET | `/api/tickets/me` | Yes | Any authenticated |
 | GET | `/api/tickets/:id` | Yes | Any authenticated + ownership |
-| PATCH | `/api/tickets/:id/checkin` | Yes | `ORGANIZER` + ownership of the event |
+| POST | `/api/tickets/scan` | Yes | Approved `ORGANIZER` + ownership of the event |
+| PATCH | `/api/tickets/:id/checkin` | Yes | Approved `ORGANIZER` + ownership of the event |
+
+Check-in returns `201` with `status: "success"` on first use, `409` with
+`status: "already_checked_in"` and the original timestamp for duplicates, and
+`404` with `status: "invalid"` when the ticket is not found for an event the
+organizer owns.
 
 ---
 
