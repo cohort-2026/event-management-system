@@ -76,40 +76,39 @@ export default function LandingPage() {
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-rose-500" />
                 {eventCountLabel}
               </p>
-              <h1 className="font-heading mt-6 max-w-2xl text-5xl font-extrabold leading-[.98] tracking-[-.045em] text-white sm:text-6xl lg:text-7xl">
-                Make plans.<br />Make <span className="text-[#fb7185]">memories.</span>
+              <h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight text-neutral-950 dark:!text-white sm:text-5xl lg:text-[3.5rem]">
+                Events people actually <span className="text-rose-600">show up</span> to.
               </h1>
-              <p className="mt-5 max-w-lg text-base leading-relaxed text-stone-300 sm:text-lg">
-                Workshops, training days and networking evenings in one place. Find your people, book a place, and show up for something good.
+              <p className="mt-4 max-w-xl text-base leading-relaxed !text-neutral-600 dark:!text-neutral-300 sm:text-lg">
+                Workshops, training days and networking evenings in one place. Book in a few taps, get your ticket, and walk straight in.
               </p>
               <div className="mt-6 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <Link to="/upcoming" className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-gradient-to-r from-rose-600 to-orange-500 px-5 text-sm font-bold !text-white shadow-sm transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
                   Browse events <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
-                <Link to="/for/organisers" className="inline-flex h-12 items-center justify-center rounded-md border border-white/35 px-5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                <Link to="/for/organisers" className="inline-flex h-11 items-center justify-center rounded-md border border-neutral-300 bg-white px-5 text-sm font-semibold !text-neutral-900 transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:!text-white dark:hover:bg-neutral-800">
                   Host an event
                 </Link>
               </div>
-              <div className="mt-7 flex items-center gap-2 text-sm text-stone-300">
-                <Ticket aria-hidden="true" className="size-4 text-[#fb7185]" />
+              <div className="mt-6 flex items-center gap-2 text-sm text-neutral-500 dark:!text-neutral-400">
+                <Ticket aria-hidden="true" className="size-4 text-rose-600" />
                 <span>Tickets, vendor stands, and event tools together.</span>
               </div>
             </div>
 
-            <div className="relative mx-auto h-[300px] w-full max-w-[620px] sm:h-[430px] lg:h-[500px]" aria-label="Featured upcoming events">
-              <div aria-hidden="true" className="absolute inset-x-8 inset-y-6 rotate-3 border border-white/20 bg-[#f97316]/10" />
-              {upcomingEvents.slice(1, 2).map(event => <SpotlightEvent key={event.id} event={event} className="right-1 top-4 h-[210px] w-[65%] rotate-[5deg] sm:right-2 sm:top-7 sm:h-[320px]" />)}
-              {upcomingEvents.slice(0, 1).map(event => <SpotlightEvent key={event.id} event={event} className="left-1 top-16 z-10 h-[210px] w-[68%] -rotate-[4deg] sm:left-2 sm:top-20 sm:h-[330px]" />)}
+            <div role="region" aria-label="Featured upcoming events" className="relative mx-auto h-[160px] w-full max-w-[500px] sm:h-[280px] lg:h-[330px]">
+              {upcomingEvents.slice(1, 2).map(event => <SpotlightEvent key={event.id} event={event} className="right-2 top-2 h-[140px] w-[61%] rotate-[7deg] sm:right-5 sm:top-6 sm:h-[245px] lg:top-8 lg:h-[275px]" />)}
+              {upcomingEvents.slice(0, 1).map(event => <SpotlightEvent key={event.id} event={event} className="left-2 top-1 z-10 h-[150px] w-[64%] -rotate-[4deg] sm:left-4 sm:top-3 sm:h-[255px] lg:top-5 lg:h-[285px]" />)}
               {!upcomingEvents.length && !eventsLoading && (
-                <div className="absolute inset-x-4 inset-y-8 overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-[#9f1239] to-[#f97316] p-5 text-white shadow-2xl sm:inset-x-8 sm:inset-y-12 sm:p-8">
+                <div className="absolute inset-x-4 inset-y-1 overflow-hidden rounded-2xl bg-gradient-to-br from-rose-600 via-red-500 to-orange-400 p-4 text-white shadow-xl sm:inset-x-10 sm:inset-y-5 sm:p-6">
                   <div aria-hidden="true" className="absolute inset-0 opacity-30 [background-image:repeating-radial-gradient(circle_at_80%_18%,transparent_0_13px,rgba(255,255,255,.5)_14px_16px,transparent_17px_27px)]" />
                   <div className="relative flex h-full flex-col justify-between">
-                    <span className="flex size-11 items-center justify-center rounded-lg bg-white/20"><CalendarDays aria-hidden="true" className="size-5" /></span>
-                    <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-white/80">Make room for</p><p className="font-heading mt-1 max-w-[280px] text-2xl font-extrabold leading-tight sm:text-4xl">something worth showing up for.</p></div>
+                    <span className="flex size-11 items-center justify-center rounded-lg bg-white/20 backdrop-blur-sm"><CalendarDays aria-hidden="true" className="size-5" /></span>
+                    <div><p className="text-[10px] font-bold uppercase tracking-[0.12em] !text-white/80 sm:text-xs">Make room for</p><p className="mt-1 max-w-[220px] text-lg font-black leading-tight !text-white sm:text-3xl">something worth showing up for.</p></div>
                   </div>
                 </div>
               )}
-              {eventsLoading && <div className="absolute inset-x-8 inset-y-12 animate-pulse rounded-2xl bg-stone-800" />}
+              {eventsLoading && <div className="absolute inset-x-10 inset-y-5 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-800" />}
             </div>
           </div>
         </section>
@@ -140,8 +139,8 @@ export default function LandingPage() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-stone-200 bg-white py-5">
-        <div className="page-container text-center text-xs text-stone-600">
+      <footer className="mt-auto border-t border-neutral-200 bg-white py-5 dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="page-container text-center text-xs text-neutral-500 dark:text-neutral-400">
           © {new Date().getFullYear()} EventMS. All rights reserved.
         </div>
       </footer>
@@ -165,10 +164,10 @@ function SpotlightEvent({ event, className }: { event: Event; className: string 
       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/75 via-neutral-950/10 to-neutral-950/5" />
       <div className="relative flex h-full flex-col justify-between">
         <div className="flex items-start justify-between gap-2">
-          <span className="rounded-md bg-white px-2 py-1 text-center text-[9px] font-bold leading-tight text-[#0c0a09] shadow-sm">
+          <span className="rounded-md bg-white px-2 py-1 text-center text-[9px] font-bold leading-tight text-neutral-950 shadow-sm">
             {month}<span className="block text-sm">{day}</span>
           </span>
-          <span className="max-w-[65%] truncate rounded-full bg-[#0c0a09]/70 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">{event.category}</span>
+          <span className="max-w-[65%] truncate rounded-full bg-neutral-950/35 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">{event.category}</span>
         </div>
         <div className="relative z-10">
           <p className="font-heading line-clamp-2 text-xl font-extrabold leading-tight text-white sm:text-2xl">{event.title}</p>
