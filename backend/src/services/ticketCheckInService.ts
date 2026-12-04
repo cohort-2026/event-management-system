@@ -8,7 +8,18 @@ import { prisma } from '../lib/prisma';
 
 export type TicketCheckInResult =
   | { kind: 'not_found' }
-  | { kind: 'already_used' }
+  | {
+    kind: 'already_used';
+    ticket: {
+      id: string;
+      referenceNumber: string;
+      status: TicketStatus;
+      checkedInAt: Date | null;
+      ticketType: string;
+      attendee: { firstname: string; lastname: string };
+      event: { title: string };
+    };
+  }
   | { kind: 'invalid_ticket' }
   | { kind: 'invalid_booking' }
   | { kind: 'payment_not_completed' }
@@ -20,6 +31,8 @@ export type TicketCheckInResult =
       referenceNumber: string;
       status: TicketStatus;
       checkedInAt: Date;
+      ticketType: string;
+      attendee: { firstname: string; lastname: string };
       event: { title: string };
     };
   };
@@ -29,13 +42,16 @@ type TicketLookup = { ticketId: string; qrPayload?: never } | { qrPayload: strin
 export const checkInTicketForOrganizer = async (
   lookup: TicketLookup,
   organizerId: string,
+  expectedEventId?: string,
 ): Promise<TicketCheckInResult> => prisma.$transaction(async transaction => {
   const rows = 'ticketId' in lookup
     ? await transaction.$queryRaw<Array<{ id: string }>>`
       SELECT "id" FROM "tickets" WHERE "id" = ${lookup.ticketId} FOR UPDATE
     `
     : await transaction.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "tickets" WHERE "qr_payload" = ${lookup.qrPayload} FOR UPDATE
+      SELECT "id" FROM "tickets"
+      WHERE "qr_payload" = ${lookup.qrPayload} OR "reference_number" = ${lookup.qrPayload}
+      FOR UPDATE
     `;
   const ticketId = rows[0]?.id;
   if (!ticketId) return { kind: 'not_found' };
@@ -49,6 +65,7 @@ export const checkInTicketForOrganizer = async (
     },
   });
   if (!identity || identity.event.organizerId !== organizerId) return { kind: 'not_found' };
+  if (expectedEventId && identity.eventId !== expectedEventId) return { kind: 'not_found' };
 
   await transaction.$queryRaw<Array<{ id: string }>>`
     SELECT "id" FROM "bookings" WHERE "id" = ${identity.bookingId} FOR UPDATE
@@ -66,6 +83,7 @@ export const checkInTicketForOrganizer = async (
       holderId: true,
       status: true,
       checkedInAt: true,
+      holder: { select: { firstname: true, lastname: true } },
       event: {
         select: {
           title: true,
@@ -77,6 +95,8 @@ export const checkInTicketForOrganizer = async (
       },
       booking: {
         select: {
+          ticketType: true,
+          eventTicketType: { select: { name: true } },
           eventId: true,
           attendeeId: true,
           status: true,
@@ -87,7 +107,18 @@ export const checkInTicketForOrganizer = async (
     },
   });
   if (!ticket || ticket.event.organizerId !== organizerId) return { kind: 'not_found' };
-  if (ticket.status === TicketStatus.USED) return { kind: 'already_used' };
+  const checkInTicketDetails = {
+    id: ticket.id,
+    referenceNumber: ticket.referenceNumber,
+    status: TicketStatus.USED,
+    checkedInAt: ticket.checkedInAt,
+    ticketType: ticket.booking.eventTicketType?.name ?? ticket.booking.ticketType,
+    attendee: ticket.holder,
+    event: { title: ticket.event.title },
+  };
+  if (ticket.status === TicketStatus.USED) {
+    return { kind: 'already_used', ticket: checkInTicketDetails };
+  }
   if (ticket.status !== TicketStatus.ACTIVE || ticket.checkedInAt !== null) {
     return { kind: 'invalid_ticket' };
   }
@@ -122,18 +153,25 @@ export const checkInTicketForOrganizer = async (
     data: {
       status: TicketStatus.USED,
       checkedInAt: now,
+      checkedInById: organizerId,
     },
   });
-  if (updated.count !== 1) return { kind: 'already_used' };
+  if (updated.count !== 1) {
+    const alreadyCheckedIn = await transaction.ticket.findUnique({
+      where: { id: ticket.id },
+      select: { checkedInAt: true },
+    });
+    return {
+      kind: 'already_used',
+      ticket: { ...checkInTicketDetails, checkedInAt: alreadyCheckedIn?.checkedInAt ?? ticket.checkedInAt },
+    };
+  }
 
   return {
     kind: 'checked_in',
     ticket: {
-      id: ticket.id,
-      referenceNumber: ticket.referenceNumber,
-      status: TicketStatus.USED,
+      ...checkInTicketDetails,
       checkedInAt: now,
-      event: { title: ticket.event.title },
     },
   };
 });

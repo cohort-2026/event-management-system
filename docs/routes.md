@@ -49,6 +49,11 @@ Required role: `ORGANIZER`
 | `/organizer/events/new` | `pages/organizer/CreateEvent.tsx` | Create event details and ticket tiers; save a draft or submit for approval |
 | `/organizer/events/:id` | `pages/organizer/OrganizerEventHub.tsx` | Event overview, guest list, stand requests, and final report |
 | `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Edit an existing draft or published event |
+| `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
+| `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
+| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Scan QR tickets or find attendees by search; successful and duplicate check-ins show full-screen color-coded results and reset for the next scan |
+| `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Reports including links to completed events |
+| `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Final report for an organizer's completed event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | Redirects to the guest list in the event hub |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Redirects to stand requests in the event hub |
 | `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |

@@ -18,8 +18,17 @@ export interface TicketCheckInResult {
   id: string;
   referenceNumber: string;
   status: 'USED';
-  checkedInAt: string;
+  checkedInAt: string | null;
+  ticketType: string;
+  attendee: { firstname: string; lastname: string };
   event: { title: string };
+}
+
+interface TicketCheckInApiResponse extends ApiResponse<TicketCheckInResult> {
+  status: 'success';
+  attendee: TicketCheckInResult['attendee'];
+  ticketType: string;
+  checkedInAt: string;
 }
 
 export const getMyTickets = (page = 1, limit = 20) =>
@@ -28,10 +37,10 @@ export const getTicketById = (id: string) =>
   api.get<ApiResponse<Ticket>>(`/tickets/${encodeURIComponent(id)}`);
 export const getTicketsByAccessToken = (token: string) =>
   api.get<ApiResponse<PublicTicketAccess>>(`/tickets/access/${encodeURIComponent(token)}`);
-export const checkInTicket = (id: string) =>
-  api.patch<ApiResponse<TicketCheckInResult>>(`/tickets/${encodeURIComponent(id)}/checkin`);
-export const scanTicketQr = (qrPayload: string) =>
-  api.post<ApiResponse<TicketCheckInResult>>('/tickets/scan', { qrPayload });
+export const checkInTicket = (id: string, eventId?: string) =>
+  api.patch<TicketCheckInApiResponse>(`/tickets/${encodeURIComponent(id)}/checkin`, undefined, { params: { eventId } });
+export const scanTicketQr = (qrPayload: string, eventId?: string) =>
+  api.post<TicketCheckInApiResponse>('/tickets/scan', { qrPayload }, { params: { eventId } });
 
 export interface PublicTicketAccess {
   reference: string;
