@@ -4,7 +4,6 @@ import NotificationBell from '@/components/layout/NotificationBell';
 import PageWrapper from '@/components/layout/PageWrapper';
 import Spinner from '@/components/legacy/Spinner';
 import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
-import VendorSearchField from '@/components/layout/VendorSearchField';
 import VendorPayment from '@/pages/vendor/VendorPayment';
 import StatCard from '@/components/app/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -105,7 +104,6 @@ export default function VendorDashboard() {
                 <span className="vendor-page-title truncate font-heading text-base font-bold text-neutral-900">Overview</span>
               </div>
               <div className="flex items-center gap-2">
-                <VendorSearchField />
                 <NotificationBell appearance="header" />
               </div>
             </header>

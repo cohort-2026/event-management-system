@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import OrganizerEventSearch from '@/components/layout/OrganizerEventSearch';
 import OrganizerNotificationsLink from '@/components/layout/OrganizerNotificationsLink';
 import { DashboardMenuButton } from '@/components/layout/RoleSidebar';
 
@@ -7,7 +6,6 @@ export default function OrganizerTopBar({
   title,
   subtitle,
   confirmNavigation,
-  onSearch,
   disabled = false,
   showTitle = true,
   titleAsHeading = false,
@@ -19,7 +17,6 @@ export default function OrganizerTopBar({
   title: string;
   subtitle?: string;
   confirmNavigation?: () => boolean;
-  onSearch?: () => void;
   disabled?: boolean;
   showTitle?: boolean;
   titleAsHeading?: boolean;
@@ -46,7 +43,6 @@ export default function OrganizerTopBar({
       )}
       <div className="ml-auto flex min-w-0 w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
         {actions}
-        <OrganizerEventSearch confirmSearch={confirmNavigation} onSearch={onSearch} disabled={disabled} />
         <OrganizerNotificationsLink confirmNavigation={confirmNavigation} disabled={disabled} />
       </div>
     </header>

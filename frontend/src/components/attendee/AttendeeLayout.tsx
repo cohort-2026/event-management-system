@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CalendarDays, LayoutDashboard, Ticket, CalendarCheck } from 'lucide-react';
 import NotificationBell from '@/components/layout/NotificationBell';
@@ -74,23 +74,13 @@ const dashboardItems: RoleNavigationItem[] = [
 
 function AttendeeDashboardLayout({ children, mainClassName = 'mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6' }: AttendeeLayoutProps) {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [query, setQuery] = useState('');
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const handleSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const term = query.trim();
-    navigate(term ? `/attendee/events?search=${encodeURIComponent(term)}` : '/attendee/events');
-  };
   return (
     <DashboardLayout role="Attendee" items={dashboardItems}>
       <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b border-neutral-200 bg-white px-4 py-3 sm:flex-nowrap sm:px-6">
         <DashboardMenuButton />
         <p className="font-heading min-w-0 flex-1 truncate text-base font-bold text-neutral-900 sm:text-xl">{greeting}{user?.firstname ? `, ${user.firstname}` : ''}</p>
-        <form role="search" onSubmit={handleSearch} className="w-full max-w-[12rem] sm:max-w-xs">
-          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search events" aria-label="Search events" className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100" />
-        </form>
         <NotificationBell compact />
       </header>
       <main className={mainClassName}>{children}</main>
@@ -106,15 +96,9 @@ function PublicAttendeeLayout({
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-  const handleSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const term = query.trim();
-    navigate(term ? `/events?search=${encodeURIComponent(term)}` : '/events');
-  };
   const initials = `${user?.firstname?.charAt(0) ?? 'A'}${user?.lastname?.charAt(0) ?? 'T'}`.toUpperCase();
 
   const handleLogout = async () => {
@@ -193,19 +177,6 @@ function PublicAttendeeLayout({
             {greeting}{user?.firstname ? `, ${user.firstname}` : ''}
           </p>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3">
-            <form role="search" onSubmit={handleSearch} className="relative w-full max-w-[10rem] sm:max-w-xs">
-              <svg {...iconProps} className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400">
-                <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
-              </svg>
-              <input
-                type="search"
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                placeholder="Search events"
-                aria-label="Search events"
-                className="h-10 w-full rounded-lg border border-neutral-200 bg-neutral-50 pl-9 pr-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100 sm:pr-3"
-              />
-            </form>
             <NotificationBell compact />
           </div>
           {mobileMenuOpen && (
