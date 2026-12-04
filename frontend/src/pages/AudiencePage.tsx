@@ -1,7 +1,8 @@
+import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import {
-  ArrowRight, BadgeCheck, BarChart3, CalendarCheck, CalendarDays, ClipboardCheck, Compass, CreditCard,
-  LayoutDashboard, Search, Store, Ticket, Users, type LucideIcon,
+  ArrowRight, BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Check, ChevronLeft, ChevronRight,
+  ClipboardCheck, Compass, CreditCard, LayoutDashboard, Search, Store, Ticket, Users, type LucideIcon,
 } from "lucide-react";
 
 type AudienceContent = {
@@ -103,68 +104,157 @@ const themeClasses = {
 export default function AudiencePage() {
   const { audience } = useParams();
   const content = audience ? audiences[audience] : undefined;
+  const benefitsCount = content?.benefits.length ?? 0;
+  const [activeSlide, setActiveSlide] = useState<{ audience?: string; index: number }>({ index: 0 });
+  const activeBenefit = activeSlide.audience === audience ? activeSlide.index : 0;
+
+  useEffect(() => {
+    if (!audience || benefitsCount < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const timer = window.setInterval(() => {
+      setActiveSlide(current => {
+        const currentIndex = current.audience === audience ? current.index : 0;
+        return { audience, index: (currentIndex + 1) % benefitsCount };
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [audience, benefitsCount]);
+
   if (!content) return <Navigate to="/missing-page" replace />;
 
   const colors = themeClasses[content.theme];
   const ImageIcon = content.imageIcon;
+  const showPreviousBenefit = () => setActiveSlide({
+    audience,
+    index: (activeBenefit - 1 + benefitsCount) % benefitsCount,
+  });
+  const showNextBenefit = () => setActiveSlide({
+    audience,
+    index: (activeBenefit + 1) % benefitsCount,
+  });
+  const selectBenefit = (index: number) => setActiveSlide({ audience, index });
+
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-950">
-      <main className="page-container py-8 sm:py-14">
-        <section className="relative isolate mx-auto flex min-h-[24rem] max-w-6xl items-end overflow-hidden rounded-2xl bg-neutral-950 px-6 py-8 text-white sm:min-h-[30rem] sm:px-10 sm:py-12 lg:px-14">
-          <img src={content.image} alt={content.imageAlt} className="absolute inset-0 size-full object-cover" />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-950/65 to-neutral-950/15" />
-          <span aria-hidden="true" className={`absolute -right-10 -top-20 size-72 rotate-12 rounded-full blur-3xl sm:size-96 ${colors.glow}`} />
-          <div className="relative z-10 grid w-full items-end gap-8 lg:grid-cols-[1fr_auto]">
-            <div className="max-w-3xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-neutral-950/30 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
-                <ImageIcon aria-hidden="true" className="size-4" />
-                {content.imageLabel}
-              </span>
-              <h1 className="font-heading mt-5 text-4xl font-extrabold leading-[1.03] tracking-tight text-white sm:text-6xl">{content.title}</h1>
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">{content.description}</p>
-              <p className="mt-4 flex items-center gap-2 text-sm font-medium text-white/80">
-                <span aria-hidden="true" className={`size-2 rounded-full ${colors.step}`} />
-                {content.imageNote}
-              </p>
+    <div className="min-h-screen overflow-hidden bg-white text-neutral-950">
+      <main>
+        <section className={`page-container relative isolate overflow-hidden bg-gradient-to-br ${colors.panel}`}>
+          <div aria-hidden="true" className={`absolute -right-24 -top-28 -z-10 size-96 rounded-full ${colors.glow} opacity-50 blur-3xl`} />
+          <div className="grid min-h-[610px] items-center gap-10 py-12 sm:py-16 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12 lg:py-20">
+            <div className="relative z-10 max-w-2xl">
+              <p className={`text-xs font-bold uppercase tracking-[0.16em] ${colors.eyebrow}`}>{content.eyebrow}</p>
+              <h1 className="font-heading mt-6 text-4xl font-black leading-[1.06] tracking-[-0.045em] text-neutral-950 sm:text-5xl lg:text-[3.75rem]">{content.title}</h1>
+              <p className="mt-6 max-w-xl text-base leading-7 text-neutral-600 sm:text-lg sm:leading-8">{content.description}</p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link to={content.actionTo} className={`group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r px-6 text-sm font-bold text-white shadow-lg shadow-neutral-900/10 transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${colors.button}`}>
+                  {content.action}<ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </div>
+              <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2.5 text-sm font-medium text-neutral-600">
+                {content.benefits.slice(0, 3).map(benefit => (
+                  <li key={benefit.title} className="inline-flex items-center gap-1.5">
+                    <Check aria-hidden="true" className={`size-4 ${colors.bullet}`} />
+                    {benefit.title}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <Link to={content.actionTo} className={`inline-flex h-12 items-center justify-center gap-2 self-start rounded-lg bg-gradient-to-r px-5 text-sm font-bold text-white shadow-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:self-end ${colors.button}`}>
-              {content.action}<ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
+
+            <div className="relative mx-auto w-full max-w-[650px] lg:ml-auto">
+              <div aria-hidden="true" className={`absolute -inset-4 rounded-[2rem] ${colors.glow} opacity-50 blur-2xl`} />
+              <div className="relative h-[350px] overflow-hidden rounded-[1.75rem] border-[6px] border-white shadow-2xl shadow-neutral-900/15 sm:h-[440px]">
+                <img src={content.image} alt={content.imageAlt} className="absolute inset-0 size-full object-cover" />
+                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-neutral-950/75 via-neutral-950/5 to-neutral-950/10" />
+                <div className="absolute left-5 top-5 flex items-center gap-2 rounded-full border border-white/50 bg-white/90 px-3 py-2 text-xs font-bold text-neutral-800 shadow-lg backdrop-blur sm:left-7 sm:top-7">
+                  <span className={`flex size-7 items-center justify-center rounded-full ${colors.icon}`}><ImageIcon aria-hidden="true" className="size-4" /></span>
+                  EventMS · {content.eyebrow.replace("For ", "")}
+                </div>
+                <div className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/30 bg-white/95 p-4 shadow-xl backdrop-blur-md sm:inset-x-7 sm:bottom-7 sm:p-5">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-neutral-500">{content.imageLabel}</p>
+                  <p className="mt-1 text-lg font-extrabold tracking-tight text-neutral-900 sm:text-xl">{content.imageNote}</p>
+                  <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+                      <CalendarDays aria-hidden="true" className={`size-4 ${colors.bullet}`} />
+                      Everything connected
+                    </span>
+                    <span className={`flex size-8 items-center justify-center rounded-full ${colors.icon}`}><ArrowRight aria-hidden="true" className="size-4" /></span>
+                  </div>
+                </div>
+              </div>
+              <div className="absolute -bottom-4 -right-2 hidden items-center gap-3 rounded-2xl border border-neutral-100 bg-white p-3.5 shadow-xl sm:flex sm:-right-5">
+                <span className={`flex size-10 items-center justify-center rounded-xl ${colors.icon}`}><Check aria-hidden="true" className="size-5" /></span>
+                <span>
+                  <span className="block text-sm font-bold text-neutral-900">One connected platform</span>
+                  <span className="block text-xs text-neutral-500">Tools for every event role</span>
+                </span>
+              </div>
+            </div>
           </div>
         </section>
-        <section aria-labelledby="audience-benefits-heading" className={`mt-8 rounded-2xl bg-gradient-to-br p-4 sm:p-6 ${colors.panel}`}>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className={`text-xs font-semibold ${colors.eyebrow}`}>{content.eyebrow}</p>
-              <h2 id="audience-benefits-heading" className="font-heading mt-1 text-2xl font-bold text-neutral-950">Everything you need to get started</h2>
-            </div>
-            <Link to={content.actionTo} className={`inline-flex items-center gap-2 text-sm font-semibold ${colors.eyebrow}`}>
-              {content.action}<ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
+
+        <section className="page-container py-16 sm:py-20" aria-labelledby="benefits-heading">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className={`text-xs font-bold uppercase tracking-[0.16em] ${colors.eyebrow}`}>Made for your role</p>
+            <h2 id="benefits-heading" className="mt-3 text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl">Everything you need to move forward</h2>
+            <p className="mt-4 text-base leading-7 text-neutral-600">EventMS brings the next steps for your events into one clear place.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {content.benefits.map((benefit, index) => {
-              const BenefitIcon = benefit.icon;
-              return (
-                <article key={benefit.title} className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                  <div className="relative h-40 overflow-hidden">
-                    <img src={benefit.image} alt="" className="size-full object-cover" loading="lazy" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/65 to-transparent" />
-                    <span className={`absolute bottom-3 left-3 flex size-8 items-center justify-center rounded-lg text-xs font-bold text-white ${colors.step}`}>
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                  </div>
-                  <div className="p-5">
-                    <span className={`flex size-10 items-center justify-center rounded-lg ${colors.icon}`}>
-                      <BenefitIcon aria-hidden="true" className="size-5" />
-                    </span>
-                    <h3 className="font-heading mt-4 text-base font-bold text-neutral-950">{benefit.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-neutral-600">{benefit.description}</p>
-                    <span aria-hidden="true" className={`mt-4 block h-0.5 w-10 rounded-full ${colors.step}`} />
-                  </div>
-                </article>
-              );
-            })}
+
+          <div className="relative mt-10" role="region" aria-roledescription="carousel" aria-label={`${content.eyebrow} benefits`}>
+            <div className="relative h-[330px] overflow-hidden rounded-[1.75rem] bg-neutral-950 shadow-xl sm:h-[390px] lg:h-[430px]">
+              <img
+                key={content.benefits[activeBenefit].image}
+                src={content.benefits[activeBenefit].image}
+                alt=""
+                aria-hidden="true"
+                onError={event => {
+                  if (event.currentTarget.src !== content.image) event.currentTarget.src = content.image;
+                }}
+                className="absolute inset-0 size-full object-cover"
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-950/65 to-neutral-950/20" />
+              <div className="absolute inset-0 flex transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translateX(-${activeBenefit * 100}%)` }}>
+                {content.benefits.map(({ title, description, icon: Icon }, index) => (
+                  <article
+                    key={title}
+                    aria-hidden={index !== activeBenefit}
+                    aria-roledescription="slide"
+                    aria-label={`${index + 1} of ${content.benefits.length}`}
+                    className="flex w-full shrink-0 items-center px-7 py-12 text-white sm:px-14 lg:px-20"
+                  >
+                    <div className="max-w-xl">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-12 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-sm"><Icon aria-hidden="true" className="size-5" /></span>
+                        <span className="text-xs font-bold uppercase tracking-[0.16em] text-white/70">Benefit {String(index + 1).padStart(2, "0")}</span>
+                      </div>
+                      <h3 className="mt-6 text-2xl font-black tracking-tight text-white sm:text-4xl">{title}</h3>
+                      <p className="mt-3 max-w-lg text-sm leading-6 text-white/80 sm:text-base sm:leading-7">{description}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <button type="button" onClick={showPreviousBenefit} aria-label="Previous benefit" className="absolute left-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-950/55 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-neutral-950/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-5 sm:size-12">
+                <ChevronLeft aria-hidden="true" className="size-6" />
+              </button>
+              <button type="button" onClick={showNextBenefit} aria-label="Next benefit" className="absolute right-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-950/55 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-neutral-950/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:right-5 sm:size-12">
+                <ChevronRight aria-hidden="true" className="size-6" />
+              </button>
+
+              <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-center gap-2 px-4 pb-5" aria-label="Choose a benefit">
+                {content.benefits.map((benefit, index) => (
+                  <button
+                    key={benefit.title}
+                    type="button"
+                    onClick={() => selectBenefit(index)}
+                    aria-label={`Show benefit ${index + 1}: ${benefit.title}`}
+                    aria-current={index === activeBenefit ? "true" : undefined}
+                    className={`h-2.5 rounded-full transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${index === activeBenefit ? "w-8 bg-white" : "w-2.5 bg-white/55 hover:bg-white/80"}`}
+                  />
+                ))}
+              </div>
+            </div>
+            <p className="sr-only" aria-live="polite">
+              {content.benefits[activeBenefit].title}: {content.benefits[activeBenefit].description}
+            </p>
           </div>
         </section>
       </main>
