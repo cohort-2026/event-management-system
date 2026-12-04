@@ -10,7 +10,6 @@ interface GuestEventDetailProps {
   returnLocation: unknown;
   isAuthenticated: boolean;
   fromAttendees: boolean;
-  showVendorOpportunity: boolean;
 }
 
 export default function GuestEventDetail({
@@ -18,13 +17,16 @@ export default function GuestEventDetail({
   returnLocation,
   isAuthenticated,
   fromAttendees,
-  showVendorOpportunity,
 }: GuestEventDetailProps) {
   const now = new Date();
   const start = new Date(event.startTime);
   const end = new Date(event.endTime);
   const registrationOpensAt = new Date(event.registrationOpensAt ?? event.createdAt);
   const registrationClosesAt = new Date(event.registrationClosesAt ?? event.startTime);
+  const vendorApplicationsOpen = event.status === 'PUBLISHED' &&
+    start > now && registrationOpensAt <= now && registrationClosesAt > now;
+  const totalVendorStands = Math.max(0, event.vendorStandsAvailable);
+  const availableVendorStands = Math.min(totalVendorStands, Math.max(0, event.availableVendorStands));
   const registrationOpen = event.status === 'PUBLISHED' &&
     start > now && registrationOpensAt <= now && registrationClosesAt > now;
   const ticketAvailable = event.availableCapacity > 0 &&
@@ -45,6 +47,17 @@ export default function GuestEventDetail({
     : !ticketAvailable
       ? 'Tickets are currently sold out.'
       : 'Registration is open.';
+  const vendorApplicationMessage = totalVendorStands === 0
+    ? 'Vendor spaces are not offered for this event.'
+    : event.status !== 'PUBLISHED'
+      ? 'Vendor applications are unavailable for this event.'
+      : availableVendorStands === 0
+        ? 'All vendor spaces have been allocated.'
+        : vendorApplicationsOpen
+          ? 'Applications are open.'
+          : now < registrationOpensAt
+            ? `Applications open ${formatDateTime(registrationOpensAt)}.`
+            : 'Applications are closed.';
 
   return (
     <PageWrapper appearance="light">
@@ -223,25 +236,60 @@ export default function GuestEventDetail({
                   ) : null}
                 </section>
 
-                {showVendorOpportunity && event.vendorStandsAvailable > 0 && (
-                  <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-center gap-2 text-brand-700">
-                      <Store size={17} aria-hidden="true" />
-                      <h2 className="text-sm font-bold text-neutral-950">Vendor opportunity</h2>
+                <section aria-labelledby="guest-vendor-opportunity" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+                  <div className="flex items-center gap-2 text-brand-700">
+                    <Store size={17} aria-hidden="true" />
+                    <h2 id="guest-vendor-opportunity" className="text-sm font-bold text-neutral-950">Vendor information</h2>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-neutral-600">
+                    Explore space, pricing, and application timing for showcasing your business at this event.
+                  </p>
+
+                  <dl className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-neutral-50 p-3">
+                      <dt className="text-xs font-medium text-neutral-500">Stands available</dt>
+                      <dd className="mt-1 text-lg font-bold text-neutral-950">
+                        {availableVendorStands}<span className="text-sm font-medium text-neutral-500"> / {totalVendorStands}</span>
+                      </dd>
                     </div>
-                    <p className="mt-2 text-sm text-neutral-600">
-                      {event.availableVendorStands} of {event.vendorStandsAvailable} stands available · R{event.vendorStandRatePerSqm.toLocaleString('en-ZA')}/m²
-                    </p>
+                    <div className="rounded-xl bg-neutral-50 p-3">
+                      <dt className="text-xs font-medium text-neutral-500">Base space rate</dt>
+                      <dd className="mt-1 text-lg font-bold text-neutral-950">{formatPrice(event.vendorStandRatePerSqm)}<span className="text-xs font-semibold text-neutral-500"> / m²</span></dd>
+                    </div>
+                    <div className="rounded-xl bg-neutral-50 p-3">
+                      <dt className="text-xs font-medium text-neutral-500">Event capacity</dt>
+                      <dd className="mt-1 text-lg font-bold text-neutral-950">{Math.max(0, event.capacity).toLocaleString('en-ZA')}<span className="text-xs font-semibold text-neutral-500"> attendees</span></dd>
+                    </div>
+                    <div className="rounded-xl bg-neutral-50 p-3">
+                      <dt className="text-xs font-medium text-neutral-500">Application window</dt>
+                      <dd className="mt-1 text-xs font-semibold leading-5 text-neutral-800">
+                        {formatDateTime(registrationOpensAt)} – {formatDateTime(registrationClosesAt)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <p className={`mt-4 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                    vendorApplicationsOpen && availableVendorStands > 0
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-neutral-100 text-neutral-700'
+                  }`}>
+                    {vendorApplicationMessage}
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-neutral-500">
+                    The rate is charged per square metre. Your final quote is confirmed during the application and may include selected add-ons and applicable tax.
+                  </p>
+
+                  {totalVendorStands > 0 && (
                     <Link
                       to={`/vendor/events/${event.id}/apply`}
                       state={signInState}
-                      className="mt-4 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-800"
+                      className="mt-4 flex min-h-10 items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
                     >
-                      Explore vendor application
+                      View vendor application
                       <ArrowRight size={15} aria-hidden="true" />
                     </Link>
-                  </section>
-                )}
+                  )}
+                </section>
 
                 <section className="rounded-2xl border border-neutral-200 bg-neutral-50 p-5">
                   <p className="text-xs font-semibold text-neutral-500">Hosted by</p>
@@ -265,4 +313,8 @@ export default function GuestEventDetail({
 
 function formatPrice(amount: number): string {
   return `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}`;
+}
+
+function formatDateTime(date: Date): string {
+  return date.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
 }

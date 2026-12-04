@@ -159,7 +159,6 @@ export default function EventDetail() {
         returnLocation={location}
         isAuthenticated={Boolean(user)}
         fromAttendees={fromAttendeeLanding}
-        showVendorOpportunity={vendorBrowse || showUpcomingVendorApply}
       />
     );
   }
