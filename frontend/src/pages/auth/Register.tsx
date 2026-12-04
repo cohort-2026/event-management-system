@@ -151,14 +151,18 @@ export default function Register() {
         </p>
       </aside>
 
-      <section className="flex min-h-screen items-center justify-center bg-white px-5 py-8 sm:px-8 md:px-10 md:py-10">
-        <div className="w-full max-w-[460px] rounded-2xl border border-neutral-200 bg-white p-3 text-neutral-950 shadow-lg sm:p-5">
-          <header className="mb-4">
+      <section className="flex min-h-screen items-center justify-center bg-white px-5 py-5 sm:px-8 sm:py-6 md:px-10 md:py-4">
+        <div className="w-full max-w-[420px] rounded-2xl border border-neutral-200 bg-white p-3 text-neutral-950 shadow-lg sm:p-4">
+          <header className="mb-3">
+            <Link to="/" className="mb-3 flex flex-col items-center justify-center gap-1" aria-label="EventMS home">
+              <img src="/eventms-logo.png" alt="" className="size-16 rounded-lg bg-white object-contain sm:size-20" />
+              <span className="text-lg font-extrabold tracking-tight text-neutral-950">Event management system</span>
+            </Link>
             <h2 className="text-2xl font-extrabold tracking-tight text-neutral-950">Create your account</h2>
             <p className="mt-1 text-sm text-neutral-600">Choose how you&apos;ll use the platform.</p>
           </header>
 
-          <fieldset className="mb-4">
+          <fieldset className="mb-3">
             <legend className="sr-only">Choose an account type</legend>
             <div className="grid grid-cols-3 gap-2">
               {ROLES.map(role => (
@@ -184,8 +188,8 @@ export default function Register() {
             </div>
             <Input label="Email" labelClassName={lightLabelClassName} className={lightInputClassName} type="email" autoComplete="email" maxLength={254} required value={form.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Input label="Password" labelClassName={lightLabelClassName} className={lightInputClassName} type="password" autoComplete="new-password" showPasswordToggle required maxLength={128} value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="Create a password" />
-              <Input label="Confirm password" labelClassName={lightLabelClassName} className={lightInputClassName} type="password" autoComplete="new-password" showPasswordToggle required value={form.confirmPassword} onChange={handleConfirmPasswordChange} error={errors.confirmPassword} helperText={form.confirmPassword && form.password === form.confirmPassword ? 'Passwords match' : undefined} />
+              <Input label="Password" labelClassName={lightLabelClassName} className={lightInputClassName} type="password" autoComplete="new-password" showPasswordToggle required maxLength={128} value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="*********" />
+              <Input label="Confirm password" labelClassName={lightLabelClassName} className={lightInputClassName} type="password" autoComplete="new-password" showPasswordToggle required value={form.confirmPassword} onChange={handleConfirmPasswordChange} error={errors.confirmPassword} helperText={form.confirmPassword && form.password === form.confirmPassword ? 'Passwords match' : undefined} placeholder="*********" />
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]" aria-live="polite">
               {PASSWORD_RULES.map(rule => {

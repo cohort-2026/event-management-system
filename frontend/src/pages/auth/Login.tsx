@@ -129,9 +129,9 @@ export default function Login() {
 
       <section className="flex min-h-screen items-center justify-center bg-neutral-50 px-5 py-10 sm:px-8">
         <div className="w-full max-w-[400px] rounded-2xl border border-neutral-200 bg-white p-5 shadow-lg sm:p-7">
-          <Link to="/" className="mb-8 flex items-center justify-center gap-2 lg:hidden" aria-label="EventMS home">
-            <img src="/eventms-logo.png" alt="" className="size-10 rounded-lg object-contain" />
-            <span className="text-sm font-extrabold text-neutral-950">EventMS</span>
+          <Link to="/" className="mb-6 flex flex-col items-center justify-center gap-1" aria-label="EventMS home">
+            <img src="/eventms-logo.png" alt="" className="size-16 rounded-lg bg-white object-contain sm:size-20" />
+            <span className="text-lg font-extrabold tracking-tight text-neutral-950">Event management system</span>
           </Link>
           <h1 className="text-2xl font-extrabold tracking-tight text-neutral-950">Welcome back</h1>
           <p className="mt-1 text-sm text-neutral-600">Sign in to book your place.</p>
@@ -157,7 +157,7 @@ export default function Login() {
             <div className="space-y-1.5">
               <Label htmlFor="login-password" className="text-xs font-medium text-neutral-900">Password</Label>
               <div className="relative">
-                <Input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={1024} value={password} onChange={event => { setPassword(event.target.value); setErrors(current => ({ ...current, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} placeholder="Enter your password" className="h-10 border-neutral-300 bg-white pr-11 text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
+                <Input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={1024} value={password} onChange={event => { setPassword(event.target.value); setErrors(current => ({ ...current, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} placeholder="*********" className="h-10 border-neutral-300 bg-white pr-11 text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
                 <button type="button" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-neutral-500 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-700">
                   {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
                 </button>
