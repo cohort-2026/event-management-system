@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import PageWrapper from '@/components/layout/PageWrapper';
-import { DashboardHeader } from '@/components/layout/DashboardSidebar';
-import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import Spinner from '@/components/legacy/Spinner';
 import { getEventRegistrations } from '@/services/eventService';
 import type { EventRegistration } from '@/services/eventService';
 
 export default function EventRegistrations() {
   const { id = '' } = useParams();
+  return <Navigate to={`/organizer/events/${encodeURIComponent(id)}?tab=guest-list`} replace />;
+}
+
+export function EventRegistrationsContent({ id }: { id: string }) {
   const [registrations, setRegistrations] = useState<EventRegistration[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -46,11 +47,9 @@ export default function EventRegistrations() {
   }, [registrations, search, statusFilter]);
 
   return (
-    <PageWrapper appearance="light">
-      <div className="flex flex-col lg:flex-row">
-        <OrganizerSidebar />
-        <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <DashboardHeader title="Event registrations" subtitle="Attendees and ticket status for your event" breadcrumbs={[{ label: 'My events', to: '/organizer/events' }, { label: 'Registrations' }]} />
+    <section aria-label="Guest list" className="mt-5 min-w-0">
+          <h2 className="mb-1 text-2xl font-bold text-neutral-900">Guest list</h2>
+          <p className="mb-5 text-sm text-neutral-500">Attendees and ticket status for your event.</p>
           {error && <p role="alert" className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
           {!loading && !error && registrations.length > 0 && (
             <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -64,7 +63,7 @@ export default function EventRegistrations() {
               </label>
             </div>
           )}
-          {loading ? <div className="flex justify-center py-16"><Spinner /></div> : registrations.length === 0 ? (
+          {loading ? <div role="status" className="flex justify-center py-16"><Spinner /> <span className="sr-only">Loading guest list</span></div> : error ? null : registrations.length === 0 ? (
             <div className="rounded-lg border border-neutral-200 bg-white p-8 text-center">
               <h2 className="font-bold text-neutral-900">No registrations yet</h2>
               <p className="mt-2 text-sm text-neutral-600">Attendee bookings will appear here.</p>
@@ -89,8 +88,6 @@ export default function EventRegistrations() {
               </table>}
             </div>
           )}
-        </section>
-      </div>
-    </PageWrapper>
+    </section>
   );
 }

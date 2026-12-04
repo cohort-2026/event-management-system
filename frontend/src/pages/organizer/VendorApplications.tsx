@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import axios from 'axios';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import PageWrapper from '@/components/layout/PageWrapper';
 import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import OrganizerTopBar from '@/components/layout/OrganizerTopBar';
@@ -79,6 +79,19 @@ const downloadApplicationsCsv = (applications: VendorApplication[]) => {
 
 export default function VendorApplications() {
   const { id: eventId } = useParams<{ id: string }>();
+  if (eventId) return <Navigate to={`/organizer/events/${encodeURIComponent(eventId)}?tab=stands`} replace />;
+  return (
+    <PageWrapper appearance="light">
+      <div className="flex flex-col lg:flex-row">
+        <OrganizerSidebar />
+        <VendorApplicationsContent />
+      </div>
+    </PageWrapper>
+  );
+}
+
+export function VendorApplicationsContent({ eventId, embedded = false }: { eventId?: string; embedded?: boolean }) {
+  const Heading = embedded ? 'h2' : 'h1';
   const [applications, setApplications] = useState<VendorApplication[]>([]);
   const [organizerEvents, setOrganizerEvents] = useState<Event[]>([]);
   const [assignedStands, setAssignedStands] = useState<Record<string, string>>({});
@@ -122,7 +135,8 @@ export default function VendorApplications() {
   const occupiedStands = new Set(applications
     .filter(application => application.eventId === allocationApplication?.eventId && application.status === 'APPROVED' && application.assignedStand)
     .map(application => application.assignedStand!.trim().toUpperCase()));
-  const standCount = allocationEvent?.vendorStandsAvailable ?? 0;
+  const selectedEvent = allocationEvent ?? organizerEvents.find(event => event.id === eventId);
+  const standCount = selectedEvent?.vendorStandsAvailable ?? 0;
   const standLabels = Array.from({ length: Math.min(standCount, visibleStandCount) }, (_, index) => standLabel(index));
   const eventApplications = allocationApplication
     ? applications.filter(application => application.eventId === allocationApplication.eventId)
@@ -130,7 +144,6 @@ export default function VendorApplications() {
   const eventApproved = eventApplications.filter(application => application.status === 'APPROVED');
   const invoicedAmount = eventApproved.reduce((sum, application) => sum + Number(application.quotedAmount || 0), 0);
   const paidAmount = eventApproved.reduce((sum, application) => sum + Number(application.invoice?.status === 'PAID' ? application.quotedAmount : 0), 0);
-  const selectedEvent = allocationEvent ?? organizerEvents.find(event => event.id === eventId);
   const allocatedCount = applications.filter(application => application.status === 'APPROVED').length;
   const invoicedTotal = applications.reduce((sum, application) => sum + Number(application.quotedAmount || 0), 0);
   const paidTotal = applications.reduce((sum, application) => sum + Number(application.invoice?.status === 'PAID' ? application.quotedAmount : 0), 0);
@@ -247,14 +260,12 @@ export default function VendorApplications() {
   };
 
   return (
-    <PageWrapper appearance="light">
-      <div className="flex flex-col lg:flex-row">
-        <OrganizerSidebar />
-        <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
+    <>
+        <section aria-label="Stand requests" className={embedded ? 'mt-5 min-w-0' : 'min-w-0 flex-1 p-4 sm:p-6'}>
+          {!embedded && <div className="sticky top-0 z-30 -mx-4 -mt-4 mb-6 bg-white shadow-sm sm:-mx-6 sm:-mt-6">
             <OrganizerTopBar title="Stand requests" showTitle={false} heading={selectedEvent?.title || 'Stand requests'} headingDetail="Review vendor applications and allocate stands." />
-          </div>
-          <h1 className="mb-1 text-2xl font-bold text-neutral-900">Stand requests</h1>
+          </div>}
+          <Heading className="mb-1 text-2xl font-bold text-neutral-900">Stand requests</Heading>
           <p className="mb-5 text-sm text-neutral-500">{standCount} stands · {money(selectedEvent?.vendorStandRatePerSqm ?? 0)}/m²</p>
           <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-neutral-200 bg-white p-4"><p className="text-xs text-neutral-500">Allocated</p><p className="mt-1 text-2xl font-bold text-neutral-900">{allocatedCount}<span className="ml-1 text-sm font-normal text-neutral-400">/ {eventId ? standCount : organizerEvents.reduce((sum, event) => sum + event.vendorStandsAvailable, 0)}</span></p></div>
@@ -518,7 +529,6 @@ export default function VendorApplications() {
             </div>
           )}
         </section>
-      </div>
       {approvalDialogOpen && selectedApplication?.status === 'PENDING_REVIEW' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={event => {
           if (event.target === event.currentTarget && !approvingId && !rejectingId) setApprovalDialogOpen(false);
@@ -621,6 +631,6 @@ export default function VendorApplications() {
           </div>
         )}
       </Modal>
-    </PageWrapper>
+    </>
   );
 }
