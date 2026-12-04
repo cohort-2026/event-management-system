@@ -188,7 +188,7 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
             </label>
           </div>
           {filtered.length > 0 ? (
-            <div className="card-grid">{filtered.map(event => <EventCard key={event.id} event={event} vendorView={user?.role === 'VENDOR' || standsOnly} vendorApproved={user?.vendorProfileStatus === 'APPROVED'} vendorPublicView={standsOnly} fromUpcoming={upcomingOnly} fromAttendees={fromAttendeeLanding} />)}</div>
+            <div className="card-grid">{filtered.map(event => <EventCard key={event.id} event={event} vendorView={user?.role === 'VENDOR' || standsOnly} vendorApproved={user?.vendorProfileStatus === 'APPROVED'} vendorPublicView={standsOnly} fromUpcoming={upcomingOnly} fromAttendees={fromAttendeeLanding} attendeeDashboard={pathname === '/attendee/events'} />)}</div>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <p className="font-medium text-neutral-700">{standsOnly ? 'No events with available stands found' : upcomingOnly ? 'No upcoming events found' : 'No approved events found'}</p>

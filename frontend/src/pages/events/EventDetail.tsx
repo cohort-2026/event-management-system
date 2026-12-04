@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Store } from 'lucide-react';
 import axios from 'axios';
+import AttendeeLayout from '@/components/attendee/AttendeeLayout';
 import PublicEventCover from '@/components/app/PublicEventCover';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
@@ -34,6 +35,8 @@ export default function EventDetail() {
   const fromAttendeeLanding = searchParams.get('from') === 'attendees';
   const navigate = useNavigate();
   const location = useLocation();
+  const isAttendeeDashboard = location.pathname.startsWith('/attendee/events/');
+  const EventPageLayout = isAttendeeDashboard ? AttendeeLayout : PageWrapper;
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -135,16 +138,16 @@ export default function EventDetail() {
     );
   }
 
-  if (loading) return <PageWrapper><div className="flex justify-center py-20"><Spinner /></div></PageWrapper>;
+  if (loading) return <EventPageLayout><div className="flex justify-center py-20"><Spinner /></div></EventPageLayout>;
   if (!event) {
     return (
-      <PageWrapper>
+      <EventPageLayout>
         <div role="alert" className="rounded-xl border border-neutral-200 bg-white p-8 text-center">
           <p className="font-semibold text-neutral-800">{error || 'Event not found.'}</p>
           {vendorBrowse && <p className="mt-2 text-sm text-neutral-500">Vendor applications are unavailable for this event.</p>}
-          <Link to="/events" className="mt-4 inline-block text-sm font-semibold text-brand-700">Browse approved events</Link>
+          <Link to={isAttendeeDashboard ? '/attendee/events' : '/events'} className="mt-4 inline-block text-sm font-semibold text-brand-700">Browse approved events</Link>
         </div>
-      </PageWrapper>
+      </EventPageLayout>
     );
   }
 
@@ -240,7 +243,7 @@ export default function EventDetail() {
   };
 
   return (
-    <PageWrapper>
+    <EventPageLayout>
       <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8">
       <div className="grid items-start gap-5 lg:grid-cols-[242px_minmax(250px,1fr)_238px]">
         <PublicEventCover
@@ -711,7 +714,7 @@ export default function EventDetail() {
         </div>
       )}
       </div>
-    </PageWrapper>
+    </EventPageLayout>
   );
 }
 

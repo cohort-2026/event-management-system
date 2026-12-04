@@ -309,7 +309,7 @@ export default function AttendeeDashboard() {
                         Complete booking
                       </Link>
                     )}
-                    <Link to={`/events/${featuredBooking.eventId}`} className="text-xs font-semibold text-neutral-600 hover:text-neutral-950">
+                    <Link to={`/attendee/events/${featuredBooking.eventId}`} className="text-xs font-semibold text-neutral-600 hover:text-neutral-950">
                       Event details
                     </Link>
                   </div>
@@ -339,7 +339,7 @@ export default function AttendeeDashboard() {
                   <li key={booking.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <DateTile date={new Date(booking.event.startTime)} />
                     <div className="min-w-0 flex-1">
-                      <Link to={`/events/${booking.eventId}`} className="block truncate text-xs font-semibold text-neutral-900 hover:text-brand-700">
+                      <Link to={`/attendee/events/${booking.eventId}`} className="block truncate text-xs font-semibold text-neutral-900 hover:text-rose-700">
                         {booking.event.title}
                       </Link>
                       <p className="mt-0.5 truncate text-[10px] text-neutral-500">
@@ -370,7 +370,7 @@ export default function AttendeeDashboard() {
                   return (
                     <li key={booking.id} className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <Link to={`/events/${booking.eventId}`} className="block truncate text-xs font-semibold hover:text-brand-700">
+                        <Link to={`/attendee/events/${booking.eventId}`} className="block truncate text-xs font-semibold hover:text-rose-700">
                           {booking.event.title}
                         </Link>
                         <p className="mt-0.5 text-[10px] text-neutral-500">
@@ -395,7 +395,7 @@ export default function AttendeeDashboard() {
                 <h2 id="discover-events" className="font-heading text-lg font-bold">You might like</h2>
                 <p className="mt-0.5 text-[10px] text-neutral-500">Find your next event</p>
               </div>
-              <Link to="/events" className="text-xs font-semibold text-brand-700 hover:text-brand-800">Browse all events →</Link>
+              <Link to="/attendee/events" className="text-[10px] font-semibold text-rose-700 hover:text-rose-800">Browse all events →</Link>
             </div>
             {loading ? (
               <div className="flex justify-center py-8"><Spinner /></div>
@@ -404,7 +404,7 @@ export default function AttendeeDashboard() {
                 {events.filter(event => event.status === 'PUBLISHED' && new Date(event.startTime) >= new Date())
                   .slice(0, 2)
                   .map(event => (
-                    <Link key={event.id} to={`/events/${event.id}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-neutral-100 p-2 hover:border-neutral-300">
+                    <Link key={event.id} to={`/attendee/events/${event.id}`} className="flex min-w-0 items-center gap-3 rounded-lg border border-neutral-100 p-2 hover:border-neutral-300">
                       <EventArtwork title="" category={event.category} bannerImageUrl={event.bannerImageUrl} className="h-14 w-14 shrink-0 rounded-md" />
                       <span className="min-w-0">
                         <span className="block truncate text-xs font-semibold">{event.title}</span>
@@ -422,15 +422,15 @@ export default function AttendeeDashboard() {
 
       <section aria-labelledby="my-waitlists" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-3 flex items-center justify-between">
-          <div><h2 id="my-waitlists" className="font-heading text-lg font-bold">My Waitlists</h2><p className="mt-1 text-sm text-neutral-500">Your place in sold out ticket queues</p></div>
-          <Link to="/events" className="text-xs font-semibold text-brand-700">Browse events</Link>
+          <div><h2 id="my-waitlists" className="text-sm font-bold">My Waitlists</h2><p className="mt-1 text-[10px] text-neutral-500">Your place in sold out ticket queues</p></div>
+          <Link to="/attendee/events" className="text-[10px] font-semibold text-rose-700">Browse events</Link>
         </div>
-        {waitlists.length === 0 ? <div className="rounded-xl bg-neutral-50 px-4 py-6 text-center"><p className="text-sm text-neutral-600">You haven&apos;t joined any waitlists yet.</p><Link to="/events" className="mt-2 inline-block text-sm font-semibold text-brand-700">Find published events</Link></div> :
+        {waitlists.length === 0 ? <div className="rounded-xl bg-neutral-50 px-4 py-6 text-center"><p className="text-sm text-neutral-600">You haven&apos;t joined any waitlists yet.</p><Link to="/attendee/events" className="mt-2 inline-block text-sm font-semibold text-brand-700">Find published events</Link></div> :
           <ul className="divide-y divide-neutral-100">{waitlists.map(entry => <li key={entry.id} className="flex flex-wrap items-center gap-3 py-3">
             <EventArtwork title={entry.event.title} bannerImageUrl={entry.event.bannerImageUrl} className="h-14 w-14 shrink-0 rounded-lg" />
             <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-neutral-900">{entry.event.title}</p><p className="mt-1 text-[10px] text-neutral-500">{entry.ticketType.name} · {new Date(entry.event.startTime).toLocaleDateString('en-ZA')} · {entry.event.venue}</p></div>
             <div className="flex items-center gap-2"><span className="text-xs font-semibold text-neutral-700">{['WAITING', 'OFFERED'].includes(entry.status) ? `#${entry.position}` : ''}</span><StatusBadge status={entry.status} context="application" /></div>
-            <div className="flex flex-wrap gap-2"><Link to={`/events/${entry.event.id}`} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">View Event</Link><button type="button" onClick={() => setSelectedWaitlist(entry)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">Details</button>{entry.status === 'OFFERED' && <button type="button" disabled={claimingWaitlistId === entry.id || !entry.expiresAt || new Date(entry.expiresAt) <= new Date()} onClick={() => void claimOffer(entry)} className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{claimingWaitlistId === entry.id ? 'Claiming…' : 'Claim Ticket'}</button>}{['WAITING', 'OFFERED'].includes(entry.status) && <button type="button" onClick={() => setPendingLeave(entry)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">Leave</button>}</div>
+            <div className="flex flex-wrap gap-2"><Link to={`/attendee/events/${entry.event.id}`} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">View Event</Link><button type="button" onClick={() => setSelectedWaitlist(entry)} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50">Details</button>{entry.status === 'OFFERED' && <button type="button" disabled={claimingWaitlistId === entry.id || !entry.expiresAt || new Date(entry.expiresAt) <= new Date()} onClick={() => void claimOffer(entry)} className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{claimingWaitlistId === entry.id ? 'Claiming…' : 'Claim Ticket'}</button>}{['WAITING', 'OFFERED'].includes(entry.status) && <button type="button" onClick={() => setPendingLeave(entry)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">Leave</button>}</div>
           </li>)}</ul>}
       </section>
 
@@ -542,7 +542,7 @@ function EventTile({ event }: { event: Event }) {
 
   return (
     <Link
-      to={`/events/${event.id}`}
+      to={`/attendee/events/${event.id}`}
       className="group overflow-hidden rounded-xl border border-neutral-200 bg-white transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
     >
       <div className="relative h-24 overflow-hidden" style={{ background: art.background }}>

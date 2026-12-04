@@ -3,7 +3,7 @@ import { ArrowRight, MapPin } from 'lucide-react';
 import type { Event } from '@/types/event';
 import PublicEventCover from '@/components/app/PublicEventCover';
 
-export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false, fromUpcoming = false, fromAttendees = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean; fromUpcoming?: boolean; fromAttendees?: boolean }) {
+export default function EventCard({ event, vendorView = false, vendorApproved = false, vendorPublicView = false, fromUpcoming = false, fromAttendees = false, attendeeDashboard = false }: { event: Event; vendorView?: boolean; vendorApproved?: boolean; vendorPublicView?: boolean; fromUpcoming?: boolean; fromAttendees?: boolean; attendeeDashboard?: boolean }) {
   const date = new Date(event.startTime ?? event.date).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
   const time = new Date(event.startTime).toLocaleTimeString('en-ZA', { hour: 'numeric', minute: '2-digit' });
   const now = new Date();

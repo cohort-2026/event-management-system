@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { CalendarDays, Download } from 'lucide-react';
-import PageWrapper from '@/components/layout/PageWrapper';
-import { DashboardHeader } from '@/components/layout/DashboardSidebar';
-import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import { getFinalEventReport } from '@/services/eventService';
@@ -118,6 +115,10 @@ function CheckInChart({ rows }: { rows: FinalEventReport['attendance']['checkIns
 
 export default function OrganizerEventFinalReportDashboard() {
   const { id = '' } = useParams<{ id: string }>();
+  return <Navigate to={`/organizer/events/${encodeURIComponent(id)}?tab=final-report`} replace />;
+}
+
+export function OrganizerEventFinalReport({ id, onCompleted }: { id: string; onCompleted: (id: string) => void }) {
   const [result, setResult] = useState<{ id: string; report: FinalEventReport | null; error: string } | null>(null);
   const loading = result?.id !== id;
   const report = loading ? null : result.report;
@@ -126,7 +127,12 @@ export default function OrganizerEventFinalReportDashboard() {
   useEffect(() => {
     let active = true;
     getFinalEventReport(id)
-      .then(response => { if (active) setResult({ id, report: response.data.data, error: '' }); })
+      .then(response => {
+        if (active) {
+          setResult({ id, report: response.data.data, error: '' });
+          onCompleted(id);
+        }
+      })
       .catch(loadError => {
         if (!active) return;
         const message = axios.isAxiosError<{ message?: string }>(loadError)
@@ -135,23 +141,16 @@ export default function OrganizerEventFinalReportDashboard() {
         setResult({ id, report: null, error: message });
       });
     return () => { active = false; };
-  }, [id]);
+  }, [id, onCompleted]);
 
   return (
-    <PageWrapper appearance="light">
-      <div className="flex flex-col lg:flex-row">
-        <OrganizerSidebar />
-        <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <DashboardHeader title="Final event report" topBarSubtitle="Completed event performance." showNavigation={false} />
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Link to="/organizer/reports" className="text-sm font-semibold text-neutral-700 hover:text-neutral-950">← Back to reports</Link>
-          </div>
+    <div className="mt-5">
           {loading ? (
             <div role="status" className="flex items-center gap-3 py-12 text-neutral-700"><Spinner /> Loading final report…</div>
           ) : error ? (
             <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">{error}</div>
           ) : report ? (
-            <main className="space-y-6 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900 sm:p-6">
+            <section aria-label="Final event report" className="space-y-6 rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900 sm:p-6">
               <header className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -260,10 +259,8 @@ export default function OrganizerEventFinalReportDashboard() {
               </section>
 
               <footer className="border-t border-neutral-200 pt-4 text-xs text-neutral-500">Final figures are read together from one consistent database snapshot. Checked-in and no-show figures count issued tickets, not bookings.</footer>
-            </main>
+            </section>
           ) : null}
-        </section>
-      </div>
-    </PageWrapper>
+    </div>
   );
 }

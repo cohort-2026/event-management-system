@@ -484,7 +484,7 @@ export default function OrganizerDashboard() {
             <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm !text-emerald-800">
               <span>{notice}</span>
               {completedReportEventId && (
-                <Link to={`/organizer/reports/events/${completedReportEventId}`} className="shrink-0 font-semibold underline underline-offset-2">
+                <Link to={`/organizer/events/${completedReportEventId}?tab=final-report`} className="shrink-0 font-semibold underline underline-offset-2">
                   View final report
                 </Link>
               )}
