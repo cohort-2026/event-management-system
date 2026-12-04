@@ -8,6 +8,7 @@ import Button from '@/components/legacy/Button';
 import Input from '@/components/legacy/Input';
 import Select from '@/components/legacy/Select';
 import Textarea from '@/components/legacy/Textarea';
+import PublishedEventNotice from '@/components/app/PublishedEventNotice';
 import { createEvent, getManagedEvent, publishEvent, updateEvent, uploadEventBanner } from '@/services/eventService';
 import { getOrganizerProfile } from '@/services/organizerService';
 import type { CreateEventDto, Event, EventType } from '@/types/event';
@@ -98,11 +99,13 @@ const asLocalDateTime = (iso: string): string => {
 const formDate = (value: string, original?: string | null): Date =>
   new Date(original && value === asLocalDateTime(original) ? original : value);
 
-function isSavedResult(value: unknown): value is { eventId: string; completed: boolean; message: string } {
+function isSavedResult(value: unknown): value is { eventId: string; completed: boolean; message: string; published?: boolean; eventTitle?: string } {
   return value !== null && typeof value === 'object' &&
     'eventId' in value && typeof value.eventId === 'string' &&
     'completed' in value && typeof value.completed === 'boolean' &&
-    'message' in value && typeof value.message === 'string';
+    'message' in value && typeof value.message === 'string' &&
+    (!('published' in value) || typeof value.published === 'boolean') &&
+    (!('eventTitle' in value) || typeof value.eventTitle === 'string');
 }
 
 const formatReviewDate = (value: string): string => {
@@ -168,6 +171,7 @@ export default function CreateEvent() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState(() => savedResult?.completed ? savedResult.message : '');
   const [completed, setCompleted] = useState(() => savedResult?.completed ?? false);
+  const [publishedEventTitle, setPublishedEventTitle] = useState(() => savedResult?.published ? savedResult.eventTitle ?? '' : '');
   const [step, setStep] = useState(0);
   const [expandedTicketIndex, setExpandedTicketIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -574,9 +578,11 @@ export default function CreateEvent() {
       }
       setNotice(successMessage);
       setExistingEvent(event);
+      const publishedInThisAction = publishAfterSave && event.status === 'PUBLISHED';
+      setPublishedEventTitle(publishedInThisAction ? event.title : '');
       setCompleted(true);
       if (!isEditing) {
-        navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: true, message: successMessage } });
+        navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: true, message: successMessage, published: publishedInThisAction, eventTitle: event.title } });
       }
     } catch (submitError) {
       setError(getApiError(submitError, 'The event could not be saved. Check the details and try again.'));
@@ -658,7 +664,7 @@ export default function CreateEvent() {
             ]}
           />
 
-          {isEditing && existingEvent?.status === 'PUBLISHED' && (
+          {isEditing && existingEvent?.status === 'PUBLISHED' && !publishedEventTitle && (
             <section aria-label="Published event status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
               <div>
                 <p className="text-sm font-bold text-emerald-900">Published event</p>
@@ -675,15 +681,22 @@ export default function CreateEvent() {
 
           {error && <p role="alert" className="mb-5 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
           {completed ? (
-            <section role="status" className="max-w-3xl rounded-2xl border border-emerald-200 bg-white p-8 shadow-sm">
-              <h2 className="text-xl font-black !text-emerald-800">
-                {isEditing ? 'Event changes saved' : existingEvent?.status === 'PUBLISHED' ? 'Event published' : 'Event saved'}
-              </h2>
-              <p className="mt-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm !text-emerald-800">{notice}</p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button type="button" variant="secondary" onClick={() => setCompleted(false)}>Continue editing</Button>
-              </div>
-            </section>
+            <div className="max-w-3xl">
+              {publishedEventTitle ? (
+                <PublishedEventNotice eventTitle={publishedEventTitle} />
+              ) : (
+                <section role="status" className="mb-5 rounded-2xl border border-emerald-200 bg-white p-8 shadow-sm">
+                  <h2 className="text-xl font-black !text-emerald-800">
+                    {isEditing ? 'Event changes saved' : existingEvent?.status === 'PUBLISHED' ? 'Event published' : 'Event saved'}
+                  </h2>
+                  <p className="mt-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm !text-emerald-800">{notice}</p>
+                </section>
+              )}
+              <Button type="button" variant="secondary" onClick={() => {
+                setCompleted(false);
+                setPublishedEventTitle('');
+              }}>Continue editing</Button>
+            </div>
           ) : (
             <form
               ref={formRef}

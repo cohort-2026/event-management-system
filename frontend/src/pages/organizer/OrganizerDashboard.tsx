@@ -11,6 +11,7 @@ import StatCard from '@/components/app/StatCard';
 import Badge from '@/components/legacy/Badge';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
+import PublishedEventNotice from '@/components/app/PublishedEventNotice';
 import { cancelEvent, completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
 import { getOrganizerProfile } from '@/services/organizerService';
@@ -209,6 +210,7 @@ export default function OrganizerDashboard() {
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [publishedEventTitle, setPublishedEventTitle] = useState('');
   const [completedReportEventId, setCompletedReportEventId] = useState<string | null>(null);
   const [standRequests, setStandRequests] = useState<VendorApplication[]>([]);
   const [standRequestsLoading, setStandRequestsLoading] = useState(true);
@@ -337,11 +339,13 @@ export default function OrganizerDashboard() {
   const publish = async (eventId: string) => {
     setError('');
     setNotice('');
+    setPublishedEventTitle('');
     setCompletedReportEventId(null);
     setSubmittingId(eventId);
     try {
       const response = await publishEvent(eventId);
       setNotice(response.data.message ?? 'Event published.');
+      setPublishedEventTitle(response.data.data.title);
       await refreshEvents();
     } catch (publishError) {
       setError(axios.isAxiosError(publishError)
@@ -361,6 +365,7 @@ export default function OrganizerDashboard() {
 
     setError('');
     setNotice('');
+    setPublishedEventTitle('');
     setCompletedReportEventId(null);
     setCancellingId(event.id);
     try {
@@ -381,6 +386,7 @@ export default function OrganizerDashboard() {
   const complete = async (event: Event) => {
     setError('');
     setNotice('');
+    setPublishedEventTitle('');
     setCompletedReportEventId(null);
     setCompletingId(event.id);
     try {
@@ -491,7 +497,9 @@ export default function OrganizerDashboard() {
               <Button variant="secondary" size="sm" onClick={retryLoad}>Try again</Button>
             </div>
           )}
-          {notice && (
+          {publishedEventTitle ? (
+            <PublishedEventNotice eventTitle={publishedEventTitle} />
+          ) : notice && (
             <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm !text-emerald-800">
               <span>{notice}</span>
               {completedReportEventId && (

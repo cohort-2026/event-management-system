@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/primitives/input";
 import { Label } from "@/components/ui/label";
-import { CalendarDays, Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import axios from "axios";
 import { isValidEmailAddress } from "@/utils/formValidation";
 import { getReturnPath } from "@/lib/returnPath";
@@ -112,7 +112,7 @@ export default function Login() {
       <aside className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-rose-600 via-red-500 to-orange-500 p-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden="true" className="absolute inset-0 opacity-80 [background-image:radial-gradient(circle_at_82%_16%,rgba(255,255,255,.32)_0_10%,transparent_10.2%),radial-gradient(circle_at_14%_82%,rgba(255,183,117,.9)_0_19%,transparent_19.2%),radial-gradient(ellipse_at_58%_116%,rgba(150,47,24,.75)_0_28%,transparent_28.2%)]" />
         <Link to="/" className="relative flex items-center gap-2.5 !text-white" aria-label="EventMS home">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-white/20"><CalendarDays aria-hidden="true" className="size-4" /></span>
+          <img src="/eventms-logo.png" alt="" className="size-10 rounded-lg object-contain" />
           <span className="text-sm font-extrabold tracking-tight">EventMS</span>
         </Link>
         <div className="relative max-w-md pb-8">
@@ -127,10 +127,10 @@ export default function Login() {
         <p className="relative text-xs text-white/65">© {new Date().getFullYear()} EventMS</p>
       </aside>
 
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-[360px]">
+      <section className="flex min-h-screen items-center justify-center bg-neutral-50 px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[400px] rounded-2xl border border-neutral-200 bg-white p-5 shadow-lg sm:p-7">
           <Link to="/" className="mb-8 flex items-center justify-center gap-2 lg:hidden" aria-label="EventMS home">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white"><CalendarDays aria-hidden="true" className="size-4" /></span>
+            <img src="/eventms-logo.png" alt="" className="size-10 rounded-lg object-contain" />
             <span className="text-sm font-extrabold text-neutral-950">EventMS</span>
           </Link>
           <h1 className="text-2xl font-extrabold tracking-tight text-neutral-950">Welcome back</h1>
@@ -168,7 +168,7 @@ export default function Login() {
                   <input id="keep-signed-in" type="checkbox" className="size-3 accent-rose-600" />
                   Keep me signed in
                 </label>
-                <Link to="/forgot-password" className="text-xs font-semibold !text-rose-600 hover:underline">Forgot password?</Link>
+                <Link to="/forgot-password" className="text-xs font-semibold !text-orange-700 hover:!text-orange-800 hover:underline">Forgot password?</Link>
               </div>
             </div>
             <Button type="submit" size="lg" disabled={loading} className="h-10 w-full !bg-neutral-950 px-4 text-sm font-semibold !text-white shadow-none hover:!bg-neutral-800">
@@ -176,7 +176,7 @@ export default function Login() {
               {loading ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}
             </Button>
           </form>
-          <p className="mt-5 text-center text-xs text-neutral-600">New here? <Link to="/register" className="font-semibold !text-rose-600 hover:underline">Create an account</Link></p>
+          <p className="mt-5 text-center text-xs text-neutral-600">New here? <Link to="/register" className="font-semibold !text-orange-700 hover:!text-orange-800 hover:underline">Register</Link></p>
         </div>
       </section>
     </main>

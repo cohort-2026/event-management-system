@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import type { UserRole } from "@/types/user";
 
@@ -32,8 +32,10 @@ const publicLinks = [
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const showPublicLogo = ["/landing", "/upcoming", "/for/attendees", "/for/organisers", "/for/vendors"].includes(pathname);
 
   const links = user ? (roleLinks[user.role] ?? []) : publicLinks;
   const handleLogout = async () => {
@@ -50,21 +52,25 @@ export default function Navbar() {
           className="flex items-center gap-2.5 shrink-0 !text-neutral-950 dark:!text-white"
           onClick={() => setOpen(false)}
         >
-          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-sm">
-            <svg
-              className="w-4.5 h-4.5 text-white"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-              />
-            </svg>
-          </span>
+          {showPublicLogo ? (
+            <img src="/eventms-connection-logo.png" alt="" className="h-10 w-10 rounded-lg object-contain" />
+          ) : (
+            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-sm">
+              <svg
+                className="w-4.5 h-4.5 text-white"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.5}
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                />
+              </svg>
+            </span>
+          )}
           <span className="font-extrabold text-neutral-900 text-lg tracking-tight dark:!text-white">
             EventMS
           </span>
