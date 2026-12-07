@@ -5,6 +5,7 @@ import {
   checkInTicketForOrganizer,
   isValidQrPayload,
 } from '../services/ticketCheckInService';
+import { isUuid } from '../middleware/requestValidation';
 import type { TicketCheckInResult } from '../services/ticketCheckInService';
 
 const getPagination = (req: Request) => {
@@ -15,11 +16,23 @@ const getPagination = (req: Request) => {
 
 const checkInResponse = (result: TicketCheckInResult, res: Response): void => {
   if (result.kind === 'not_found') {
-    res.status(404).json({ success: false, message: 'Ticket not found for an event you organize' });
+    res.status(404).json({
+      success: false,
+      status: 'invalid',
+      message: 'Ticket not found for an event you organize',
+    });
     return;
   }
   if (result.kind === 'already_used') {
-    res.status(409).json({ success: false, message: 'This ticket has already been checked in' });
+    res.status(409).json({
+      success: false,
+      status: 'already_checked_in',
+      attendee: result.ticket.attendee,
+      ticketType: result.ticket.ticketType,
+      checkedInAt: result.ticket.checkedInAt,
+      data: result.ticket,
+      message: 'This ticket has already been checked in',
+    });
     return;
   }
   if (result.kind === 'invalid_ticket') {
@@ -41,11 +54,25 @@ const checkInResponse = (result: TicketCheckInResult, res: Response): void => {
     res.status(409).json({ success: false, message: 'Ticket check-in opens 30 minutes before the published event start time and closes when the event ends' });
     return;
   }
-  res.json({
+  res.status(201).json({
     success: true,
+    status: 'success',
+    attendee: result.ticket.attendee,
+    ticketType: result.ticket.ticketType,
+    checkedInAt: result.ticket.checkedInAt,
     message: 'Ticket checked in.',
     data: result.ticket,
   });
+};
+
+const getCheckInEventId = (req: Request, res: Response): string | undefined | null => {
+  const eventId = req.query.eventId;
+  if (eventId === undefined) return undefined;
+  if (typeof eventId !== 'string' || !isUuid(eventId)) {
+    res.status(400).json({ success: false, message: 'A valid event ID is required' });
+    return null;
+  }
+  return eventId;
 };
 
 export const listMyTickets = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -238,8 +265,10 @@ export const checkInTicket = async (req: Request, res: Response, next: NextFunct
       res.status(400).json({ success: false, message: 'A valid ticket ID is required' });
       return;
     }
+    const eventId = getCheckInEventId(req, res);
+    if (eventId === null) return;
     checkInResponse(
-      await checkInTicketForOrganizer({ ticketId: id }, req.user!.id),
+      await checkInTicketForOrganizer({ ticketId: id }, req.user!.id, eventId),
       res,
     );
   } catch (error) {
@@ -250,11 +279,11 @@ export const checkInTicket = async (req: Request, res: Response, next: NextFunct
 export const scanTicketQr = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const body = req.body as Record<string, unknown>;
   const keys = Object.keys(body);
+  const qrPayload = typeof body.qrPayload === 'string' ? body.qrPayload.trim() : '';
   if (
     keys.length !== 1 ||
     keys[0] !== 'qrPayload' ||
-    typeof body.qrPayload !== 'string' ||
-    !isValidQrPayload(body.qrPayload)
+    !isValidQrPayload(qrPayload)
   ) {
     res.status(400).json({
       success: false,
@@ -265,8 +294,10 @@ export const scanTicketQr = async (req: Request, res: Response, next: NextFuncti
   }
 
   try {
+    const eventId = getCheckInEventId(req, res);
+    if (eventId === null) return;
     checkInResponse(
-      await checkInTicketForOrganizer({ qrPayload: body.qrPayload }, req.user!.id),
+      await checkInTicketForOrganizer({ qrPayload }, req.user!.id, eventId),
       res,
     );
   } catch (error) {

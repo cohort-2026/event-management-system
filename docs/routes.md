@@ -34,7 +34,7 @@ HTTP 404 for unknown client routes. Unknown backend API routes return JSON 404.
 | `/register` | `pages/auth/Register.tsx` | |
 | `/forgot-password` | `pages/auth/ForgotPassword.tsx` | |
 | `/events` | `pages/events/EventList.tsx` | Browse & search published events |
-| `/events/:id` | `pages/events/EventDetail.tsx` | View event details; book from here |
+| `/events/:id` | `pages/events/EventDetail.tsx` | Public guest details and ticket information; attendee sign-in is required to book |
 
 ---
 
@@ -47,12 +47,18 @@ Required role: `ORGANIZER`
 | `/organizer` | `pages/organizer/OrganizerDashboard.tsx` | Overview of own events |
 | `/organizer/notifications` | `pages/organizer/OrganizerDashboard.tsx` | In-app inbox and current organization activity |
 | `/organizer/events/new` | `pages/organizer/CreateEvent.tsx` | Create event details and ticket tiers; save a draft or submit for approval |
+| `/organizer/events/:id` | `pages/organizer/OrganizerEventHub.tsx` | Event overview, guest list, stand requests, and final report |
 | `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Edit an existing draft or published event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
-| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
+| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Scan QR tickets or find attendees by search; successful and duplicate check-ins show full-screen color-coded results and reset for the next scan |
 | `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Reports including links to completed events |
 | `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Final report for an organizer's completed event |
+| `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | Redirects to the guest list in the event hub |
+| `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Redirects to stand requests in the event hub |
+| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
+| `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Organizer-wide reports |
+| `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Redirects to the final report in the event hub |
 
 Final reports are generated from current data when opened, not stored as fixed
 snapshots. Published events are completed after their end time by the server
@@ -97,6 +103,21 @@ The organizer inbox records profile decisions, vendor applications, invoice
 payments, bookings, and capacity updates. Notifications are recipient-scoped,
 can be marked read individually or all at once, and are paginated. The unread
 count refreshes every 30 seconds.
+
+---
+
+## Attendee Routes
+
+Required role: `ATTENDEE`
+
+| Path | Page file | Notes |
+|---|---|---|
+| `/attendee/events` | `pages/events/EventList.tsx` | Browse published events from the attendee dashboard |
+| `/attendee/events/:id` | `pages/events/EventDetail.tsx` | Attendee event view with booking, waitlist, and personal booking status |
+
+The public and attendee event detail routes share event data, but render separate
+views. Guest pages do not expose online meeting details or personal booking data;
+attendees can view their booking and attendee-only event information.
 
 ---
 

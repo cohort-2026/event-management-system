@@ -6,6 +6,7 @@ import EventArtwork from '@/components/attendee/EventArtwork';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import { cancelBooking, getMyBookings } from '@/services/bookingService';
+import StatusBadge from '@/components/ui/StatusBadge';
 import type { Booking } from '@/types/booking';
 
 type BookingTab = 'upcoming' | 'waitlist' | 'past' | 'cancelled';
@@ -173,7 +174,7 @@ export default function AttendeeBookings() {
                   <BookingDate date={new Date(booking.event.startTime)} />
                   <EventArtwork title="" category={booking.event.category} bannerImageUrl={booking.event.bannerImageUrl} className="h-14 w-16 shrink-0 rounded-lg" />
                   <div className="min-w-[180px] flex-1">
-                    <Link to={`/events/${booking.eventId}`} className="block truncate text-sm font-bold text-neutral-950 hover:text-rose-700">
+                    <Link to={`/attendee/events/${booking.eventId}`} className="block truncate text-sm font-bold text-neutral-950 hover:text-rose-700">
                       {booking.event.title}
                     </Link>
                     <p className="mt-0.5 truncate text-xs text-neutral-500">
@@ -406,13 +407,12 @@ function BookingStatusBadge({ status, paymentStatus }: Pick<Booking, 'status' | 
         : status === 'CONFIRMED'
           ? 'Confirmed'
           : 'Pending';
-  const style = status === 'CANCELLED' || paymentStatus === 'FAILED'
-    ? 'bg-neutral-100 text-neutral-600'
-    : paymentStatus === 'PENDING'
-      ? 'bg-amber-100 text-amber-800'
-      : 'bg-emerald-100 text-emerald-800';
+  const badgeStatus = status === 'CANCELLED' ? status : paymentStatus === 'PENDING' || paymentStatus === 'FAILED'
+    ? paymentStatus
+    : status;
+  const context = badgeStatus === 'PENDING' || badgeStatus === 'FAILED' ? 'payment' : 'booking';
 
-  return <span className={`rounded-full px-3 py-1 text-xs font-semibold ${style}`}>{label}</span>;
+  return <StatusBadge status={badgeStatus} context={context} label={label} />;
 }
 
 function BookingDate({ date }: { date: Date }) {

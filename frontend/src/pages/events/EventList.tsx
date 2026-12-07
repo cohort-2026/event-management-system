@@ -6,7 +6,8 @@ import EventCard from '@/components/app/EventCard';
 import Input from '@/components/legacy/Input';
 import Spinner from '@/components/legacy/Spinner';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import NotificationBell from '@/components/layout/NotificationBell';
 import { useAuth } from '@/context/useAuth';
@@ -104,16 +105,20 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
   const content = (
     <>
       {user?.role !== 'VENDOR' && (
-        <div className="mb-8 rounded-2xl border border-rose-100 bg-gradient-to-r from-rose-100 via-orange-50 to-amber-100 p-5 sm:p-7">
-          <h1 className="mt-4 text-3xl font-bold text-neutral-900">{standsOnly ? 'Events with available vendor stands' : upcomingOnly ? 'Upcoming Events' : 'Published Events'}</h1>
-          <p className="mt-1 text-neutral-500">{standsOnly ? 'Browse published events with open vendor stands.' : upcomingOnly ? 'Browse published events that are still upcoming or in progress.' : 'Browse approved events and event details.'}</p>
+        <div className="relative isolate mb-8 overflow-hidden rounded-2xl bg-[#0c0a09] p-6 text-white sm:p-8">
+          <div aria-hidden="true" className="absolute -right-8 -top-20 z-0 size-64 rotate-12 border-[24px] border-[#e11d48]/35" />
+          <div className="relative z-10">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#fb7185]">Find your next moment</p>
+            <h1 className="font-heading mt-3 max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl">{standsOnly ? 'Events with available vendor stands' : upcomingOnly ? 'Upcoming events' : 'Published events'}</h1>
+            <p className="mt-2 max-w-2xl text-sm text-stone-300 sm:text-base">{standsOnly ? 'Browse published events with open vendor stands.' : upcomingOnly ? 'Browse published events that are still upcoming or in progress.' : 'Browse approved events and event details.'}</p>
+          </div>
         </div>
       )}
 
-      <section aria-label="Search and filter events" className="mb-5 rounded-2xl border border-rose-100 bg-white p-4 shadow-sm sm:p-5">
+      <section aria-label="Search and filter events" className="mb-5 rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_8px_30px_rgba(12,10,9,.05)] sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="vendor-find-event-heading text-sm font-bold text-neutral-900">Events</h2>
+            <h2 className="vendor-find-event-heading font-heading text-sm font-bold text-[#0c0a09]">Events</h2>
             <p className="text-xs text-neutral-500">Search and narrow the list</p>
           </div>
           <button type="button" onClick={clearFilters} className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">Clear filters</button>
@@ -184,7 +189,7 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
             </label>
           </div>
           {filtered.length > 0 ? (
-            <div className="card-grid">{filtered.map(event => <EventCard key={event.id} event={event} vendorView={user?.role === 'VENDOR' || standsOnly} vendorApproved={user?.vendorProfileStatus === 'APPROVED'} vendorPublicView={standsOnly} fromUpcoming={upcomingOnly} fromAttendees={fromAttendeeLanding} />)}</div>
+            <div className="card-grid">{filtered.map(event => <EventCard key={event.id} event={event} vendorView={user?.role === 'VENDOR' || standsOnly} vendorApproved={user?.vendorProfileStatus === 'APPROVED'} vendorPublicView={standsOnly} fromUpcoming={upcomingOnly} fromAttendees={fromAttendeeLanding} attendeeDashboard={pathname === '/attendee/events'} />)}</div>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <p className="font-medium text-neutral-700">{standsOnly ? 'No events with available stands found' : upcomingOnly ? 'No upcoming events found' : 'No approved events found'}</p>
@@ -204,16 +209,10 @@ export default function EventList({ upcomingOnly = false }: { upcomingOnly?: boo
           <div className="flex min-h-screen">
             <VendorSidebar />
             <div className="min-w-0 flex-1">
-              <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-                <div className="flex min-w-0 items-center gap-2">
-                  <VendorMenuButton />
-                  <span className="vendor-find-events-title truncate text-[12px] font-extrabold text-[#333]">Find events</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <VendorSearchField />
-                  <NotificationBell appearance="header" />
-                </div>
-              </header>
+              <DashboardNavbar
+                title={<span className="vendor-find-events-title truncate text-[12px] font-extrabold text-[#333]">Find events</span>}
+                actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+              />
               <main className="px-4 pb-6 pt-5 sm:px-6 lg:px-8">{content}</main>
             </div>
           </div>

@@ -102,7 +102,7 @@ export default function AttendeeTickets() {
         <section className="rounded-xl border border-dashed border-neutral-300 bg-white py-14 text-center">
           <p className="font-semibold text-neutral-800">{tickets.length ? 'No available tickets on this page' : 'No tickets yet'}</p>
           <p className="mt-1 text-sm text-neutral-500">Confirmed tickets for your events will appear here.</p>
-          <Link to="/events" className="mt-4 inline-block text-sm font-semibold text-rose-700 hover:text-rose-800">Explore events</Link>
+          <Link to="/attendee/events" className="mt-4 inline-block text-sm font-semibold text-rose-700 hover:text-rose-800">Explore events</Link>
         </section>
       )}
     </AttendeeLayout>
@@ -117,7 +117,7 @@ function isDisplayableTicket(ticket: Ticket) {
 }
 
 function TicketStatus({ status }: { status: Ticket['status'] }) {
-  const style = status === 'USED' ? 'bg-violet-100 text-violet-800' : status === 'CANCELLED' ? 'bg-neutral-100 text-neutral-600' : 'bg-emerald-50 text-emerald-700';
+  const style = status === 'USED' ? 'bg-emerald-100 text-emerald-800' : status === 'CANCELLED' ? 'bg-neutral-100 text-neutral-600' : 'bg-emerald-50 text-emerald-700';
   const label = status === 'USED' ? 'Checked in' : status === 'CANCELLED' ? 'Cancelled' : 'Active';
   return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${style}`}>{label}</span>;
 }

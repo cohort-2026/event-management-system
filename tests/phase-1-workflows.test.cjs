@@ -265,6 +265,15 @@ test('ticket access, QR check-in and attendance routes enforce ownership and boo
   assert.match(ticketCheckInService, /PaymentStatus\.NOT_REQUIRED/);
   assert.match(ticketCheckInService, /PaymentStatus\.PAID/);
   assert.match(ticketCheckInService, /TicketStatus\.ACTIVE/);
+  assert.match(ticketCheckInService, /checkedInById:\s*organizerId/);
+  assert.match(ticketCheckInService, /checkedInAt:\s*ticket\.checkedInAt/);
+  assert.match(ticketCheckInService, /"reference_number"\s*=\s*\$\{lookup\.qrPayload\}/);
+  assert.match(ticketController, /body\.qrPayload\.trim\(\)/);
+  assert.match(ticketController, /status:\s*'already_checked_in'/);
+  assert.match(ticketController, /status:\s*'invalid'/);
+  assert.match(ticketController, /getCheckInEventId\(req,\s*res\)/);
+  assert.match(ticketCheckInService, /identity\.eventId !== expectedEventId/);
+  assert.match(ticketController, /res\.status\(201\)\.json/);
   assert.match(eventRoutes, /router\.get\('\/:id\/attendance',\s*requireAuth,\s*requireRole\('ORGANIZER'\),\s*requireApprovedOrganizerProfile,\s*getEventAttendance\)/);
   assert.match(eventController, /totalConfirmedTickets[\s\S]*totalCheckedInTickets[\s\S]*totalNotYetCheckedInTickets/);
   assert.match(eventController, /payment:\s*\{\s*is:\s*\{\s*status:\s*PaymentStatus\.PAID\s*\}\s*\}/);
@@ -272,13 +281,22 @@ test('ticket access, QR check-in and attendance routes enforce ownership and boo
 
 test('organizer QR scanner delegates validation and check-in to the backend', () => {
   assert.match(frontendTicketService, /api\.post[\s\S]*'\/tickets\/scan',[\s\S]*qrPayload/);
-  assert.match(organizerCheckInPage, /scanTicketQr\(decodedText\)/);
+  assert.match(organizerCheckInPage, /scanTicketQr\(decodedText\.trim\(\),\s*id\)/);
+  assert.match(organizerCheckInPage, /title:\s*'Invalid code or ticket'/);
+  assert.match(organizerCheckInPage, /status === 409 && message\.includes\('event'\)[\s\S]*kind: 'invalid'/);
   assert.doesNotMatch(organizerCheckInPage, /registration\.ticket\?\.referenceNumber\.toLowerCase\(\)\s*===/);
-  assert.match(organizerCheckInPage, /checkInTicket\(ticket\.id\)/);
+  assert.match(organizerCheckInPage, /checkInTicket\(ticket\.id,\s*id\)/);
   assert.match(organizerCheckInPage, /getEventAttendance/);
   assert.match(frontendEventService, /\/attendance/);
-  assert.match(organizerCheckInPage, /Check-in successful/);
+  assert.match(organizerCheckInPage, /title:\s*'Checked in'/);
   assert.match(organizerCheckInPage, /Already checked in/);
+  assert.match(organizerCheckInPage, /bg-emerald-600/);
+  assert.match(organizerCheckInPage, /bg-rose-600/);
+  assert.match(organizerCheckInPage, /if \(status === 400\) \{\s*return \{ kind: 'invalid'/);
+  assert.match(organizerCheckInPage, /feedback\.title\}/);
+  assert.match(organizerCheckInPage, /text-4xl font-black leading-tight text-white/);
+  assert.doesNotMatch(organizerCheckInPage, /window\.setTimeout/);
+  assert.match(organizerCheckInPage, /Tap to scan next/);
   assert.match(organizerCheckInPage, /ticketsFor\(selected\)\.map/);
 });
 

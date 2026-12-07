@@ -2,12 +2,13 @@ import { useState, type InputHTMLAttributes } from 'react';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  labelClassName?: string;
   error?: string;
   helperText?: string;
   showPasswordToggle?: boolean;
 }
 
-export default function Input({ label, error, helperText, showPasswordToggle = false, id, className = '', type, ...props }: InputProps) {
+export default function Input({ label, labelClassName = '', error, helperText, showPasswordToggle = false, id, className = '', type, ...props }: InputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const inputId = id ?? label?.toLowerCase().replace(/\s+/g, '-');
   const isPassword = type === 'password';
@@ -20,7 +21,7 @@ export default function Input({ label, error, helperText, showPasswordToggle = f
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-neutral-700">
+        <label htmlFor={inputId} className={`text-sm font-medium text-neutral-700 ${labelClassName}`}>
           {label}
         </label>
       )}

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import Button from '@/components/legacy/Button';
@@ -189,33 +190,27 @@ export default function ApplyForStand() {
           <VendorSidebar />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between gap-2 border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-1">
-              <VendorMenuButton />
-              <nav className="flex min-w-0 items-center gap-1 text-[8px] font-semibold" aria-label="Breadcrumb">
+            <DashboardNavbar
+              title={<nav className="flex min-w-0 items-center gap-1 text-xs font-semibold" aria-label="Breadcrumb">
                 <Link to="/vendor/events" className="shrink-0 text-[#777] hover:text-[#171717]">Find events</Link>
                 <span className="text-[#aaa]">/</span>
                 <span className="truncate text-[#777]">{event?.title ?? 'Event'}</span>
                 <span className="text-[#aaa]">/</span>
                 <span className="shrink-0 text-[#222]">Apply</span>
-              </nav>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <VendorSearchField />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+              </nav>}
+              actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-6 sm:px-6 lg:px-8">
               {loading ? (
-                <p role="status" className="py-10 text-center text-[9px] text-neutral-500">Loading event and business profile…</p>
+                <p role="status" className="py-10 text-center text-xs text-neutral-500">Loading event and business profile…</p>
               ) : error && !event ? (
-                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-[9px] font-medium text-rose-700">{error}</p>
+                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</p>
               ) : !profile?.businessName ? (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                  <h2 className="text-[10px] font-bold text-neutral-900">Complete your business profile first</h2>
-                  <p className="mt-1 text-[8px] text-neutral-700">Your saved business details are included with the stand request.</p>
-                  <Link to="/vendor/profile" className="mt-2 inline-flex text-[8px] font-semibold text-brand-700 hover:text-brand-900">Open business profile</Link>
+                  <h2 className="text-xs font-bold text-neutral-900">Complete your business profile first</h2>
+                  <p className="mt-1 text-xs text-neutral-700">Your saved business details are included with the stand request.</p>
+                  <Link to="/vendor/profile" className="mt-2 inline-flex text-xs font-semibold text-brand-700 hover:text-brand-900">Open business profile</Link>
                 </div>
               ) : event && (
                 <>
@@ -288,11 +283,11 @@ export default function ApplyForStand() {
                         <h3 className="text-sm font-semibold text-amber-950">
                           You already have a {activeApplication.status.toLowerCase().replace('_', ' ')} application for this event.
                         </h3>
-                        {activeApplication.assignedStand && <p className="mt-1 text-[8px] text-amber-900">Assigned stand: {activeApplication.assignedStand}</p>}
-                        <Link to="/vendor/applications" className="mt-1 inline-flex text-[8px] font-semibold text-brand-700 underline">View your applications</Link>
+                        {activeApplication.assignedStand && <p className="mt-1 text-xs text-amber-900">Assigned stand: {activeApplication.assignedStand}</p>}
+                        <Link to="/vendor/applications" className="mt-1 inline-flex text-xs font-semibold text-brand-700 underline">View your applications</Link>
                       </div>
                     ) : !registrationOpen ? (
-                      <div className="rounded-md border border-neutral-200 bg-neutral-50 p-2 text-[9px] text-neutral-700">
+                      <div className="rounded-md border border-neutral-200 bg-neutral-50 p-2 text-xs text-neutral-700">
                         {registrationOpensAt && now < registrationOpensAt
                           ? `Applications open ${registrationOpensAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}.`
                           : `Applications closed ${registrationClosesAt?.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) ?? 'for this event'}.`}
@@ -304,10 +299,10 @@ export default function ApplyForStand() {
                     ) : (
                       <form onSubmit={submitApplication} className="space-y-6">
                         {rejectedApplication && (
-                          <div className="rounded-md border border-rose-200 bg-rose-50 p-2 text-[8px] text-rose-800">
+                          <div className="rounded-md border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800">
                             <h3 className="font-semibold">Update your rejected application</h3>
                             {rejectedApplication.rejectionReason && <p className="mt-1 whitespace-pre-line">{rejectedApplication.rejectionReason}</p>}
-                            <p className="mt-1 text-[7px]">Your previous request is preserved. Submitting creates a new application.</p>
+                            <p className="mt-1 text-xs">Your previous request is preserved. Submitting creates a new application.</p>
                           </div>
                         )}
 
@@ -333,7 +328,7 @@ export default function ApplyForStand() {
                                     className="sr-only"
                                   />
                                   <span className="min-w-0">
-                                    <span className="block truncate text-[8px] font-bold leading-[10px] text-neutral-900">{option.type} · {option.size}</span>
+                                    <span className="block truncate text-xs font-bold leading-[10px] text-neutral-900">{option.type} · {option.size}</span>
                                     <span className="mt-1 block text-xs text-neutral-500">
                                       {area} m² · {formatRate(ratePerSquareMetre)}/m² · {findStaffPassAllocation(staffPassAllocationRules, option.type, area) ?? 'Allocation unavailable'} staff passes
                                     </span>
@@ -347,8 +342,8 @@ export default function ApplyForStand() {
                             {customSize && (
                               <label className="flex min-h-14 items-center justify-between gap-1.5 rounded-md border border-rose-600 px-2 py-2 ring-1 ring-rose-600 sm:col-span-2">
                                 <span>
-                                  <span className="block text-[8px] font-bold text-neutral-900">Previous request · {requestedStandType}</span>
-                                  <span className="block text-[7px] text-neutral-500">Revise this size or choose a preset.</span>
+                                  <span className="block text-xs font-bold text-neutral-900">Previous request · {requestedStandType}</span>
+                                  <span className="block text-xs text-neutral-500">Revise this size or choose a preset.</span>
                                 </span>
                                 <span className="h-3 w-3 shrink-0 rounded-full border-[3px] border-rose-600" />
                               </label>
@@ -356,11 +351,11 @@ export default function ApplyForStand() {
                           </div>
                           {customSize && (
                             <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
-                              <label className="text-[8px] font-semibold text-neutral-700">
+                              <label className="text-xs font-semibold text-neutral-700">
                                 Stand type
                                 <input value={requestedStandType} onChange={formEvent => setRequestedStandType(formEvent.target.value)} required minLength={2} maxLength={80} className={inputClassName} />
                               </label>
-                              <label className="text-[8px] font-semibold text-neutral-700">
+                              <label className="text-xs font-semibold text-neutral-700">
                                 Size (width × depth, metres)
                                 <input value={requestedStandSize} onChange={formEvent => setRequestedStandSize(formEvent.target.value)} required minLength={2} maxLength={80} className={inputClassName} />
                               </label>
@@ -369,7 +364,7 @@ export default function ApplyForStand() {
                         </fieldset>
 
                         <fieldset>
-                          <legend className="mb-1 text-[8px] font-bold leading-[10px] text-neutral-800">Add-on</legend>
+                          <legend className="mb-1 text-xs font-bold leading-[10px] text-neutral-800">Add-on</legend>
                           <div className="grid gap-1.5 sm:grid-cols-2">
                             <button
                               type="button"
@@ -382,8 +377,8 @@ export default function ApplyForStand() {
                               }`}
                             >
                               <span className="min-w-0">
-                                <span className="block truncate text-[8px] font-bold leading-[10px] text-neutral-900">Tables and chairs</span>
-                                <span className="mt-0.5 block truncate text-[7px] leading-[9px] text-neutral-500">
+                                <span className="block truncate text-xs font-bold leading-[10px] text-neutral-900">Tables and chairs</span>
+                                <span className="mt-0.5 block truncate text-xs leading-[9px] text-neutral-500">
                                   20 chairs · 4 tables · R2,000
                                 </span>
                               </span>
@@ -402,8 +397,8 @@ export default function ApplyForStand() {
                               }`}
                             >
                               <span className="min-w-0">
-                                <span className="block truncate text-[8px] font-bold leading-[10px] text-neutral-900">Extension cord</span>
-                                <span className="mt-0.5 block truncate text-[7px] leading-[9px] text-neutral-500">
+                                <span className="block truncate text-xs font-bold leading-[10px] text-neutral-900">Extension cord</span>
+                                <span className="mt-0.5 block truncate text-xs leading-[9px] text-neutral-500">
                                   10 m · R100
                                 </span>
                               </span>
@@ -414,7 +409,7 @@ export default function ApplyForStand() {
                           </div>
                         </fieldset>
 
-                        <label className="block text-[8px] font-bold leading-[10px] text-neutral-800">
+                        <label className="block text-xs font-bold leading-[10px] text-neutral-800">
                           What will you sell or show?
                           <textarea
                             required
@@ -429,7 +424,7 @@ export default function ApplyForStand() {
                         </label>
 
                         <div className="grid gap-1.5 sm:grid-cols-2">
-                          <label className="block text-[8px] font-bold leading-[10px] text-neutral-800">
+                          <label className="block text-xs font-bold leading-[10px] text-neutral-800">
                             Power needed
                             <select value={powerNeeded} onChange={formEvent => setPowerNeeded(formEvent.target.value)} className={inputClassName}>
                               <option value="">Select an option</option>
@@ -437,7 +432,7 @@ export default function ApplyForStand() {
                               <option value="No">No</option>
                             </select>
                           </label>
-                          <label className="block text-[8px] font-bold leading-[10px] text-neutral-800">
+                          <label className="block text-xs font-bold leading-[10px] text-neutral-800">
                             Handling food?
                             <select value={foodHandling} onChange={formEvent => setFoodHandling(formEvent.target.value)} className={inputClassName}>
                               <option value="">Select an option</option>
@@ -448,9 +443,9 @@ export default function ApplyForStand() {
                         </div>
 
                         <details className="rounded-md border border-neutral-200 px-2 py-1">
-                          <summary className="cursor-pointer text-[7px] font-semibold text-neutral-600">Staff passes and additional information (optional)</summary>
+                          <summary className="cursor-pointer text-xs font-semibold text-neutral-600">Staff passes and additional information (optional)</summary>
                           <div className="space-y-2 pt-2">
-                            <label className="block text-[8px] font-bold text-neutral-800">
+                            <label className="block text-xs font-bold text-neutral-800">
                               Other information
                               <textarea
                                 maxLength={2000}
@@ -464,8 +459,8 @@ export default function ApplyForStand() {
                             <section className="space-y-1.5 border-t border-neutral-100 pt-2">
                               <div className="flex items-center justify-between gap-2">
                                 <div>
-                                  <h3 className="text-[8px] font-bold text-neutral-900">Staff passes</h3>
-                                  <p className="text-[7px] text-neutral-500">
+                                  <h3 className="text-xs font-bold text-neutral-900">Staff passes</h3>
+                                  <p className="text-xs text-neutral-500">
                                     {allocatedStaffPasses === null
                                       ? 'Staff-pass allocation is unavailable.'
                                       : `Add up to ${allocatedStaffPasses} staff members for this stand.`}
@@ -476,15 +471,15 @@ export default function ApplyForStand() {
                                 </Button>
                               </div>
                               {allocatedStaffPasses !== null && staffMembers.length >= allocatedStaffPasses && (
-                                <p className="text-[7px] text-amber-700">All {allocatedStaffPasses} staff passes for this stand are in use.</p>
+                                <p className="text-xs text-amber-700">All {allocatedStaffPasses} staff passes for this stand are in use.</p>
                               )}
                               {staffMembers.map((member, index) => (
                                 <div key={index} className="grid gap-1.5 rounded-md border border-neutral-200 p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                                  <label className="block text-[8px] font-semibold text-neutral-700">
+                                  <label className="block text-xs font-semibold text-neutral-700">
                                     Name
                                     <input required minLength={2} maxLength={120} value={member.name} onChange={formEvent => setStaffMembers(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: formEvent.target.value } : item))} className={inputClassName} />
                                   </label>
-                                  <label className="block text-[8px] font-semibold text-neutral-700">
+                                  <label className="block text-xs font-semibold text-neutral-700">
                                     Email
                                     <input required type="email" maxLength={254} value={member.email} onChange={formEvent => setStaffMembers(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, email: formEvent.target.value } : item))} className={inputClassName} />
                                   </label>
@@ -501,15 +496,15 @@ export default function ApplyForStand() {
                           <div>
                             <p className="text-sm font-semibold text-white/70">Estimated stand fee</p>
                             <p className="mt-1 text-sm">{standArea.toLocaleString()} m² × {formatRate(ratePerSquareMetre)} per m²</p>
-                            {tablesAndChairsIncluded && <p className="mt-0.5 text-[7px] leading-[9px]">Tables and chairs · R2,000</p>}
-                            {extensionCordIncluded && <p className="mt-0.5 text-[7px] leading-[9px]">Extension cord · R100</p>}
-                            {taxAmount !== null && <p className="mt-0.5 text-[7px] leading-[9px]">Tax ({taxRate}%) · {formatCurrency(taxAmount)}</p>}
+                            {tablesAndChairsIncluded && <p className="mt-0.5 text-xs leading-[9px]">Tables and chairs · R2,000</p>}
+                            {extensionCordIncluded && <p className="mt-0.5 text-xs leading-[9px]">Extension cord · R100</p>}
+                            {taxAmount !== null && <p className="mt-0.5 text-xs leading-[9px]">Tax ({taxRate}%) · {formatCurrency(taxAmount)}</p>}
                           </div>
                           <p className="text-[16px] font-black leading-5">{quote === null ? 'Tax rate unavailable' : formatCurrency(quote)}</p>
                         </div>
 
-                        {error && <p role="alert" className="text-[8px] font-medium text-rose-700">{error}</p>}
-                        {message && <p role="status" className="text-[8px] font-medium text-emerald-700">{message} <Link to="/vendor/applications" className="underline">View my applications</Link></p>}
+                        {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
+                        {message && <p role="status" className="text-xs font-medium text-emerald-700">{message} <Link to="/vendor/applications" className="underline">View my applications</Link></p>}
                         <div className="flex justify-end gap-1.5">
                           <Link to="/vendor/events" className="vendor-button inline-flex min-h-11 items-center rounded-lg border border-neutral-200 px-5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50">Cancel</Link>
                           <Button type="submit" className="!min-h-11 !rounded-lg !px-5 !text-sm bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-700 hover:to-orange-600" loading={submitting} disabled={Boolean(message)}>

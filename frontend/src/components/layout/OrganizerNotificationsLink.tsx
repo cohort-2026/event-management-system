@@ -19,15 +19,13 @@ export default function OrganizerNotificationsLink({
       onClick={event => {
         if (disabled || (confirmNavigation && !confirmNavigation())) event.preventDefault();
       }}
-      className={`organizer-action-link relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+      className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
-      <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M18 8a6 6 0 0 0-12 0v5l-2 3h16l-2-3V8ZM10 19a2 2 0 0 0 4 0" />
       </svg>
       {(unreadCount > 0 || error) && (
-        <span aria-hidden="true" className="absolute right-0 top-0 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-          {error ? '!' : unreadCount > 99 ? '99+' : unreadCount}
-        </span>
+        <span aria-hidden="true" className="absolute -right-1 -top-1 h-4 w-4 rounded-full border border-white bg-rose-600" />
       )}
     </Link>
   );

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import { getNotifications, markAllNotificationsRead, markNotificationRead, type AppNotification } from '@/services/notificationService';
@@ -76,16 +77,10 @@ export default function VendorNotifications() {
         <div className="flex min-h-screen">
           <VendorSidebar />
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <VendorMenuButton />
-                <span className="vendor-notifications-page-title truncate text-[12px] font-bold text-[#333]">Notifications</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <VendorSearchField value={search} onChange={setSearch} />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+           <DashboardNavbar
+             title={<span className="vendor-notifications-page-title truncate text-[12px] font-bold text-[#333]">Notifications</span>}
+             actions={<><VendorSearchField value={search} onChange={setSearch} /><NotificationBell appearance="header" /></>}
+           />
 
             <main className="px-4 pb-8 pt-5 sm:px-6 lg:px-8">
               <div className="mb-5 flex flex-wrap items-center justify-end gap-3">
