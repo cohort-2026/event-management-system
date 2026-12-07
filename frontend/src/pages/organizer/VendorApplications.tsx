@@ -106,7 +106,7 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
   const [notice, setNotice] = useState('');
   const [approvalDialogOpen, setApprovalDialogOpen] = useState(false);
   const [showRejectReason, setShowRejectReason] = useState(false);
-  const [activeStatus, setActiveStatus] = useState<'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'INACTIVE'>('PENDING_REVIEW');
+  const [activeStatus, setActiveStatus] = useState<VendorApplication['status'] | 'INACTIVE'>('PENDING_REVIEW');
   const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null);
   const [allocationApplicationId, setAllocationApplicationId] = useState<string | null>(null);
   const [visibleStandCount, setVisibleStandCount] = useState(100);
@@ -116,11 +116,12 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
     { id: 'PENDING_REVIEW' as const, label: 'Pending', count: vendorDirectory.filter(application => application.status === 'PENDING_REVIEW' && application.vendor?.isActive !== false).length },
     { id: 'APPROVED' as const, label: 'Approved', count: vendorDirectory.filter(application => application.status === 'APPROVED' && application.vendor?.isActive !== false).length },
     { id: 'REJECTED' as const, label: 'Rejected', count: vendorDirectory.filter(application => application.status === 'REJECTED' && application.vendor?.isActive !== false).length },
+    { id: 'WITHDRAWN' as const, label: 'Withdrawn', count: vendorDirectory.filter(application => application.status === 'WITHDRAWN').length },
     { id: 'INACTIVE' as const, label: 'Inactive', count: vendorDirectory.filter(application => application.vendor?.isActive === false).length },
   ];
   const visibleApplications = activeStatus === 'INACTIVE'
     ? vendorDirectory.filter(application => application.vendor?.isActive === false)
-    : vendorDirectory.filter(application => application.status === activeStatus && application.vendor?.isActive !== false);
+    : vendorDirectory.filter(application => application.status === activeStatus && (activeStatus === 'WITHDRAWN' || application.vendor?.isActive !== false));
   const selectedApplication = visibleApplications.find(application => application.id === selectedApplicationId) ?? visibleApplications[0];
   const allocationApplication = applications.find(application => application.id === allocationApplicationId);
   const allocationEvent = allocationApplication
@@ -348,7 +349,7 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
                           <p className="mt-1 text-sm text-neutral-600">{application.vendor?.firstname} {application.vendor?.lastname}{application.vendor?.email && <> · <a className="text-brand-700 underline" href={`mailto:${application.vendor.email}`}>{application.vendor.email}</a></>}</p>
                         </div>
                       </div>
-                      <Badge variant={application.vendor?.isActive === false ? 'danger' : statusVariant[application.status]}>{application.vendor?.isActive === false ? 'Inactive' : application.status.replace('_', ' ')}</Badge>
+                      <Badge variant={application.vendor?.isActive === false && activeStatus !== 'WITHDRAWN' ? 'danger' : statusVariant[application.status]}>{application.vendor?.isActive === false && activeStatus !== 'WITHDRAWN' ? 'Inactive' : application.status.replace('_', ' ')}</Badge>
                     </div>
 
                     <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -419,10 +420,14 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
                       </div>
                     ) : (
                       <div className="mt-5 border-t border-neutral-100 pt-4 text-sm">
-                        <p className="text-neutral-600">
-                          Decision by {application.decidedBy ? `${application.decidedBy.firstname} ${application.decidedBy.lastname}` : 'organizer'}
-                          {application.decidedAt && ` on ${new Date(application.decidedAt).toLocaleString()}`}
-                        </p>
+                        {application.status === 'WITHDRAWN' ? (
+                          <p className="text-neutral-600">Withdrawn by vendor</p>
+                        ) : (
+                          <p className="text-neutral-600">
+                            Decision by {application.decidedBy ? `${application.decidedBy.firstname} ${application.decidedBy.lastname}` : 'organizer'}
+                            {application.decidedAt && ` on ${new Date(application.decidedAt).toLocaleString()}`}
+                          </p>
+                        )}
                         {application.assignedStand && <p className="mt-1 font-medium text-emerald-800">Assigned stand: {application.assignedStand}</p>}
                         {application.rejectionReason && <p className="mt-1 whitespace-pre-line text-rose-700">Reason: {application.rejectionReason}</p>}
                         {application.status === 'APPROVED' && application.invoice && (
