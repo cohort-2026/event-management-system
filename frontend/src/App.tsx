@@ -65,6 +65,7 @@ import UserAccounts from '@/pages/admin/UserAccounts';
 import VendorProfileApprovalQueue from '@/pages/admin/VendorProfileApprovalQueue';
 import AdminAuditHistory from '@/pages/admin/AdminAuditHistory';
 import AdminReports from '@/pages/admin/AdminReports';
+import AdminNotifications from '@/pages/admin/AdminNotifications';
 
 export default function App() {
   return (
@@ -154,6 +155,7 @@ export default function App() {
               <Route path="/admin/user-accounts" element={<UserAccounts />} />
               <Route path="/admin/reports" element={<AdminReports />} />
               <Route path="/admin/audit" element={<AdminAuditHistory />} />
+              <Route path="/admin/notifications" element={<AdminNotifications />} />
             </Route>
           </Route>
 

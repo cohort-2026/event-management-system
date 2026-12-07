@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/useAuth';
+import type { UserRole } from '@/types/user';
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -13,11 +14,15 @@ export default function NotificationBell({
   appearance = 'default',
   compact = false,
   initiallyOpen = false,
+  disabled = false,
+  confirmNavigation,
   onClose,
 }: {
   appearance?: 'default' | 'sidebar' | 'header';
   compact?: boolean;
   initiallyOpen?: boolean;
+  disabled?: boolean;
+  confirmNavigation?: () => boolean;
   onClose?: () => void;
 }) {
   const navigate = useNavigate();
@@ -29,12 +34,18 @@ export default function NotificationBell({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const allNotificationsPath: Record<UserRole, string> = {
+    ADMIN: '/admin/notifications',
+    ORGANIZER: '/organizer/notifications',
+    VENDOR: '/vendor/notifications',
+    ATTENDEE: '/attendee/notifications',
+  };
 
   useEffect(() => {
     let active = true;
     const loadNotifications = async () => {
       try {
-        const response = await getNotifications();
+        const response = await getNotifications(1, 5);
         if (!active) return;
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
@@ -74,6 +85,7 @@ export default function NotificationBell({
   }, [onClose]);
 
   const openNotification = async (notification: AppNotification) => {
+    if (confirmNavigation && !confirmNavigation()) return;
     if (!notification.readAt) {
       try {
         await markNotificationRead(notification.id);
@@ -100,6 +112,13 @@ export default function NotificationBell({
     navigate(notification.link);
   };
 
+  const viewAllNotifications = () => {
+    if (!user || (confirmNavigation && !confirmNavigation())) return;
+    setOpen(false);
+    onClose?.();
+    navigate(allNotificationsPath[user.role]);
+  };
+
   const markAllRead = async () => {
     setBusy(true);
     setError('');
@@ -119,9 +138,11 @@ export default function NotificationBell({
     <div ref={containerRef} className="relative">
       <button
         type="button"
+        disabled={disabled}
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={open}
         onClick={() => {
+          if (disabled) return;
           if (open) onClose?.();
           setOpen(current => !current);
         }}
@@ -197,13 +218,11 @@ export default function NotificationBell({
                 ))}
               </ul>
             )}
-            {(user?.role === 'VENDOR' || user?.role === 'ATTENDEE') && (
-              <div className="border-t border-neutral-100 p-3 text-right">
-                <button type="button" onClick={() => { setOpen(false); navigate(user?.role === 'VENDOR' ? '/vendor/notifications' : '/attendee/notifications'); }} className="text-xs font-semibold text-brand-700 hover:underline">
-                  View all notifications
-                </button>
-              </div>
-            )}
+            <div className="border-t border-neutral-100 p-3 text-right">
+              <button type="button" onClick={viewAllNotifications} className="text-xs font-semibold text-brand-700 hover:underline">
+                View all notifications
+              </button>
+            </div>
         </section>,
         document.body,
       )}
