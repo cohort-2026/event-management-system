@@ -22,7 +22,8 @@ interface BookingConfirmation {
   reference: string;
   amount: number;
   paymentStatus: string;
-  tickets: Array<{ id: string; referenceNumber: string; type?: string }>;
+  items: Array<{ ticketTypeName: string; quantity: number; unitPrice: number }>;
+  tickets: Array<{ id: string; referenceNumber: string; type?: string; ticketTypeName?: string | null }>;
 }
 
 export default function EventDetail() {
@@ -38,7 +39,7 @@ export default function EventDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedTicketId, setSelectedTicketId] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [ticketQuantities, setTicketQuantities] = useState<Record<string, number>>({});
   const [bookingLoading, setBookingLoading] = useState(false);
   const [existingBooking, setExistingBooking] = useState<Booking | null>(null);
   const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
@@ -157,25 +158,47 @@ export default function EventDetail() {
   const registrationOpensAt = new Date(event.registrationOpensAt ?? event.createdAt);
   const registrationClosesAt = new Date(event.registrationClosesAt ?? event.startTime);
   const applicationsOpen = event.status === 'PUBLISHED' && start > now && registrationOpensAt <= now && registrationClosesAt > now;
-  const selectedTicket = event.ticketTypes.find(ticket => ticket.id === selectedTicketId) ?? event.ticketTypes[0];
-  const activeTicketId = selectedTicket?.id ?? '';
-  const maxQuantity = Math.max(0, Math.min(
-    event.availableCapacity,
-    selectedTicket?.availableQuantity ?? 0,
-    100,
-  ));
-  const bookingQuantity = Math.min(Math.max(1, quantity), maxQuantity || 1);
-  const canRegister = applicationsOpen && maxQuantity > 0;
-  const selectedTicketSoldOut = Boolean(selectedTicket && (selectedTicket.availableQuantity <= 0 || event.availableCapacity <= 0));
+  const selectedTicket = event.ticketTypes.find(ticket => ticket.id === selectedTicketId);
+  const cartItems = event.ticketTypes
+    .filter(ticket => (ticketQuantities[ticket.id] ?? 0) > 0)
+    .map(ticket => ({ ...ticket, quantity: ticketQuantities[ticket.id] }));
+  const cartQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const canRegister = applicationsOpen && cartItems.length > 0 && cartQuantity <= event.availableCapacity && cartQuantity <= 100;
+  const maxQuantityFor = (ticket: Event['ticketTypes'][number]): number => {
+    const otherQuantity = cartQuantity - (ticketQuantities[ticket.id] ?? 0);
+    return Math.max(0, Math.min(
+      ticket.availableQuantity,
+      event.availableCapacity - otherQuantity,
+      100 - otherQuantity,
+    ));
+  };
   const eventSoldOut = event.availableCapacity <= 0;
   const eventBooking = existingBooking?.eventId === event.id ? existingBooking : null;
 
-  const reserveTickets = (ticketCount: number, ticketId: string) => {
+  const updateTicketQuantity = (ticketId: string, requestedQuantity: number) => {
+    const ticket = event.ticketTypes.find(item => item.id === ticketId);
+    if (!ticket) return;
+    const currentQuantity = ticketQuantities[ticketId] ?? 0;
+    const otherQuantity = cartQuantity - currentQuantity;
+    const maxQuantity = Math.max(0, Math.min(
+      ticket.availableQuantity,
+      event.availableCapacity - otherQuantity,
+      100 - otherQuantity,
+    ));
+    const nextQuantity = Math.max(0, Math.min(maxQuantity, Math.floor(requestedQuantity)));
+    setTicketQuantities(current => ({ ...current, [ticketId]: nextQuantity }));
+  };
+
+  const reserveTickets = (items: Array<{ ticketTypeId: string; quantity: number }>) => {
+    const ticketCounts = new Map<string, number>();
+    items.forEach(item => ticketCounts.set(item.ticketTypeId, (ticketCounts.get(item.ticketTypeId) ?? 0) + item.quantity));
+    const reservedQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
     setEvent(current => current ? {
       ...current,
-      availableCapacity: Math.max(0, current.availableCapacity - ticketCount),
-      ticketTypes: current.ticketTypes.map(ticket => ticket.id === ticketId
-        ? { ...ticket, availableQuantity: Math.max(0, ticket.availableQuantity - ticketCount) }
+      availableCapacity: Math.max(0, current.availableCapacity - reservedQuantity),
+      ticketTypes: current.ticketTypes.map(ticket => ticketCounts.has(ticket.id)
+        ? { ...ticket, availableQuantity: Math.max(0, ticket.availableQuantity - (ticketCounts.get(ticket.id) ?? 0)) }
         : ticket),
     } : current);
   };
@@ -185,27 +208,35 @@ export default function EventDetail() {
       navigate('/login', { state: { from: location } });
       return;
     }
-    if (user.role !== 'ATTENDEE' || !selectedTicket || !canRegister) return;
+    if (user.role !== 'ATTENDEE' || !canRegister) return;
 
     setBookingError('');
     setBookingLoading(true);
+    const orderItems = cartItems.map(item => ({
+      ticketTypeId: item.id,
+      ticketTypeName: item.name,
+      quantity: item.quantity,
+      unitPrice: item.price,
+    }));
     try {
       const response = await createBooking({
         eventId: event.id,
-        ticketTypeId: selectedTicket.id,
-        quantity: bookingQuantity,
+        items: orderItems.map(({ ticketTypeId, quantity }) => ({ ticketTypeId, quantity })),
       });
       const booking = response.data.data;
       if (booking.paymentStatus === 'NOT_REQUIRED') {
-        reserveTickets(booking.quantity, selectedTicket.id);
+        reserveTickets(orderItems.map(item => ({ ticketTypeId: item.ticketTypeId, quantity: item.quantity })));
+        setTicketQuantities({});
         setConfirmation({
           reference: booking.reference,
           amount: booking.totalAmount,
           paymentStatus: booking.paymentStatus,
+          items: booking.items.map(({ ticketTypeName, quantity, unitPrice }) => ({ ticketTypeName, quantity, unitPrice })),
           tickets: booking.tickets.map(ticket => ({
             id: ticket.id,
             referenceNumber: ticket.referenceNumber,
             type: ticket.type,
+            ticketTypeName: ticket.ticketTypeName,
           })),
         });
       } else {
@@ -218,9 +249,10 @@ export default function EventDetail() {
     }
   };
 
-  const joinSelectedWaitlist = () => {
+  const joinSelectedWaitlist = (ticket: Event['ticketTypes'][number]) => {
     if (!user) { navigate('/login', { state: { from: location } }); return; }
-    if (user.role !== 'ATTENDEE' || !selectedTicket || !applicationsOpen) return;
+    if (user.role !== 'ATTENDEE' || !applicationsOpen) return;
+    setSelectedTicketId(ticket.id);
     setBookingError('');
     setShowJoinWaitlistDialog(true);
   };
@@ -423,7 +455,7 @@ export default function EventDetail() {
               <div>
                 <p className="text-sm font-bold text-emerald-800">You&apos;re going!</p>
                 <p className="mt-1 text-xs text-neutral-700">
-                  {eventBooking.eventTicketType?.name ?? eventBooking.ticketType}
+                  {eventBooking.items.map(item => `${item.ticketTypeName} × ${item.quantity}`).join(', ') || eventBooking.eventTicketType?.name || eventBooking.ticketType}
                   {' · '}
                   {new Date(eventBooking.event.startTime).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
                 </p>
@@ -455,116 +487,111 @@ export default function EventDetail() {
               </div>
             ) : (
               <>
-                <h2 className="mb-3 text-sm font-bold text-neutral-950">Choose your ticket</h2>
-                <ul className="space-y-1.5">
+                <h2 className="text-sm font-bold text-neutral-950">Ticket categories</h2>
+                <p className="mb-3 mt-1 text-[10px] text-neutral-500">Choose tickets for {event.title}.</p>
+                <ul className="space-y-2">
                   {event.ticketTypes.map(ticket => (
-                    <li key={ticket.id}>
-                      <button
-                        type="button"
-                        aria-pressed={activeTicketId === ticket.id}
-                        disabled={false}
-                        onClick={() => { setSelectedTicketId(ticket.id); setQuantity(1); }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                          activeTicketId === ticket.id
-                            ? 'border-rose-600 bg-rose-50'
-                            : 'border-neutral-200 hover:border-neutral-400'
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-start gap-2">
-                          <span className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${activeTicketId === ticket.id ? 'border-rose-600' : 'border-neutral-300'}`}>
-                            {activeTicketId === ticket.id && <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-xs font-semibold text-neutral-900">{ticket.name}</span>
-                            <span className="mt-0.5 block text-[9px] text-neutral-500">
-                              {ticket.availableQuantity > 0 && event.availableCapacity > 0 ? `${ticket.availableQuantity} left` : 'Sold out'}
-                            </span>
-                          </span>
-                        </span>
+                    <li key={ticket.id} className="rounded-lg border border-neutral-200 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-neutral-900">{ticket.name}</p>
+                          {ticket.description && <p className="mt-0.5 text-[10px] text-neutral-500">{ticket.description}</p>}
+                          <p className={`mt-1 text-[9px] font-medium ${ticket.availableQuantity <= 0 || eventSoldOut ? 'text-rose-700' : 'text-neutral-500'}`}>
+                            {ticket.availableQuantity <= 0 || eventSoldOut
+                              ? 'Sold out'
+                              : `${ticket.availableQuantity} available`}
+                          </p>
+                        </div>
                         <span className="shrink-0 text-xs font-semibold text-neutral-900">
                           {ticket.price === 0 ? 'Free' : formatPrice(ticket.price)}
                         </span>
-                      </button>
+                      </div>
+                      {ticket.availableQuantity > 0 && !eventSoldOut ? (
+                        <div className="mt-2 flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            aria-label={`Decrease ${ticket.name} quantity`}
+                            disabled={(ticketQuantities[ticket.id] ?? 0) <= 0 || bookingLoading}
+                            onClick={() => updateTicketQuantity(ticket.id, (ticketQuantities[ticket.id] ?? 0) - 1)}
+                            className="flex size-8 items-center justify-center rounded-md border border-neutral-300 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                          >−</button>
+                          <span aria-live="polite" className="min-w-6 text-center text-xs font-semibold">{ticketQuantities[ticket.id] ?? 0}</span>
+                          <button
+                            type="button"
+                            aria-label={`Increase ${ticket.name} quantity`}
+                            disabled={!applicationsOpen || bookingLoading || (ticketQuantities[ticket.id] ?? 0) >= maxQuantityFor(ticket)}
+                            onClick={() => updateTicketQuantity(ticket.id, (ticketQuantities[ticket.id] ?? 0) + 1)}
+                            className="flex size-8 items-center justify-center rounded-md border border-neutral-300 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                          >+</button>
+                        </div>
+                      ) : ticket.availableQuantity <= 0 && applicationsOpen ? (
+                        user?.role === 'ATTENDEE'
+                          ? myWaitlists.some(entry => entry.ticketTypeId === ticket.id && ['WAITING', 'OFFERED'].includes(entry.status))
+                            ? <Link to="/attendee" className="mt-2 block text-right text-[10px] font-semibold text-rose-700">View waitlist status</Link>
+                            : <button type="button" disabled={waitlistLoading} onClick={() => joinSelectedWaitlist(ticket)} className="mt-2 block w-full text-right text-[10px] font-semibold text-rose-700 disabled:opacity-50">Join waitlist</button>
+                          : <p className="mt-2 text-right text-[10px] text-neutral-500">Waitlists are available to attendees.</p>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
 
-                    {user?.role === 'ATTENDEE' && selectedTicket && canRegister && (
-                  <div className="mt-3 space-y-3">
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Quantity
-                      <input
-                        type="number"
-                        min={1}
-                        max={maxQuantity}
-                        value={bookingQuantity}
-                        onChange={change => {
-                          const next = Number(change.target.value);
-                          setQuantity(Number.isFinite(next) ? Math.min(maxQuantity, Math.max(1, Math.floor(next))) : 1);
-                        }}
-                        className="mt-1 block w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100"
-                      />
-                    </label>
-                    <div className="flex justify-between text-xs text-neutral-600">
-                      <span>Total</span>
-                      <span className="font-bold text-neutral-950">
-                        {formatPrice(selectedTicket.price * bookingQuantity)}
-                      </span>
-                    </div>
-                  </div>
-                )}
+                {bookingError && <p role="alert" className="mt-3 text-xs text-rose-700">{bookingError}</p>}
+                {waitlistMessage && <p role="status" className="mt-2 text-xs text-emerald-700">{waitlistMessage}</p>}
 
-                <>
-                    {!canRegister && (
-                      <p className="mt-3 rounded-lg bg-neutral-50 px-3 py-2 text-center text-xs text-neutral-600">
-                        {event.availableCapacity <= 0 || maxQuantity <= 0
-                          ? 'Sold out'
-                          : now < registrationOpensAt
-                            ? `Registration opens ${registrationOpensAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}.`
-                            : now >= registrationClosesAt
-                              ? `Registration closed ${registrationClosesAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}.`
-                              : 'Registration is closed.'}
-                      </p>
-                    )}
-                    {bookingError && <p role="alert" className="mt-3 text-xs text-rose-700">{bookingError}</p>}
-                    {selectedTicket && applicationsOpen && selectedTicket.availableQuantity <= 0 ? (
-                      user?.role === 'ATTENDEE' ? (
-                        myWaitlists.some(entry => entry.ticketTypeId === selectedTicket.id && ['WAITING', 'OFFERED'].includes(entry.status)) ? (
-                          <Link to="/attendee" className="mt-3 block w-full rounded-md border border-rose-200 px-3 py-2.5 text-center text-xs font-bold text-rose-700">View Waitlist Status</Link>
-                        ) : <Button className="mt-3 w-full" loading={waitlistLoading} onClick={joinSelectedWaitlist}>Join Waitlist</Button>
-                      ) : user ? <p className="mt-3 text-center text-xs text-neutral-600">Waitlists are available to attendees.</p> : <Button className="mt-3 w-full" onClick={joinSelectedWaitlist}>Join Waitlist</Button>
-                    ) : user?.role === 'ATTENDEE' ? (
-                      <Button
-                        variant="brand"
-                        className="mt-3 w-full bg-gradient-to-r from-rose-700 via-rose-600 to-orange-500"
-                        loading={bookingLoading}
-                        disabled={!canRegister || !selectedTicket || bookingQuantity > maxQuantity}
-                        onClick={handleRegister}
-                      >
-                        Book my place
-                      </Button>
-                    ) : user ? (
-                      <p className="mt-3 rounded-lg bg-neutral-50 px-3 py-2 text-center text-xs text-neutral-600">
-                        Booking requires an attendee account.
-                      </p>
-                    ) : (
-                      <div className="mt-3 space-y-2">
-                        {selectedTicketSoldOut && event.status === 'PUBLISHED' && start > new Date() ? (
-                          <Button className="w-full" onClick={() => navigate('/login', { state: { from: location } })}>
-                            Join Waitlist
-                          </Button>
-                        ) : (
-                        <Button variant="brand" className="w-full bg-gradient-to-r from-rose-700 via-rose-600 to-orange-500" disabled={!canRegister} onClick={handleRegister}>
+                <section aria-label="Shopping cart" className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-neutral-900">Your cart</h3>
+                    <span className="text-[10px] text-neutral-500">{cartQuantity} {cartQuantity === 1 ? 'ticket' : 'tickets'}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-neutral-500">{event.title}</p>
+                  {cartItems.length > 0 ? (
+                    <>
+                      <ul className="mt-3 divide-y divide-neutral-200">
+                        {cartItems.map(item => (
+                          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-[10px] font-semibold text-neutral-800">{item.name}</p>
+                              <p className="mt-0.5 text-[9px] text-neutral-500">{formatPrice(item.price)} each</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button type="button" aria-label={`Decrease ${item.name} quantity in cart`} onClick={() => updateTicketQuantity(item.id, item.quantity - 1)} className="flex size-7 items-center justify-center rounded border border-neutral-300 text-sm disabled:opacity-40">−</button>
+                              <span aria-live="polite" className="min-w-5 text-center text-[10px] font-semibold">{item.quantity}</span>
+                              <button type="button" aria-label={`Increase ${item.name} quantity in cart`} disabled={!applicationsOpen || bookingLoading || item.quantity >= maxQuantityFor(item)} onClick={() => updateTicketQuantity(item.id, item.quantity + 1)} className="flex size-7 items-center justify-center rounded border border-neutral-300 text-sm disabled:cursor-not-allowed disabled:opacity-40">+</button>
+                              <span className="text-[10px] font-bold text-neutral-900">{formatPrice(item.price * item.quantity)}</span>
+                              <button type="button" aria-label={`Remove ${item.name} from cart`} onClick={() => updateTicketQuantity(item.id, 0)} className="ml-1 rounded px-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900">×</button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="mt-2 flex justify-between border-t border-neutral-200 pt-2 text-xs">
+                        <span className="font-semibold text-neutral-700">Total</span>
+                        <span className="font-extrabold text-neutral-950">{formatPrice(cartTotal)}</span>
+                      </div>
+                      {!user ? (
+                        <Button variant="brand" className="mt-3 w-full bg-gradient-to-r from-rose-700 via-rose-600 to-orange-500" loading={bookingLoading} disabled={!canRegister} onClick={handleRegister}>
+                          Sign in to checkout
+                        </Button>
+                      ) : user.role === 'ATTENDEE' ? (
+                        <Button variant="brand" className="mt-3 w-full bg-gradient-to-r from-rose-700 via-rose-600 to-orange-500" loading={bookingLoading} disabled={!canRegister} onClick={handleRegister}>
                           Book my place
                         </Button>
-                        )}
-                        <Link to="/register" state={{ from: location }} className="block text-center text-[10px] text-neutral-500 hover:text-neutral-800">
-                          Create an attendee account
-                        </Link>
-                      </div>
-                    )}
-                    {waitlistMessage && <p role="status" className="mt-2 text-xs text-emerald-700">{waitlistMessage}</p>}
-                  </>
+                      ) : (
+                        <p className="mt-3 rounded-lg bg-white px-3 py-2 text-center text-[10px] text-neutral-600">Booking requires an attendee account.</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-2 text-[10px] text-neutral-500">Choose one or more available ticket types to start your order.</p>
+                  )}
+                  {!applicationsOpen && (
+                    <p className="mt-2 text-center text-[10px] text-neutral-600">
+                      {now < registrationOpensAt
+                        ? `Registration opens ${registrationOpensAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}.`
+                        : now >= registrationClosesAt
+                          ? `Registration closed ${registrationClosesAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}.`
+                          : 'Registration is closed.'}
+                    </p>
+                  )}
+                </section>
                 <p className="mt-2 text-center text-[9px] text-neutral-500">Cancel at least 7 days before the event starts. Simulated payments are not refunded.</p>
               </>
             )}
@@ -629,8 +656,10 @@ export default function EventDetail() {
               </p>
               <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-neutral-50 p-3 text-left">
                 <div>
-                  <p className="text-[9px] text-neutral-500">Ticket</p>
-                  <p className="mt-0.5 truncate text-[10px] font-semibold text-neutral-900">{selectedTicket?.name ?? confirmation.tickets[0]?.type ?? 'Ticket'}</p>
+                  <p className="text-[9px] text-neutral-500">Ticket types</p>
+                  <p className="mt-0.5 line-clamp-2 text-[10px] font-semibold text-neutral-900">
+                    {confirmation.items.map(item => `${item.ticketTypeName} × ${item.quantity}`).join(', ')}
+                  </p>
                 </div>
                 <div>
                   <p className="text-[9px] text-neutral-500">Quantity</p>
@@ -651,7 +680,7 @@ export default function EventDetail() {
                   {confirmation.tickets.map((ticket, index) => (
                     <li key={ticket.id} className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-[9px] font-semibold text-neutral-500">Ticket {index + 1} · {selectedTicket?.name ?? ticket.type ?? 'Ticket'}</p>
+                        <p className="text-[9px] font-semibold text-neutral-500">Ticket {index + 1} · {ticket.ticketTypeName ?? ticket.type ?? 'Ticket'}</p>
                         <p className="truncate font-mono text-[10px] font-bold text-neutral-900">{ticket.referenceNumber}</p>
                       </div>
                       <Link to={`/attendee/tickets/${ticket.id}`} className="shrink-0 text-[10px] font-semibold text-rose-700 hover:text-rose-800">View ticket</Link>

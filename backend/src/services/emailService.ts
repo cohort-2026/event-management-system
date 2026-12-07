@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
+import { jsPDF } from 'jspdf';
 import { config } from '../config/index';
 
 const transporter = nodemailer.createTransport({
@@ -21,29 +22,105 @@ const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, characte
   "'": '&#39;',
 }[character]!));
 
-export const sendBookingConfirmationEmail = async (details: {
+export interface BookingConfirmationEmailDetails {
   email: string;
   attendeeName: string;
   bookingReference: string;
+  eventId: string;
   eventTitle: string;
+  eventDescription: string;
   startTime: Date;
   endTime: Date;
   venue: string;
-  ticketAccessUrl: string;
-  tickets: Array<{ referenceNumber: string; qrPayload: string }>;
-}): Promise<void> => {
-  const attachments = await Promise.all(details.tickets.map(async (ticket, index) => ({
-    filename: `${ticket.referenceNumber}.png`,
-    content: await QRCode.toBuffer(ticket.qrPayload, {
-      type: 'png',
+  meetingDetails: string | null;
+  tickets: Array<{ referenceNumber: string; qrPayload: string; ticketTypeName: string }>;
+}
+
+export const createBookingConfirmationMessage = async (
+  details: BookingConfirmationEmailDetails,
+) => {
+  const attachments = await Promise.all(details.tickets.map(async ticket => {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const qrCode = await QRCode.toDataURL(ticket.qrPayload, {
       errorCorrectionLevel: 'M',
       margin: 1,
-      width: 320,
-    }),
-    contentType: 'image/png',
-    cid: `ticket-qr-${index}@eventms`,
-    contentDisposition: 'inline' as const,
-  })));
+      width: 480,
+    });
+    const startLabel = details.startTime.toLocaleString('en-ZA', {
+      timeZone: 'Africa/Johannesburg', dateStyle: 'full', timeStyle: 'short',
+    });
+    const endLabel = details.endTime.toLocaleTimeString('en-ZA', {
+      timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit',
+    });
+    doc.setFillColor(225, 29, 72);
+    doc.rect(0, 0, pageWidth, 38, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(19);
+    doc.text('Event ticket', 18, 19);
+    doc.setFontSize(10);
+    doc.text(ticket.referenceNumber, 18, 29);
+    doc.setTextColor(23, 23, 23);
+    doc.setFontSize(16);
+    const titleLines = doc.splitTextToSize(details.eventTitle, pageWidth - 36) as string[];
+    doc.text(titleLines.slice(0, 2), 18, 53);
+    let textY = 53 + Math.min(titleLines.length, 2) * 8 + 5;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    const ticketTypeLines = doc.splitTextToSize(ticket.ticketTypeName, pageWidth - 36) as string[];
+    doc.text(ticketTypeLines, 18, textY);
+    textY += ticketTypeLines.length * 5 + 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    const dateLines = doc.splitTextToSize(`Date and time: ${startLabel} - ${endLabel}`, pageWidth - 36) as string[];
+    doc.text(dateLines, 18, textY);
+    textY += dateLines.length * 5 + 3;
+    const venueLines = doc.splitTextToSize(`Venue: ${details.venue || 'Online event'}`, pageWidth - 36) as string[];
+    doc.text(venueLines, 18, textY);
+    textY += venueLines.length * 5 + 3;
+    doc.text(`Booking reference: ${details.bookingReference}`, 18, textY);
+    doc.addImage(qrCode, 'PNG', (pageWidth - 76) / 2, 133, 76, 76);
+    doc.setFontSize(9);
+    doc.text('Present this QR code at the event entrance.', pageWidth / 2, 218, { align: 'center' });
+    return {
+      filename: `${ticket.referenceNumber}.pdf`,
+      content: Buffer.from(doc.output('arraybuffer')),
+      contentType: 'application/pdf',
+    };
+  }));
+  const escapeIcs = (value: string) => value
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+  const calendarDate = (value: Date) => value.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const calendar = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'CALSCALE:GREGORIAN',
+    'PRODID:-//EventMS//Event Calendar//EN',
+    'BEGIN:VEVENT',
+    `UID:${escapeIcs(details.eventId)}@eventms`,
+    `DTSTAMP:${calendarDate(new Date())}`,
+    `DTSTART:${calendarDate(details.startTime)}`,
+    `DTEND:${calendarDate(details.endTime)}`,
+    `SUMMARY:${escapeIcs(details.eventTitle)}`,
+    `DESCRIPTION:${escapeIcs([details.eventDescription, details.meetingDetails].filter(Boolean).join('\n\n'))}`,
+    `LOCATION:${escapeIcs(details.venue || 'Online event')}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+  const calendarUrl = new URL('https://calendar.google.com/calendar/render');
+  calendarUrl.searchParams.set('action', 'TEMPLATE');
+  calendarUrl.searchParams.set('text', details.eventTitle);
+  calendarUrl.searchParams.set('dates', `${calendarDate(details.startTime)}/${calendarDate(details.endTime)}`);
+  calendarUrl.searchParams.set('details', [details.eventDescription, details.meetingDetails].filter(Boolean).join('\n\n'));
+  calendarUrl.searchParams.set('location', details.venue || 'Online event');
+  const locationUrl = details.venue
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(details.venue)}`
+    : null;
   const escape = escapeHtml;
   const startLabel = details.startTime.toLocaleString('en-ZA', {
     timeZone: 'Africa/Johannesburg', dateStyle: 'full', timeStyle: 'short',
@@ -51,13 +128,7 @@ export const sendBookingConfirmationEmail = async (details: {
   const endLabel = details.endTime.toLocaleTimeString('en-ZA', {
     timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit',
   });
-  const ticketHtml = details.tickets.map((ticket, index) => `
-    <section style="margin:24px 0;padding:16px;border:1px solid #e5e7eb;border-radius:12px;text-align:center">
-      <p style="font-weight:bold">Ticket ${escape(ticket.referenceNumber)}</p>
-      <img src="cid:ticket-qr-${index}@eventms" width="240" height="240" alt="QR code for ticket ${escape(ticket.referenceNumber)}" />
-    </section>`).join('');
-
-  await transporter.sendMail({
+  return {
     from: config.mailFrom,
     to: details.email,
     subject: `Your ticket for ${details.eventTitle} is confirmed`,
@@ -70,7 +141,9 @@ export const sendBookingConfirmationEmail = async (details: {
       `Venue: ${details.venue || 'Online event'}`,
       ...details.tickets.map(ticket => `Ticket reference: ${ticket.referenceNumber}`),
       '',
-      `View your tickets and QR codes or download a PDF copy: ${details.ticketAccessUrl}`,
+      `Add to calendar: ${calendarUrl.toString()}`,
+      ...(locationUrl ? [`View location: ${locationUrl}`] : []),
+      'A separate PDF ticket is attached for each ticket in your booking.',
     ].join('\n'),
     html: `
       <main style="font-family:Arial,sans-serif;color:#171717;max-width:640px;margin:auto">
@@ -80,13 +153,26 @@ export const sendBookingConfirmationEmail = async (details: {
         <p><strong>Booking reference:</strong> ${escape(details.bookingReference)}<br />
         <strong>Date and time:</strong> ${escape(startLabel)} - ${escape(endLabel)}<br />
         <strong>Venue:</strong> ${escape(details.venue || 'Online event')}</p>
-        <h2 style="font-size:18px">Your ticket QR codes</h2>
-        ${ticketHtml}
-        <p><a href="${escape(details.ticketAccessUrl)}">Open your tickets and event details</a> to view the same ticket layout or download it as a PDF.</p>
-        <p>Keep this email available at the event entrance.</p>
+        <p>${details.tickets.length} individual PDF ${details.tickets.length === 1 ? 'ticket is' : 'tickets are'} attached. Each PDF contains its own entry QR code.</p>
+        <p><a href="${escape(calendarUrl.toString())}" style="display:inline-block;margin:4px 8px 4px 0;padding:12px 18px;background:#e11d48;color:#fff;text-decoration:none;border-radius:6px">Add to calendar</a>
+        ${locationUrl ? `<a href="${escape(locationUrl)}" style="display:inline-block;margin:4px 0;padding:12px 18px;background:#f3f4f6;color:#171717;text-decoration:none;border-radius:6px">View location</a>` : ''}</p>
+        <p>The event calendar file is also attached. Bring the PDF ticket(s) to the event entrance.</p>
       </main>`,
-    attachments,
-  });
+    attachments: [
+      ...attachments,
+      {
+        filename: 'event-calendar.ics',
+        content: Buffer.from(calendar, 'utf8'),
+        contentType: 'text/calendar; charset=utf-8',
+      },
+    ],
+  };
+};
+
+export const sendBookingConfirmationEmail = async (
+  details: BookingConfirmationEmailDetails,
+): Promise<void> => {
+  await transporter.sendMail(await createBookingConfirmationMessage(details));
 };
 
 export const sendVerificationCode = async (email: string, code: string): Promise<void> => {

@@ -8,6 +8,7 @@ export interface Ticket {
   holderId?: string;
   type: string;
   ticketType?: string;
+  ticketTypeName?: string | null;
   status: TicketStatus;
   eventId: string;
   issuedAt: string;

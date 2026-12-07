@@ -181,7 +181,7 @@ export default function AttendeeBookings() {
                       {' · '}
                       {booking.event.venue}
                       {' · '}
-                      {booking.eventTicketType?.name ?? booking.ticketType}
+                      {booking.items.map(item => `${item.ticketTypeName} × ${item.quantity}`).join(', ') || booking.eventTicketType?.name || booking.ticketType}
                       {' · '}
                       {booking.quantity} {booking.quantity === 1 ? 'ticket' : 'tickets'}
                       {' · '}
@@ -211,7 +211,7 @@ export default function AttendeeBookings() {
                           <li key={ticket.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
                             <div className="min-w-0">
                               <p className="text-[10px] font-semibold text-neutral-600">
-                                {booking.eventTicketType?.name ?? ticket.type} · Ticket {index + 1}
+                                {ticket.ticketTypeName ?? booking.eventTicketType?.name ?? ticket.type} · Ticket {index + 1}
                                 {ticket.status === 'USED' && <span className="ml-1 text-emerald-700">· Checked in</span>}
                                 {ticket.status === 'CANCELLED' && <span className="ml-1 text-neutral-500">· Cancelled</span>}
                               </p>
@@ -336,7 +336,7 @@ export default function AttendeeBookings() {
                   <div>
                     <h2 id="cancel-title" className="text-base font-bold text-neutral-950">Cancel your booking?</h2>
                     <p className="mt-1 text-sm text-neutral-600">
-                      Your {booking.eventTicketType?.name ?? booking.ticketType} for <strong>{booking.event.title}</strong> will be cancelled and its place released.
+                      Your tickets ({booking.items.map(item => `${item.ticketTypeName} × ${item.quantity}`).join(', ') || booking.eventTicketType?.name || booking.ticketType}) for <strong>{booking.event.title}</strong> will be cancelled and their places released.
                     </p>
                     {booking.paymentStatus === 'PAID' && (
                       <p className="mt-2 text-xs font-medium text-rose-700">Completed payments are not refunded.</p>
