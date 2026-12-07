@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import { addStaffMember, getMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
@@ -112,9 +113,8 @@ export default function StaffManagement() {
           <VendorSidebar />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-1 text-[11px] text-[#555]">
-                <VendorMenuButton />
+            <DashboardNavbar
+              title={<nav className="flex min-w-0 items-center gap-1 text-[11px] text-[#555]" aria-label="Breadcrumb">
                 <Link to="/vendor/staff" className="vendor-staff-page-title shrink-0 font-bold text-[#333] hover:text-[#171717]">Staff passes</Link>
                 {selectedApplication?.event?.title && (
                   <>
@@ -122,12 +122,9 @@ export default function StaffManagement() {
                     <span className="truncate font-semibold text-[#222]">{selectedApplication.event.title}</span>
                   </>
                 )}
-              </div>
-              <div className="flex items-center gap-2">
-                <VendorSearchField value={searchQuery} onChange={setSearchQuery} />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+              </nav>}
+              actions={<><VendorSearchField value={searchQuery} onChange={setSearchQuery} /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="px-4 pb-8 pt-5 sm:px-6 lg:px-8">
               {error && <p role="alert" className="mb-2 rounded-md border border-rose-200 bg-rose-50 p-2 text-[12px] text-rose-700">{error}</p>}
@@ -308,7 +305,7 @@ function InvoiceSummary({ application, staffCount }: { application: VendorApplic
       paid ? 'border-[#e5e5e5] bg-white' : 'border-[#f2dfb6] bg-white'
     }`}>
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className={`shrink-0 rounded-full border px-1 py-0.5 text-[10px] font-bold leading-none ${
+        <span className={`shrink-0 rounded-full border px-1 py-0.5 text-xs font-bold leading-none ${
           paid ? 'border-[#8bd9ba] bg-[#e8fff5] text-[#138a61]' : 'border-[#ffc66d] bg-white text-[#bf6a00]'
         }`}>
           {paid ? 'Paid' : application.invoice ? 'Unpaid' : 'Pending'}
@@ -344,12 +341,12 @@ function StaffPassCard({
   return (
     <article className="min-w-0 rounded-lg border border-[#e5e5e5] bg-white p-2">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="flex h-6 w-[18px] shrink-0 items-center justify-center rounded-full bg-[#f58a00] text-[10px] font-bold text-white">
+        <span className="flex h-6 w-[18px] shrink-0 items-center justify-center rounded-full bg-[#f58a00] text-xs font-bold text-white">
           {initials || 'S'}
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-[11px] font-bold leading-tight text-[#222]">{member.name}</h2>
-          <a href={`mailto:${member.email}`} className="block truncate text-[10px] leading-tight text-[#777] hover:text-[#d15d2d]">
+          <a href={`mailto:${member.email}`} className="block truncate text-xs leading-tight text-[#777] hover:text-[#d15d2d]">
             {member.email}
           </a>
         </div>
@@ -358,12 +355,12 @@ function StaffPassCard({
       <div className="my-1 flex justify-center">
         <QRCodeSVG value={member.entryPassId} size={76} level="M" title={`Staff entry pass ${member.entryPassId}`} />
       </div>
-      <p className="text-center font-mono text-[10px] leading-tight text-[#333]">{member.entryPassId}</p>
+      <p className="text-center font-mono text-xs leading-tight text-[#333]">{member.entryPassId}</p>
 
       <div className="mt-1 grid grid-cols-2 gap-1">
         <a
           href={emailHref}
-          className="vendor-button rounded border border-[#d8d8d8] bg-white px-1 py-1 text-center text-[10px] font-medium text-[#444] hover:bg-slate-50"
+          className="vendor-button rounded border border-[#d8d8d8] bg-white px-1 py-1 text-center text-xs font-medium text-[#444] hover:bg-slate-50"
         >
           Email pass
         </a>
@@ -375,7 +372,7 @@ function StaffPassCard({
             await onRemove();
             setRemoving(false);
           }}
-          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-[10px] font-medium text-[#444] disabled:opacity-50"
+          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-xs font-medium text-[#444] disabled:opacity-50"
         >
           {removing ? 'Removing…' : 'Remove'}
         </button>
@@ -398,7 +395,7 @@ function OtherApplication({ application }: { application: VendorApplication }) {
             {application.event?.title ?? 'Event'}
             {application.assignedStand ? ` · Stand ${application.assignedStand}` : ''}
           </h2>
-          <p className="truncate text-[10px] leading-tight text-[#777]">
+          <p className="truncate text-xs leading-tight text-[#777]">
             {paid
               ? 'Staff passes are available for this paid application.'
               : `Staff passes unlock when ${application.invoice?.invoiceNumber ?? 'the invoice'} (${formatCurrency(application.invoice?.amount ?? application.quotedAmount)}) is marked paid by the organizer.`}
@@ -407,7 +404,7 @@ function OtherApplication({ application }: { application: VendorApplication }) {
       </div>
       <Link
         to={paid ? `/vendor/applications/${application.id}/staff` : '/vendor/applications'}
-        className="vendor-button shrink-0 rounded border border-[#d8d8d8] bg-white px-1.5 py-1 text-[10px] font-medium text-[#444] hover:bg-slate-50"
+        className="vendor-button shrink-0 rounded border border-[#d8d8d8] bg-white px-1.5 py-1 text-xs font-medium text-[#444] hover:bg-slate-50"
       >
         {paid ? 'View passes' : 'View invoice'}
       </Link>

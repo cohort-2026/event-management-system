@@ -115,7 +115,7 @@ export default function App() {
             <Route path="/organizer"                              element={<OrganizerDashboard />} />
             <Route path="/organizer/events"                      element={<OrganizerDashboard />} />
             <Route path="/organizer/check-in"                   element={<CheckInEvents />} />
-            <Route path="/organizer/vendors"                     element={<VendorApplications />} />
+            {/* <Route path="/organizer/vendors"                     element={<VendorApplications />} /> */}
             <Route path="/organizer/reports"                     element={<OrganizerReports />} />
             <Route path="/organizer/reports/events/:id"          element={<OrganizerEventFinalReport />} />
             <Route path="/organizer/notifications"               element={<OrganizerDashboard />} />
@@ -171,7 +171,7 @@ function NavbarVisibility() {
   const isEventBrowsePage = pathname === '/events';
   const isEventDetailPage = pathname.startsWith('/events/');
   if (isEventBrowsePage && (loading || user?.role === 'ATTENDEE')) return null;
-  if (pathname.startsWith('/events/') && user?.role === 'VENDOR') return null;
+  if (isEventDetailPage && (user?.role === 'ATTENDEE' || user?.role === 'VENDOR')) return null;
   if (!navbarPages.includes(pathname) && !isEventBrowsePage && !isEventDetailPage) return null;
   return <Navbar />;
 }

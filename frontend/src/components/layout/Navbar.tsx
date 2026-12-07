@@ -4,7 +4,10 @@ import { useAuth } from "@/context/useAuth";
 import type { UserRole } from "@/types/user";
 
 const roleLinks: Record<UserRole, { label: string; to: string }[]> = {
-  ATTENDEE: [],
+  ATTENDEE: [
+    { label: "Explore events", to: "/attendee/events" },
+    { label: "Dashboard", to: "/attendee" },
+  ],
   ORGANIZER: [
     { label: "Events", to: "/events" },
     { label: "Dashboard", to: "/organizer" },
@@ -44,34 +47,30 @@ export default function Navbar() {
     setOpen(false);
   };
   return (
-    <header className="bg-white border-b border-neutral-200 sticky top-0 z-40 shadow-xs dark:bg-neutral-950 dark:border-neutral-800">
+    <header className="bg-white border-b border-neutral-200 sticky top-0 z-40 shadow-xs">
       <div className="page-container flex items-center justify-between h-16">
         {/* Logo */}
         <Link
           to="/"
-          className="flex items-center gap-2.5 shrink-0 !text-neutral-950 dark:!text-white"
+          className="flex items-center gap-2.5 shrink-0 !text-neutral-950"
           onClick={() => setOpen(false)}
         >
-          {showPublicLogo ? (
-            <img src="/eventms-connection-logo.png" alt="" className="h-10 w-10 rounded-lg object-contain" />
-          ) : (
-            <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-sm">
-              <svg
-                className="w-4.5 h-4.5 text-white"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.5}
-                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
-              </svg>
-            </span>
-          )}
-          <span className="font-extrabold text-neutral-900 text-lg tracking-tight dark:!text-white">
+          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-sm">
+            <svg
+              className="w-4.5 h-4.5 text-white"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2.5}
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+          </span>
+          <span className="font-extrabold text-neutral-900 text-lg tracking-tight">
             EventMS
           </span>
         </Link>
@@ -83,7 +82,7 @@ export default function Navbar() {
               <a
                 key={l.to}
                 href={l.to}
-                className="px-3.5 py-2 rounded-lg text-sm font-medium transition-colors duration-150 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:!text-neutral-300 dark:hover:!text-white dark:hover:bg-neutral-800"
+                className="px-3.5 py-2 rounded-lg text-sm font-medium transition-colors duration-150 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100"
               >
                 {l.label}
               </a>
@@ -93,7 +92,7 @@ export default function Navbar() {
                 to={l.to}
                 className={({ isActive }) =>
                   `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors duration-150
-                ${isActive ? "bg-rose-50 !text-rose-700 dark:bg-rose-950/40 dark:!text-rose-200" : "!text-neutral-600 hover:bg-neutral-100 hover:!text-neutral-900 dark:!text-neutral-300 dark:hover:bg-neutral-800 dark:hover:!text-white"}`
+                ${isActive ? "bg-rose-50 !text-rose-700" : "!text-neutral-600 hover:bg-neutral-100 hover:!text-neutral-900"}`
                 }
               >
                 {l.label}
@@ -110,13 +109,13 @@ export default function Navbar() {
                 <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 text-sm font-bold flex items-center justify-center">
                   {user.firstname.charAt(0)}
                 </div>
-                <span className="text-sm font-medium text-neutral-700 dark:!text-neutral-200">
+                <span className="text-sm font-medium text-neutral-700">
                   {user.firstname} {user.lastname}
                 </span>
               </div>
               <button
                 onClick={handleLogout}
-                className="text-sm font-semibold text-neutral-500 hover:text-rose-600 transition-colors px-2 py-1 dark:!text-neutral-300"
+                className="text-sm font-semibold text-neutral-500 hover:text-rose-600 transition-colors px-2 py-1"
               >
                 Sign out
               </button>
@@ -125,13 +124,13 @@ export default function Navbar() {
             <>
               <Link
                 to="/login"
-                className="text-sm font-semibold !text-neutral-600 hover:!text-neutral-950 transition-colors px-3 py-2 dark:!text-neutral-300 dark:hover:!text-white"
+                className="text-sm font-semibold !text-neutral-600 hover:!text-neutral-950 transition-colors px-3 py-2"
               >
                 Sign in
               </Link>
               <Link
                 to="/register"
-                className="rounded-md bg-neutral-950 text-sm font-semibold !text-white transition-colors px-4 py-2 hover:bg-neutral-800 dark:bg-white dark:!text-neutral-950 dark:hover:bg-neutral-200"
+                className="rounded-md bg-neutral-950 text-sm font-semibold !text-white transition-colors px-4 py-2 hover:bg-neutral-800"
               >
                 Create account
               </Link>
@@ -141,7 +140,7 @@ export default function Navbar() {
 
         {/* Mobile hamburger */}
         <button
-          className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 transition-colors dark:!text-neutral-300 dark:hover:bg-neutral-800"
+          className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 transition-colors"
           onClick={() => setOpen((o) => !o)}
           aria-label="Toggle menu"
           aria-expanded={open}
@@ -184,7 +183,7 @@ export default function Navbar() {
         <nav
           id="mobile-navigation"
           aria-label="Mobile"
-          className="md:hidden border-t border-neutral-100 bg-white px-4 py-3 flex flex-col gap-1 shadow-md dark:border-neutral-800 dark:bg-neutral-950"
+          className="md:hidden border-t border-neutral-100 bg-white px-4 py-3 flex flex-col gap-1 shadow-md"
         >
           {links.map((l) =>
             l.to.startsWith("#") ? (
@@ -192,7 +191,7 @@ export default function Navbar() {
                 key={l.to}
                 href={l.to}
                 onClick={() => setOpen(false)}
-                className="px-3 py-2.5 rounded-lg text-sm font-medium !text-neutral-700 hover:bg-neutral-100 hover:!text-neutral-950 transition-colors dark:!text-neutral-300 dark:hover:bg-neutral-800 dark:hover:!text-white"
+                className="px-3 py-2.5 rounded-lg text-sm font-medium !text-neutral-700 hover:bg-neutral-100 hover:!text-neutral-950 transition-colors"
               >
                 {l.label}
               </a>
@@ -201,21 +200,21 @@ export default function Navbar() {
                 key={l.to}
                 to={l.to}
                 onClick={() => setOpen(false)}
-                className={({ isActive }) => `px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-rose-50 !text-rose-700 dark:bg-rose-950/40 dark:!text-rose-200" : "!text-neutral-700 hover:bg-neutral-100 dark:!text-neutral-300 dark:hover:bg-neutral-800"}`}
+                className={({ isActive }) => `px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive ? "bg-rose-50 !text-rose-700" : "!text-neutral-700 hover:bg-neutral-100"}`}
               >
                 {l.label}
               </NavLink>
             ),
           )}
-          <div className="border-t border-neutral-100 mt-2 pt-3 flex flex-col gap-2 dark:border-neutral-800">
+          <div className="border-t border-neutral-100 mt-2 pt-3 flex flex-col gap-2">
             {user ? (
               <>
-                <span className="px-3 text-sm font-medium text-neutral-500 dark:!text-neutral-300">
+                <span className="px-3 text-sm font-medium text-neutral-500">
                   {user.firstname} {user.lastname}
                 </span>
                 <button
                   onClick={handleLogout}
-                  className="text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors dark:hover:bg-rose-950"
+                  className="text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
                 >
                   Sign out
                 </button>
@@ -225,14 +224,14 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   onClick={() => setOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-sm font-semibold !text-neutral-700 hover:bg-neutral-100 hover:!text-neutral-950 transition-colors dark:!text-neutral-300 dark:hover:bg-neutral-800 dark:hover:!text-white"
+                  className="px-3 py-2.5 rounded-lg text-sm font-semibold !text-neutral-700 hover:bg-neutral-100 hover:!text-neutral-950 transition-colors"
                 >
                   Sign in
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-100 transition-colors dark:!text-neutral-300 dark:hover:bg-neutral-800 dark:hover:!text-white"
+                  className="px-3 py-2.5 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-100 transition-colors"
                 >
                   Create account
                 </Link>

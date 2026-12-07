@@ -6,12 +6,13 @@ interface EventArtworkProps {
 }
 
 const backgrounds: Record<string, string> = {
-  technology: 'linear-gradient(115deg, #ed174c 0%, #ff6417 100%)',
-  networking: 'linear-gradient(115deg, #ff8900 0%, #e91e42 100%)',
-  training: 'linear-gradient(115deg, #079b6d 0%, #078f92 100%)',
-  workshop: 'linear-gradient(115deg, #9226c8 0%, #ed2b91 100%)',
-  'company activity': 'linear-gradient(180deg, #22201f 0%, #393533 100%)',
-  online: 'linear-gradient(115deg, #1388e9 0%, #6259ec 100%)',
+  technology: 'linear-gradient(115deg, #0c0a09 0%, #881337 55%, #e11d48 100%)',
+  networking: 'linear-gradient(115deg, #881337 0%, #e11d48 55%, #f97316 100%)',
+  training: 'linear-gradient(115deg, #7f1d1d 0%, #e11d48 55%, #f97316 100%)',
+  workshop: 'linear-gradient(115deg, #9a3412 0%, #f97316 55%, #e11d48 100%)',
+  'company activity': 'linear-gradient(180deg, #292524 0%, #9f1239 55%, #f97316 100%)',
+  'company activities': 'linear-gradient(180deg, #292524 0%, #9f1239 55%, #f97316 100%)',
+  online: 'linear-gradient(115deg, #0c0a09 0%, #9f1239 55%, #f97316 100%)',
 };
 
 export default function EventArtwork({

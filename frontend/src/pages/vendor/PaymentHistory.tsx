@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import { getMyVendorPayments } from '@/services/paymentService';
@@ -25,10 +26,10 @@ export default function PaymentHistory() {
       <div className="flex min-h-screen bg-[#fafafa]">
         <VendorSidebar />
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-            <div className="flex items-center gap-2"><VendorMenuButton /><span className="text-xs font-extrabold">Payment history</span></div>
-            <div className="flex items-center gap-2"><VendorSearchField /><NotificationBell appearance="header" /></div>
-          </header>
+         <DashboardNavbar
+           title={<span className="text-xs font-extrabold">Payment history</span>}
+           actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+         />
           <main className="px-4 py-6 sm:px-6 lg:px-8">
             <div className="mb-5">
               <h1 className="text-xl font-extrabold text-neutral-950">Simulated Payment History</h1>

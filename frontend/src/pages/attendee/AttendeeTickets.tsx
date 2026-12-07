@@ -117,7 +117,7 @@ function isDisplayableTicket(ticket: Ticket) {
 }
 
 function TicketStatus({ status }: { status: Ticket['status'] }) {
-  const style = status === 'USED' ? 'bg-violet-100 text-violet-800' : status === 'CANCELLED' ? 'bg-neutral-100 text-neutral-600' : 'bg-emerald-50 text-emerald-700';
+  const style = status === 'USED' ? 'bg-emerald-100 text-emerald-800' : status === 'CANCELLED' ? 'bg-neutral-100 text-neutral-600' : 'bg-emerald-50 text-emerald-700';
   const label = status === 'USED' ? 'Checked in' : status === 'CANCELLED' ? 'Cancelled' : 'Active';
   return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${style}`}>{label}</span>;
 }

@@ -3,11 +3,13 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ArrowRight, Store } from 'lucide-react';
 import axios from 'axios';
 import AttendeeLayout from '@/components/attendee/AttendeeLayout';
-import EventArtwork from '@/components/attendee/EventArtwork';
+import PublicEventCover from '@/components/app/PublicEventCover';
+import GuestEventDetail from '@/pages/events/GuestEventDetail';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import NotificationBell from '@/components/layout/NotificationBell';
 import { useAuth } from '@/context/useAuth';
@@ -30,13 +32,13 @@ export default function EventDetail() {
   const { id = '' } = useParams();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const vendorBrowse = user?.role === 'VENDOR' || searchParams.get('vendor') === 'true';
-  const showUpcomingVendorApply = searchParams.get('from') === 'upcoming' && !vendorBrowse;
+  const isAttendeeView = user?.role === 'ATTENDEE';
+  const vendorBrowse = user?.role === 'VENDOR' || (!isAttendeeView && searchParams.get('vendor') === 'true');
+  const showUpcomingVendorApply = !isAttendeeView && searchParams.get('from') === 'upcoming' && !vendorBrowse;
   const fromAttendeeLanding = searchParams.get('from') === 'attendees';
   const navigate = useNavigate();
   const location = useLocation();
-  const isAttendeeDashboard = location.pathname.startsWith('/attendee/events/');
-  const EventPageLayout = isAttendeeDashboard ? AttendeeLayout : PageWrapper;
+  const EventPageLayout = isAttendeeView ? AttendeeLayout : PageWrapper;
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -99,9 +101,9 @@ export default function EventDetail() {
       return (
         <VendorEventLayout>
           <div role="alert" className="rounded-lg border border-[#e5e5e5] bg-white p-5 text-center">
-            <p className="text-[9px] font-semibold text-[#333]">{error || 'Event not found.'}</p>
-            <p className="mt-1 text-[8px] text-[#777]">Vendor applications are unavailable for this event.</p>
-            <Link to="/vendor/events" className="vendor-button mt-3 inline-flex rounded-md bg-[#111] px-2.5 py-1.5 text-[8px] font-bold text-white">Back to find events</Link>
+            <p className="text-xs font-semibold text-[#333]">{error || 'Event not found.'}</p>
+            <p className="mt-1 text-xs text-[#777]">Vendor applications are unavailable for this event.</p>
+            <Link to="/vendor/events" className="vendor-button mt-3 inline-flex rounded-md bg-[#111] px-2.5 py-1.5 text-xs font-bold text-white">Back to find events</Link>
           </div>
         </VendorEventLayout>
       );
@@ -145,9 +147,20 @@ export default function EventDetail() {
         <div role="alert" className="rounded-xl border border-neutral-200 bg-white p-8 text-center">
           <p className="font-semibold text-neutral-800">{error || 'Event not found.'}</p>
           {vendorBrowse && <p className="mt-2 text-sm text-neutral-500">Vendor applications are unavailable for this event.</p>}
-          <Link to={isAttendeeDashboard ? '/attendee/events' : '/events'} className="mt-4 inline-block text-sm font-semibold text-brand-700">Browse approved events</Link>
+          <Link to={isAttendeeView ? '/attendee/events' : '/events'} className="mt-4 inline-block text-sm font-semibold text-brand-700">Browse approved events</Link>
         </div>
       </EventPageLayout>
+    );
+  }
+
+  if (!isAttendeeView) {
+    return (
+      <GuestEventDetail
+        event={event}
+        returnLocation={location}
+        isAuthenticated={Boolean(user)}
+        fromAttendees={fromAttendeeLanding}
+      />
     );
   }
 
@@ -245,16 +258,26 @@ export default function EventDetail() {
   return (
     <EventPageLayout>
       <div className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <Link to="/attendee/events" className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-neutral-700 transition hover:bg-white hover:text-neutral-950">
+          <ArrowRight aria-hidden="true" className="size-4 rotate-180" />
+          Browse events
+        </Link>
+        <span className="rounded-full border border-rose-100 bg-rose-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-rose-700">
+          Attendee event details
+        </span>
+      </div>
       <div className="grid items-start gap-5 lg:grid-cols-[242px_minmax(250px,1fr)_238px]">
+        <PublicEventCover
+          title={event.title}
+          category={event.category}
+          imageUrl={event.bannerImageUrl}
+          showTitle={false}
+          className="col-span-full h-48 rounded-2xl shadow-sm sm:h-64 lg:h-72"
+        /> 
         <aside className="space-y-4">
-          <EventArtwork
-            title={event.title}
-            category={event.category}
-            bannerImageUrl={event.bannerImageUrl}
-            className="aspect-square rounded-2xl shadow-sm"
-          />
           <section className="rounded-xl border border-neutral-200 bg-white p-4">
-            <p className="text-[10px] text-neutral-500">Hosted by</p>
+            <p className="text-xs text-neutral-500">Hosted by</p>
             <p className="mt-1 text-sm font-bold text-neutral-950">
               {event.organizer ? `${event.organizer.firstname} ${event.organizer.lastname}` : 'Event organizer'}
             </p>
@@ -276,10 +299,10 @@ export default function EventDetail() {
 
         <section className="space-y-5">
           <div>
-            <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-medium text-rose-700">
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700">
               {event.category} · {event.eventType === 'IN_PERSON' ? 'In person' : event.eventType === 'HYBRID' ? 'Hybrid' : 'Online'}
             </span>
-            <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-neutral-950 sm:text-4xl">{event.title}</h1>
+            <h1 className="font-heading mt-3 text-3xl font-extrabold leading-tight tracking-tight text-[#0c0a09] sm:text-4xl">{event.title}</h1>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -289,7 +312,7 @@ export default function EventDetail() {
                 <p className="text-xs font-semibold text-neutral-950">
                   {start.toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })}
                 </p>
-                <p className="mt-0.5 text-[10px] text-neutral-500">
+                <p className="mt-0.5 text-xs text-neutral-500">
                   {start.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}
                   {' – '}
                   {end.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}
@@ -305,7 +328,7 @@ export default function EventDetail() {
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[10px] font-medium text-rose-700 hover:text-rose-800"
+                    className="text-xs font-medium text-rose-700 hover:text-rose-800"
                   >
                     View map
                   </a>
@@ -316,7 +339,7 @@ export default function EventDetail() {
 
           {event.meetingDetails && (
             <div className="rounded-lg bg-neutral-50 p-3">
-              <p className="text-[10px] font-semibold text-neutral-700">Online meeting details</p>
+              <p className="text-xs font-semibold text-neutral-700">Online meeting details</p>
               <p className="mt-1 break-words text-xs text-neutral-600">{event.meetingDetails}</p>
             </div>
           )}
@@ -342,7 +365,7 @@ export default function EventDetail() {
           </section>
 
           <section className="rounded-lg border border-neutral-200 bg-white p-4">
-            <div className="mb-1 flex justify-between text-[10px] text-neutral-500">
+            <div className="mb-1 flex justify-between text-xs text-neutral-500">
               <span>{vendorBrowse ? `${event.vendorStandsAvailable - event.availableVendorStands} stands allocated` : `${event.capacity - event.availableCapacity} registered`}</span>
               <span>{vendorBrowse ? `${event.vendorStandsAvailable > 0 ? Math.round(((event.vendorStandsAvailable - event.availableVendorStands) / event.vendorStandsAvailable) * 100) : 0}% allocated` : `${fillPercent}% full`}</span>
             </div>
@@ -351,7 +374,7 @@ export default function EventDetail() {
             </div>
           </section>
 
-          {!vendorBrowse && !showUpcomingVendorApply && !fromAttendeeLanding && <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
+          {!vendorBrowse && !showUpcomingVendorApply && <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-semibold text-neutral-900">Ticket options</h2>
             <ul className="mt-4 divide-y divide-neutral-100">
               {event.ticketTypes.map(ticket => (
@@ -387,7 +410,7 @@ export default function EventDetail() {
                       <Store aria-hidden="true" className="size-5" />
                     </span>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/80">Vendor opportunity</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/80">Vendor opportunity</p>
                       <h2 className="mt-0.5 text-lg font-extrabold">Apply to exhibit</h2>
                     </div>
                   </div>
@@ -396,11 +419,11 @@ export default function EventDetail() {
                 <div className="space-y-3 p-4">
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg bg-rose-50 px-3 py-2.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">Stands available</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Stands available</p>
                       <p className="mt-1 text-base font-extrabold text-neutral-950">{event.availableVendorStands} <span className="text-xs font-semibold text-neutral-500">of {event.vendorStandsAvailable}</span></p>
                     </div>
                     <div className="rounded-lg bg-orange-50 px-3 py-2.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-700">Stand rate</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Stand rate</p>
                       <p className="mt-1 text-base font-extrabold text-neutral-950">R{event.vendorStandRatePerSqm.toLocaleString('en-ZA')}<span className="text-xs font-semibold text-neutral-500">/m²</span></p>
                     </div>
                   </div>
@@ -415,7 +438,7 @@ export default function EventDetail() {
                       {event.availableVendorStands <= 0 ? 'All vendor stands have been allocated.' : 'Vendor applications are closed.'}
                     </div>
                   )}
-                  <p className="text-center text-[10px] text-neutral-500">
+                  <p className="text-center text-xs text-neutral-500">
                     {applicationsOpen
                       ? `Applications close ${registrationClosesAt.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}`
                       : `Applications ${now < registrationOpensAt ? 'open' : 'closed'} ${registrationOpensAt.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}`}
@@ -430,7 +453,7 @@ export default function EventDetail() {
                   {' · '}
                   {new Date(eventBooking.event.startTime).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
                 </p>
-                <p className="mt-2 text-[10px] text-neutral-500">
+                <p className="mt-2 text-xs text-neutral-500">
                   Booking reference <span className="font-mono font-semibold text-neutral-800">{eventBooking.reference}</span>
                 </p>
                 {bookingError && <p role="alert" className="mt-2 text-xs text-rose-700">{bookingError}</p>}
@@ -442,7 +465,7 @@ export default function EventDetail() {
                       </Link>
                     ))}
                     {eventBooking.tickets.length > 1 && (
-                      <Link to="/attendee/tickets" className="block text-center text-[10px] font-semibold text-rose-700 hover:text-rose-800">
+                      <Link to="/attendee/tickets" className="block text-center text-xs font-semibold text-rose-700 hover:text-rose-800">
                         View all {eventBooking.tickets.length} tickets
                       </Link>
                     )}
@@ -452,7 +475,7 @@ export default function EventDetail() {
                     Complete payment
                   </Link>
                 ) : null}
-                <Link to="/attendee/bookings" className="mt-3 block text-center text-[10px] font-semibold text-neutral-600 hover:text-neutral-950">
+                <Link to="/attendee/bookings" className="mt-3 block text-center text-xs font-semibold text-neutral-600 hover:text-neutral-950">
                   Manage or cancel booking
                 </Link>
               </div>
@@ -479,7 +502,7 @@ export default function EventDetail() {
                           </span>
                           <span className="min-w-0">
                             <span className="block truncate text-xs font-semibold text-neutral-900">{ticket.name}</span>
-                            <span className="mt-0.5 block text-[9px] text-neutral-500">
+                            <span className="mt-0.5 block text-xs text-neutral-500">
                               {ticket.availableQuantity > 0 && event.availableCapacity > 0 ? `${ticket.availableQuantity} left` : 'Sold out'}
                             </span>
                           </span>
@@ -563,30 +586,30 @@ export default function EventDetail() {
                           Book my place
                         </Button>
                         )}
-                        <Link to="/register" state={{ from: location }} className="block text-center text-[10px] text-neutral-500 hover:text-neutral-800">
+                        <Link to="/register" state={{ from: location }} className="block text-center text-xs text-neutral-500 hover:text-neutral-800">
                           Create an attendee account
                         </Link>
                       </div>
                     )}
                     {waitlistMessage && <p role="status" className="mt-2 text-xs text-emerald-700">{waitlistMessage}</p>}
                   </>
-                <p className="mt-2 text-center text-[9px] text-neutral-500">Cancel at least 7 days before the event starts. Simulated payments are not refunded.</p>
+                <p className="mt-2 text-center text-xs text-neutral-500">Cancel at least 7 days before the event starts. Simulated payments are not refunded.</p>
               </>
             )}
           </section>
           {showUpcomingVendorApply && event.vendorStandsAvailable > 0 && (
               <section className="mt-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-rose-700">Vendor opportunity</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-rose-700">Vendor opportunity</p>
                 <h3 className="mt-1 text-sm font-extrabold text-neutral-950">Apply to exhibit</h3>
                 <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">Apply for a vendor stand and present your business at this event.</p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div className="rounded-lg bg-rose-50 px-3 py-2">
-                    <p className="text-[9px] font-semibold uppercase tracking-wide text-rose-700">Stands available</p>
-                    <p className="mt-0.5 text-sm font-extrabold text-neutral-950">{event.availableVendorStands} <span className="text-[10px] font-semibold text-neutral-500">of {event.vendorStandsAvailable}</span></p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">Stands available</p>
+                    <p className="mt-0.5 text-sm font-extrabold text-neutral-950">{event.availableVendorStands} <span className="text-xs font-semibold text-neutral-500">of {event.vendorStandsAvailable}</span></p>
                   </div>
                   <div className="rounded-lg bg-orange-50 px-3 py-2">
-                    <p className="text-[9px] font-semibold uppercase tracking-wide text-orange-700">Stand rate</p>
-                    <p className="mt-0.5 text-sm font-extrabold text-neutral-950">R{event.vendorStandRatePerSqm.toLocaleString('en-ZA')}<span className="text-[10px] font-semibold text-neutral-500">/m²</span></p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Stand rate</p>
+                    <p className="mt-0.5 text-sm font-extrabold text-neutral-950">R{event.vendorStandRatePerSqm.toLocaleString('en-ZA')}<span className="text-xs font-semibold text-neutral-500">/m²</span></p>
                   </div>
                 </div>
                 {applicationsOpen && event.availableVendorStands > 0 ? (
@@ -601,7 +624,7 @@ export default function EventDetail() {
                     {event.availableVendorStands <= 0 ? 'All vendor stands have been allocated.' : 'Vendor applications are closed.'}
                   </p>
                 )}
-                <p className="mt-2 text-center text-[10px] text-neutral-500">
+                <p className="mt-2 text-center text-xs text-neutral-500">
                   {applicationsOpen
                     ? `Applications close ${registrationClosesAt.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}`
                     : now < registrationOpensAt
@@ -634,32 +657,32 @@ export default function EventDetail() {
               </p>
               <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-neutral-50 p-3 text-left">
                 <div>
-                  <p className="text-[9px] text-neutral-500">Ticket</p>
-                  <p className="mt-0.5 truncate text-[10px] font-semibold text-neutral-900">{selectedTicket?.name ?? confirmation.tickets[0]?.type ?? 'Ticket'}</p>
+                  <p className="text-xs text-neutral-500">Ticket</p>
+                  <p className="mt-0.5 truncate text-xs font-semibold text-neutral-900">{selectedTicket?.name ?? confirmation.tickets[0]?.type ?? 'Ticket'}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] text-neutral-500">Quantity</p>
-                  <p className="mt-0.5 truncate text-[10px] font-semibold text-neutral-900">{confirmation.tickets.length}</p>
+                  <p className="text-xs text-neutral-500">Quantity</p>
+                  <p className="mt-0.5 truncate text-xs font-semibold text-neutral-900">{confirmation.tickets.length}</p>
                 </div>
                 <div>
-                  <p className="text-[9px] text-neutral-500">When</p>
-                  <p className="mt-0.5 truncate text-[10px] font-semibold text-neutral-900">
+                  <p className="text-xs text-neutral-500">When</p>
+                  <p className="mt-0.5 truncate text-xs font-semibold text-neutral-900">
                     {start.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}
                     {' · '}
                     {start.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
               </div>
-              <p className="mt-2 text-[10px] text-neutral-500">Booking {confirmation.reference} · {formatPrice(confirmation.amount)}</p>
+              <p className="mt-2 text-xs text-neutral-500">Booking {confirmation.reference} · {formatPrice(confirmation.amount)}</p>
               {confirmation.tickets.length > 0 && (
                 <ul className="mt-3 max-h-36 space-y-1.5 overflow-y-auto text-left">
                   {confirmation.tickets.map((ticket, index) => (
                     <li key={ticket.id} className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-[9px] font-semibold text-neutral-500">Ticket {index + 1} · {selectedTicket?.name ?? ticket.type ?? 'Ticket'}</p>
-                        <p className="truncate font-mono text-[10px] font-bold text-neutral-900">{ticket.referenceNumber}</p>
+                        <p className="text-xs font-semibold text-neutral-500">Ticket {index + 1} · {selectedTicket?.name ?? ticket.type ?? 'Ticket'}</p>
+                        <p className="truncate font-mono text-xs font-bold text-neutral-900">{ticket.referenceNumber}</p>
                       </div>
-                      <Link to={`/attendee/tickets/${ticket.id}`} className="shrink-0 text-[10px] font-semibold text-rose-700 hover:text-rose-800">View ticket</Link>
+                      <Link to={`/attendee/tickets/${ticket.id}`} className="shrink-0 text-xs font-semibold text-rose-700 hover:text-rose-800">View ticket</Link>
                     </li>
                   ))}
                 </ul>
@@ -693,7 +716,7 @@ export default function EventDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/55 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget && !waitlistLoading) setShowJoinWaitlistDialog(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="join-waitlist-title" className="w-full max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl">
             <div className="bg-gradient-to-r from-rose-700 via-rose-600 to-orange-500 px-6 py-5 text-white">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/80">Waitlist registration</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/80">Waitlist registration</p>
               <h2 id="join-waitlist-title" className="mt-1 text-xl font-bold">Join the {selectedTicket.name} waitlist?</h2>
             </div>
             <div className="p-6">
@@ -720,7 +743,7 @@ export default function EventDetail() {
 function DateTile({ date }: { date: Date }) {
   return (
     <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-lg border border-neutral-200 bg-white text-center">
-      <span className="text-[8px] font-bold uppercase text-rose-600">{date.toLocaleDateString('en-ZA', { month: 'short' })}</span>
+      <span className="text-xs font-bold uppercase text-rose-600">{date.toLocaleDateString('en-ZA', { month: 'short' })}</span>
       <span className="text-sm font-extrabold leading-tight">{date.toLocaleDateString('en-ZA', { day: 'numeric' })}</span>
     </span>
   );
@@ -743,9 +766,8 @@ function VendorEventLayout({ children, eventTitle }: { children: ReactNode; even
         <div className="flex min-h-screen">
           <VendorSidebar />
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-1 text-[8px] font-semibold text-[#333]">
-                <VendorMenuButton />
+            <DashboardNavbar
+              title={<nav className="flex min-w-0 items-center gap-1 text-xs font-semibold text-[#333]" aria-label="Breadcrumb">
                 <Link to="/vendor/events" className="shrink-0 hover:text-[#171717]">Find events</Link>
                 {eventTitle && (
                   <>
@@ -753,12 +775,9 @@ function VendorEventLayout({ children, eventTitle }: { children: ReactNode; even
                     <span className="truncate">{eventTitle}</span>
                   </>
                 )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <VendorSearchField />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+              </nav>}
+              actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+            />
             <main className="px-3.5 pb-4 pt-4">{children}</main>
           </div>
         </div>
@@ -792,11 +811,11 @@ function VendorEventContent({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="truncate text-[17px] font-extrabold leading-5 tracking-tight text-[#151515]">{event.title}</h1>
-          <p className="mt-0.5 truncate text-[8px] text-[#777]">{event.venue} · {start.toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</p>
+          <p className="mt-0.5 truncate text-xs text-[#777]">{event.venue} · {start.toLocaleDateString('en-ZA', { dateStyle: 'medium' })}</p>
         </div>
         <Link
           to="/vendor/events"
-          className="vendor-button inline-flex min-h-9 shrink-0 items-center rounded-md border border-[#dedede] bg-white px-2 text-[7px] font-semibold text-[#444] hover:bg-[#f5f5f5]"
+          className="vendor-button inline-flex min-h-9 shrink-0 items-center rounded-md border border-[#dedede] bg-white px-2 text-xs font-semibold text-[#444] hover:bg-[#f5f5f5]"
         >
           All events
         </Link>
@@ -815,12 +834,12 @@ function VendorEventContent({
                   <span className="absolute right-2 -top-5 h-12 w-12 rounded-full bg-[#ffb46b]/70" />
                 </>
               )}
-              <div className="absolute left-1 top-1 rounded-md bg-white/95 px-1.5 py-1 text-[6px] font-bold uppercase text-[#c54821]">
+              <div className="absolute left-1 top-1 rounded-md bg-white/95 px-1.5 py-1 text-xs font-bold uppercase text-[#c54821]">
                 {event.category} · {event.eventType.replace('_', ' ')}
               </div>
             </div>
             <div className="p-2">
-              <h2 className="text-[10px] font-extrabold leading-3 text-[#202020]">Event details</h2>
+              <h2 className="text-xs font-extrabold leading-3 text-[#202020]">Event details</h2>
               <div className="mt-1.5 grid grid-cols-2 gap-1">
                 <EventDetailTile label="Starts" value={start.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })} />
                 <EventDetailTile label="Ends" value={end.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })} />
@@ -828,7 +847,7 @@ function VendorEventContent({
                 <EventDetailTile label="Capacity" value={`${event.availableCapacity} of ${event.capacity} places left`} />
               </div>
               <div className="mt-1.5">
-                <div className="mb-0.5 flex justify-between text-[6px] text-[#777]">
+                <div className="mb-0.5 flex justify-between text-xs text-[#777]">
                   <span>{event.capacity - event.availableCapacity} registered</span>
                   <span>{fillPercent}% full</span>
                 </div>
@@ -840,47 +859,47 @@ function VendorEventContent({
           </article>
 
           <section className="rounded-lg border border-[#e5e5e5] bg-white p-2">
-            <h2 className="text-[9px] font-extrabold leading-3 text-[#171717]">About this event</h2>
-            <p className="mt-1 whitespace-pre-line text-[8px] leading-relaxed text-[#666]">{event.description}</p>
+            <h2 className="text-xs font-extrabold leading-3 text-[#171717]">About this event</h2>
+            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#666]">{event.description}</p>
           </section>
         </div>
 
         <aside className="min-w-0">
           <section className="rounded-lg border border-[#e5e5e5] bg-white p-2">
-            <h2 className="text-[9px] font-extrabold leading-3 text-[#171717]">Vendor spaces</h2>
+            <h2 className="text-xs font-extrabold leading-3 text-[#171717]">Vendor spaces</h2>
             <div className="mt-1.5 rounded-md bg-[#f7f7f7] px-2 py-1.5">
-              <p className="text-[6px] leading-[8px] text-[#777]">Stands left</p>
-              <p className="text-[8px] font-bold leading-[10px] text-[#333]">
+              <p className="text-xs leading-[8px] text-[#777]">Stands left</p>
+              <p className="text-xs font-bold leading-[10px] text-[#333]">
                 {event.availableVendorStands} of {event.vendorStandsAvailable}
               </p>
             </div>
             <div className="mt-1 rounded-md bg-[#f7f7f7] px-2 py-1.5">
-              <p className="text-[6px] leading-[8px] text-[#777]">Rate</p>
-              <p className="text-[8px] font-bold leading-[10px] text-[#333]">
+              <p className="text-xs leading-[8px] text-[#777]">Rate</p>
+              <p className="text-xs font-bold leading-[10px] text-[#333]">
                 R{event.vendorStandRatePerSqm.toLocaleString('en-ZA')}/m²
               </p>
             </div>
 
             <div className="mt-2">
               {!applicationsOpen ? (
-                <div className="flex min-h-[21px] items-center justify-center rounded-md bg-[#f1f1f1] px-2 text-center text-[7px] font-semibold text-[#888]">
+                <div className="flex min-h-[21px] items-center justify-center rounded-md bg-[#f1f1f1] px-2 text-center text-xs font-semibold text-[#888]">
                   {now < registrationOpensAt
                     ? `Applications open ${registrationOpensAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}`
                     : `Applications closed ${registrationClosesAt.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}`}
                 </div>
               ) : event.availableVendorStands <= 0 ? (
-                <div className="flex min-h-[21px] items-center justify-center rounded-md bg-[#f1f1f1] px-2 text-center text-[7px] font-semibold text-[#888]">
+                <div className="flex min-h-[21px] items-center justify-center rounded-md bg-[#f1f1f1] px-2 text-center text-xs font-semibold text-[#888]">
                   All stands taken
                 </div>
               ) : vendorApproved ? (
                 <Link
                   to={`/vendor/events/${event.id}/apply`}
-                  className="vendor-button flex min-h-10 items-center justify-center rounded-md bg-[#111] px-2 py-1 text-[8px] font-bold text-white transition hover:bg-[#333]"
+                  className="vendor-button flex min-h-10 items-center justify-center rounded-md bg-[#111] px-2 py-1 text-xs font-bold text-white transition hover:bg-[#333]"
                 >
                   Apply for a stand
                 </Link>
               ) : (
-                <div className="rounded-md border border-[#ffe3a2] bg-[#fff9e8] p-2 text-[7px] leading-relaxed text-[#8a5a00]">
+                <div className="rounded-md border border-[#ffe3a2] bg-[#fff9e8] p-2 text-xs leading-relaxed text-[#8a5a00]">
                   <p>{vendorApprovalMessage}</p>
                   <Link to="/vendor/profile" className="mt-1 inline-block font-bold underline">Business profile</Link>
                 </div>
@@ -896,8 +915,8 @@ function VendorEventContent({
 function EventDetailTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-md bg-[#f7f7f7] px-2 py-1.5">
-      <p className="text-[6px] leading-[8px] text-[#777]">{label}</p>
-      <p className="mt-0.5 truncate text-[7px] font-semibold leading-[9px] text-[#333]">{value}</p>
+      <p className="text-xs leading-[8px] text-[#777]">{label}</p>
+      <p className="mt-0.5 truncate text-xs font-semibold leading-[9px] text-[#333]">{value}</p>
     </div>
   );
 }

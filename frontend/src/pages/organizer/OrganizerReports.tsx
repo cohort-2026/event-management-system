@@ -491,9 +491,9 @@ export default function OrganizerReports() {
           ) : !events ? (
             <div role="status" className="flex items-center gap-3 py-12 text-neutral-700"><Spinner /> Loading reports…</div>
           ) : (
-            <section aria-labelledby="reports-visualization-title" className="rounded-3xl bg-white p-3 sm:p-5">
+            <section aria-labelledby="reports-visualization-title" className="rounded-2xl bg-rose-50 p-3 sm:p-5">
               <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-sm sm:p-5">
-                <h2 id="reports-visualization-title" className="organizer-visualization-header rounded-t-xl px-4 py-3 text-center text-sm font-bold text-white" style={{ color: '#fff', fontSize: '0.875rem', lineHeight: 1.25 }}>
+                <h2 id="reports-visualization-title" className="rounded-lg bg-neutral-950 px-4 py-3 text-center text-sm font-bold text-white">
                   Data Visualization
                 </h2>
                 <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">

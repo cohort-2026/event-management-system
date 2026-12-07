@@ -126,12 +126,12 @@ export default function NotificationBell({
           setOpen(current => !current);
         }}
         className={appearance === 'sidebar'
-          ? `relative flex shrink-0 items-center gap-1.5 rounded-md font-semibold transition hover:bg-slate-100 hover:text-slate-900 ${
+          ? `relative flex shrink-0 items-center gap-1.5 rounded-lg font-medium transition-colors hover:bg-brand-50 hover:text-neutral-950 ${
             compact ? 'w-full px-2.5 py-2 text-[12px]' : 'w-full px-2.5 py-2.5 text-[12px]'
-          } ${open ? 'bg-[#fff0f1] text-[#e11d48]' : 'text-[#444]'}`
+          } ${open ? 'bg-brand-50 text-brand-800' : 'text-neutral-700'}`
           : appearance === 'header'
-            ? 'relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800'
-            : 'relative flex h-11 w-11 items-center justify-center rounded-full border border-neutral-200 bg-neutral-50 text-neutral-600 transition-colors hover:bg-brand-50'}
+            ? 'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-800'
+            : 'relative flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50'}
       >
         <svg className={appearance === 'sidebar' ? 'h-4 w-4 shrink-0' : appearance === 'header' ? 'h-4 w-4' : 'h-5 w-5'} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V4a2 2 0 10-4 0v1.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
@@ -139,32 +139,22 @@ export default function NotificationBell({
         {appearance === 'sidebar' && <span className="flex-1 text-left">Notifications</span>}
         {unreadCount > 0 && (
           <span className={appearance === 'header'
-            ? 'absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#e11d48] px-0.5 text-[10px] font-bold leading-none text-white'
+            ? 'absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-rose-600 px-0.5 text-[10px] font-bold leading-none text-white'
             : appearance === 'sidebar'
-              ? 'ml-auto flex min-h-5 min-w-5 items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-none text-white'
-              : 'absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-amber-500 px-1 text-[10px] font-bold leading-none text-white'}>
+              ? 'ml-auto flex min-h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white'
+              : 'absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[10px] font-bold leading-none text-white'}>
             {appearance === 'header' ? '' : unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && createPortal(
-        <div
+        <section
           data-notification-panel
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) {
-              setOpen(false);
-              onClose?.();
-            }
-          }}
+          role="region"
+          aria-label="Notifications"
+          className={`${user?.role === 'VENDOR' ? 'vendor-notification-panel ' : ''}fixed right-3 top-14 z-[60] max-h-[calc(100dvh-4rem)] w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xl sm:right-5 sm:top-[4.5rem]`}
         >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="Notifications"
-            className={`${user?.role === 'VENDOR' ? 'vendor-notification-panel ' : ''}max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl`}
-          >
             <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
               <h2 className="notification-panel-title text-sm font-bold text-neutral-900">Notifications</h2>
               {unreadCount > 0 && (
@@ -209,13 +199,12 @@ export default function NotificationBell({
             )}
             {(user?.role === 'VENDOR' || user?.role === 'ATTENDEE') && (
               <div className="border-t border-neutral-100 p-3 text-right">
-                <button type="button" onClick={() => { setOpen(false); navigate(user?.role === 'VENDOR' ? '/vendor/notifications' : '/attendee/notifications'); }} className="text-xs font-semibold text-rose-700 hover:underline">
+                <button type="button" onClick={() => { setOpen(false); navigate(user?.role === 'VENDOR' ? '/vendor/notifications' : '/attendee/notifications'); }} className="text-xs font-semibold text-brand-700 hover:underline">
                   View all notifications
                 </button>
               </div>
             )}
-          </section>
-        </div>,
+        </section>,
         document.body,
       )}
     </div>

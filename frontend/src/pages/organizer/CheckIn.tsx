@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import type { Html5Qrcode } from 'html5-qrcode';
+import { AlertCircle, ArrowLeft, Camera, CameraOff, CheckCircle2, LoaderCircle, Search, TicketCheck, UserRound, Zap } from 'lucide-react';
 import { getEventAttendance, getEventRegistrations, getManagedEvent, type EventAttendanceSummary, type EventRegistration } from '@/services/eventService';
 import { checkInTicket, scanTicketQr, type TicketCheckInResult } from '@/services/ticketService';
 import type { Event } from '@/types/event';
@@ -347,42 +348,91 @@ export default function CheckIn() {
         <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 bg-black px-4">
           <Link to={id ? `/organizer/events/${id}` : '/organizer/events'} aria-label="Close scanner" className="rounded-lg p-2 text-2xl text-white hover:bg-white/10">×</Link>
           <div className="text-center">
-            <p className="text-xl font-bold">{checkedIn ?? '—'}<span className="text-sm text-white/70"> / {attendance?.totalConfirmedTickets ?? '—'}</span></p>
-            <p className="text-xs text-white/70">tickets checked in / confirmed</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-orange-300">Organizer check-in</p>
+            <p className="mt-0.5 text-xs text-white/60">Scan a ticket or find a guest</p>
           </div>
-          <button type="button" disabled={!torchAvailable || !cameraActive} onClick={() => void toggleTorch()} aria-label={torchOn ? 'Turn camera light off' : 'Turn camera light on'} aria-pressed={torchOn} className="rounded-lg p-2 text-xl text-white hover:bg-white/10 disabled:opacity-30">ϟ</button>
+          <button type="button" disabled={!torchAvailable || !cameraActive} onClick={() => void toggleTorch()} aria-label={torchOn ? 'Turn camera light off' : 'Turn camera light on'} aria-pressed={torchOn} className={`flex h-11 w-11 items-center justify-center rounded-xl border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 disabled:cursor-not-allowed disabled:opacity-35 ${torchOn ? 'border-orange-400/50 bg-orange-500/15 text-orange-200' : 'border-white/10 bg-white/[0.04] text-white hover:bg-white/10'}`}>
+            <Zap aria-hidden="true" size={20} fill={torchOn ? 'currentColor' : 'none'} />
+          </button>
         </header>
 
-        <div className="mt-4 rounded-xl border border-white/10 bg-[#1d1b1b] px-4 py-3 text-sm text-white/80">
-          Scanned QR codes are validated by the event check-in service. Guest search never checks anyone in automatically.
+        <section aria-label="Event attendance" className="mt-5 flex items-center justify-between rounded-2xl border border-white/10 bg-[#141414] px-4 py-3.5">
+          <div className="min-w-0 pr-3">
+            <p className="truncate text-sm font-semibold text-white">{event?.title ?? 'Event attendance'}</p>
+            <p className="mt-0.5 text-xs text-white/60">Tickets checked in</p>
+          </div>
+          <p className="shrink-0 text-right">
+            <span className="text-2xl font-bold tabular-nums text-white">{checkedIn ?? '—'}</span>
+            <span className="text-sm text-white/50"> / {attendance?.totalConfirmedTickets ?? '—'}</span>
+          </p>
+        </section>
+
+        <div className="mt-3 flex gap-3 rounded-xl border border-orange-300/20 bg-orange-300/[0.07] px-3.5 py-3 text-sm leading-5 text-orange-50/90">
+          <TicketCheck aria-hidden="true" className="mt-0.5 shrink-0 text-orange-300" size={18} />
+          <p>Every QR code is validated with the event check-in service. Searching for a guest will not check them in until you confirm a ticket.</p>
         </div>
 
         {loading ? (
-          <p role="status" className="py-12 text-center text-sm text-white/70">Loading event and guest list…</p>
+          <p role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-white/70"><LoaderCircle aria-hidden="true" className="animate-spin" size={18} />Loading event and guest list…</p>
         ) : loadError ? (
-          <div role="alert" className="mt-5 rounded-xl bg-rose-950 p-4 text-sm text-white">
-            <p>{loadError}</p>
-            <button type="button" onClick={() => { setLoadError(''); setLoading(true); setRetry(value => value + 1); }} className="mt-3 font-semibold underline">Try again</button>
+          <div role="alert" className="mt-5 rounded-2xl border border-rose-400/40 bg-rose-950/60 p-5 text-white">
+            <div className="flex items-start gap-3">
+              <AlertCircle aria-hidden="true" className="mt-0.5 shrink-0 text-rose-300" size={22} />
+              <div><p className="font-semibold">Could not load check-in</p><p className="mt-1 text-sm leading-5 text-rose-100/90">{loadError}</p></div>
+            </div>
+            <button type="button" onClick={() => { setLoadError(''); setLoading(true); setRetry(value => value + 1); }} className="mt-4 min-h-11 w-full rounded-xl border border-rose-200/30 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">Try again</button>
           </div>
         ) : event && registrations && (
           <>
-            <div className="relative mt-5 flex min-h-80 flex-col items-center justify-center overflow-hidden rounded-2xl bg-[#1d1b1b]">
-              <div id="organizer-qr-reader" className="w-full" />
-              {cameraBusy && !cameraActive && <p role="status" className="py-6 text-sm text-white/80">Starting camera…</p>}
-              {!cameraActive && !cameraBusy && !selected && (
-                <div className="flex flex-col items-center px-5 py-10 text-center">
-                  <div aria-hidden="true" className="flex h-44 w-44 items-center justify-center rounded-2xl border-4 border-orange-500 text-6xl text-white/30">▦</div>
-                  <p className="mt-6 text-sm text-white/80">Point the camera at a QR code on the guest's phone</p>
-                  <button type="button" disabled={cameraBusy} onClick={() => void startCamera()} className="mt-5 rounded-lg bg-orange-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-700 disabled:opacity-50">
-                    {cameraBusy ? 'Starting camera…' : 'Start camera'}
-                  </button>
+            <section aria-label="QR ticket scanner" className="mt-5 overflow-hidden rounded-3xl border border-white/10 bg-[#111] shadow-[0_16px_60px_rgba(0,0,0,0.5)]">
+              <div className="flex items-center justify-between px-4 pb-3 pt-4">
+                <div>
+                  <h1 className="text-base font-bold tracking-tight">Scan a ticket</h1>
+                  <p className="mt-1 text-xs text-white/60">{cameraActive ? 'Camera is live · align the QR code in the frame' : 'Fast, secure entry validation'}</p>
                 </div>
-              )}
-              {cameraActive && <button type="button" onClick={() => void stopCamera()} className="absolute bottom-3 rounded-lg bg-black/80 px-4 py-2 text-sm font-semibold text-white">Stop camera</button>}
-            </div>
-            {cameraError && <p role="alert" className="mt-3 rounded-lg bg-rose-950 px-4 py-3 text-sm text-white">{cameraError}</p>}
+                <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${cameraActive ? 'bg-emerald-400/15 text-emerald-300' : 'bg-white/10 text-white/60'}`}>
+                  {cameraActive ? 'Live' : 'Ready'}
+                </span>
+              </div>
+              <div className="relative mx-3 mb-3 flex min-h-[19rem] flex-col items-center justify-center overflow-hidden rounded-2xl bg-[#080808] sm:min-h-[21rem]">
+                <div id="organizer-qr-reader" className="w-full" />
+                {cameraBusy && !cameraActive && <p role="status" className="flex items-center gap-2 py-6 text-sm text-white/80"><LoaderCircle aria-hidden="true" className="animate-spin text-orange-300" size={18} />Starting camera…</p>}
+                {!cameraActive && !cameraBusy && !selected && (
+                  <div className="flex w-full flex-col items-center px-5 py-8 text-center">
+                    <div aria-hidden="true" className="relative flex h-40 w-40 items-center justify-center rounded-[1.65rem] border border-orange-400/20 bg-orange-400/[0.04] text-orange-300">
+                      <span className="absolute inset-0 rounded-[1.65rem] border-2 border-orange-400/50" />
+                      <Camera aria-hidden="true" size={42} strokeWidth={1.5} />
+                      <span className="absolute -left-1 -top-1 h-5 w-5 rounded-tl-lg border-l-[3px] border-t-[3px] border-orange-400" />
+                      <span className="absolute -right-1 -top-1 h-5 w-5 rounded-tr-lg border-r-[3px] border-t-[3px] border-orange-400" />
+                      <span className="absolute -bottom-1 -left-1 h-5 w-5 rounded-bl-lg border-b-[3px] border-l-[3px] border-orange-400" />
+                      <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-br-lg border-b-[3px] border-r-[3px] border-orange-400" />
+                    </div>
+                    <p className="mt-5 max-w-xs text-sm font-medium leading-5 text-white/90">Ask the guest to open their ticket, then hold its QR code steady in the scan frame.</p>
+                    <p className="mt-2 text-xs text-white/50">Keep the code bright and fully visible.</p>
+                    <button type="button" disabled={cameraBusy} onClick={() => void startCamera()} className="mt-5 flex min-h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-bold text-black transition hover:bg-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 disabled:opacity-50">
+                      <Camera aria-hidden="true" size={18} />
+                      Start camera
+                    </button>
+                  </div>
+                )}
+                {cameraActive && (
+                  <>
+                    <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[min(68vw,16rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-orange-400/25">
+                      <span className="absolute -left-0.5 -top-0.5 h-8 w-8 rounded-tl-xl border-l-[3px] border-t-[3px] border-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.45)]" />
+                      <span className="absolute -right-0.5 -top-0.5 h-8 w-8 rounded-tr-xl border-r-[3px] border-t-[3px] border-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.45)]" />
+                      <span className="absolute -bottom-0.5 -left-0.5 h-8 w-8 rounded-bl-xl border-b-[3px] border-l-[3px] border-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.45)]" />
+                      <span className="absolute -bottom-0.5 -right-0.5 h-8 w-8 rounded-br-xl border-b-[3px] border-r-[3px] border-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.45)]" />
+                    </div>
+                    <button type="button" onClick={() => void stopCamera()} className="absolute bottom-3 flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-black/85 px-4 text-sm font-semibold text-white backdrop-blur transition hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                      <CameraOff aria-hidden="true" size={16} />Stop camera
+                    </button>
+                  </>
+                )}
+              </div>
+            </section>
+            {cameraError && <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-rose-400/40 bg-rose-950/60 px-4 py-3 text-sm leading-5 text-rose-100"><AlertCircle aria-hidden="true" className="mt-0.5 shrink-0 text-rose-300" size={18} />{cameraError}</p>}
 
-            {checkInBusy && <p role="status" className="mt-4 rounded-xl bg-blue-950 p-4 text-sm text-blue-100">Checking ticket with the server…</p>}
+            {checkInBusy && <p role="status" className="mt-4 flex items-center gap-3 rounded-2xl border border-sky-300/25 bg-sky-950/60 p-4 text-sm font-medium text-sky-100"><LoaderCircle aria-hidden="true" className="animate-spin" size={20} />Validating ticket with the event service…</p>}
 
             {feedback?.kind === 'error' && (
               <section role="alert" className="mt-4 rounded-xl border border-rose-500 bg-rose-950 p-4">
@@ -393,44 +443,65 @@ export default function CheckIn() {
             )}
 
             {selected && (
-              <section role="status" className="mt-4 rounded-xl border border-amber-500 bg-amber-950 p-4">
-                <h1 className="font-bold">Guest selected</h1>
-                <p className="mt-2 text-sm">{selected.attendee.firstname} {selected.attendee.lastname}</p>
+              <section role="status" className="mt-4 rounded-2xl border border-orange-300/30 bg-[#141414] p-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-300/10 text-orange-200"><UserRound aria-hidden="true" size={20} /></span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200/80">Guest selected</p>
+                    <h2 className="truncate text-base font-bold">{selected.attendee.firstname} {selected.attendee.lastname}</h2>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-white/[0.05] p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Booking</p><p className="mt-1 text-xs font-semibold text-white">{selected.status}</p></div>
+                  <div className="rounded-xl bg-white/[0.05] p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Payment</p><p className="mt-1 text-xs font-semibold text-white">{selected.paymentStatus}</p></div>
+                </div>
                 <div className="mt-3 space-y-2">
                   {ticketsFor(selected).length ? ticketsFor(selected).map(ticket => (
-                    <div key={ticket.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/20 p-3">
-                      <div><p className="text-sm font-semibold">{ticket.type} · {ticket.status}</p><p className="font-mono text-xs text-white/70">{ticket.referenceNumber}</p></div>
+                    <div key={ticket.id} className="rounded-xl border border-white/10 bg-black/30 p-3.5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white">{ticket.type} ticket</p>
+                          <p className="mt-1 break-all font-mono text-xs text-white/70">{ticket.referenceNumber}</p>
+                        </div>
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${ticket.status === 'ACTIVE' ? 'bg-emerald-400/15 text-emerald-300' : ticket.status === 'USED' ? 'bg-white/10 text-white/70' : 'bg-rose-400/15 text-rose-200'}`}>{ticket.status}</span>
+                      </div>
                       {ticket.status === 'ACTIVE' && feedback?.ticket?.id !== ticket.id ? (
                         <button type="button" disabled={checkInBusy} onClick={() => void submitCheckIn(() => checkInTicket(ticket.id, id))} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
                           {checkInBusy ? 'Checking in…' : 'Check in ticket'}
                         </button>
-                      ) : <span className="text-xs text-white/70">{ticket.status === 'USED' ? 'Already checked in' : 'Not eligible for entry'}</span>}
+                      ) : <p className="mt-2 text-xs font-medium text-white/60">{ticket.status === 'USED' ? 'Already checked in' : 'This ticket is not eligible for entry'}</p>}
                     </div>
-                  )) : <p className="text-sm text-white/70">No ticket issued</p>}
+                  )) : <p className="rounded-xl bg-white/[0.05] p-3 text-sm text-white/70">No ticket issued for this guest.</p>}
                 </div>
-                <button type="button" onClick={resetForNext} className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-bold text-black">Choose another guest</button>
+                <button type="button" onClick={resetForNext} className="mt-4 min-h-11 w-full rounded-xl border border-white/15 bg-white/[0.05] px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">Choose another guest</button>
               </section>
             )}
 
-            <label htmlFor="guest-search" className="sr-only">Search guests by name or ticket reference</label>
-            <input id="guest-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by name or code" className="mt-4 w-full rounded-xl border border-white/10 bg-[#1d1b1b] px-4 py-3 text-sm text-white placeholder:text-white/50 focus:outline focus:outline-2 focus:outline-orange-500" />
+            <section className="mt-5">
+              <label htmlFor="guest-search" className="mb-2 block text-sm font-semibold text-white/90">Find a guest</label>
+              <div className="relative">
+                <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/45" size={18} />
+                <input id="guest-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or ticket reference" className="min-h-12 w-full rounded-xl border border-white/15 bg-[#141414] py-3 pl-11 pr-4 text-base text-white placeholder:text-white/45 focus:border-orange-300/60 focus:outline focus:outline-2 focus:outline-orange-400/60" />
+              </div>
+              <p className="mt-2 text-xs leading-5 text-white/50">Select a guest to review booking, payment and ticket status before checking in.</p>
+            </section>
             {query && (
-              <div className="mt-2 rounded-xl bg-[#1d1b1b]">
+              <div className="mt-2 overflow-hidden rounded-xl border border-white/10 bg-[#141414]">
                 {matches.length ? (
                   <ul className="divide-y divide-white/10">
                     {matches.map(registration => (
                       <li key={registration.id}>
-                        <button type="button" onClick={() => selectGuest(registration)} className="w-full px-4 py-3 text-left hover:bg-white/10">
-                          <span className="block text-sm font-semibold">{registration.attendee.firstname} {registration.attendee.lastname}</span>
-                          <span className="text-xs text-white/70">{ticketsFor(registration).map(ticket => ticket.referenceNumber).join(' · ') || 'No ticket issued'}</span>
+                        <button type="button" onClick={() => selectGuest(registration)} className="w-full px-4 py-3.5 text-left transition hover:bg-white/[0.07] focus-visible:bg-white/[0.07] focus-visible:outline-none">
+                          <span className="block text-sm font-semibold text-white">{registration.attendee.firstname} {registration.attendee.lastname}</span>
+                          <span className="mt-1 block break-all font-mono text-xs text-white/60">{ticketsFor(registration).map(ticket => ticket.referenceNumber).join(' · ') || 'No ticket issued'}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
-                ) : <p className="px-4 py-3 text-sm text-white/70">No guests match this search.</p>}
+                ) : <p className="px-4 py-4 text-sm text-white/70">No guests match this search.</p>}
               </div>
             )}
-            <p className="mt-4 text-center text-xs text-white/60">{event.title} · {event.venue}</p>
+            <p className="mt-6 text-center text-xs leading-5 text-white/45">{event.title} · {event.venue}</p>
           </>
         )}
       </div>

@@ -152,74 +152,9 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f7f7f5] px-4 py-8">
-      <div className="hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-brand-600 rounded-full opacity-10 blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-accent-500 rounded-full opacity-8 blur-3xl" />
-        <Link to="/" className="relative flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
-            <svg
-              className="w-4 h-4 text-white"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-              />
-            </svg>
-          </span>
-          <span className="font-extrabold text-white text-lg tracking-tight">
-            EventMS
-          </span>
-        </Link>
-        <div className="relative">
-          <h2 className="text-3xl font-black text-white leading-tight tracking-tight">
-            Get back to planning great events.
-          </h2>
-          <p className="text-neutral-300 mt-4 leading-relaxed text-sm">
-            Verify your reset code and choose a new password to get back into
-            your EventMS account.
-          </p>
-          <div className="mt-8 flex flex-col gap-3">
-            {[
-              "Enter your one-time reset code",
-              "Choose a secure new password",
-              "Return to managing your events",
-            ].map((item) => (
-              <div key={item} className="flex items-center gap-3">
-                <span className="w-5 h-5 rounded-full bg-brand-600/20 border border-brand-500/30 flex items-center justify-center shrink-0">
-                  <svg
-                    className="w-3 h-3 text-brand-400"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2.5}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
-                </span>
-                <span className="text-sm text-neutral-300">{item}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <p className="relative text-xs text-neutral-600">
-          © {new Date().getFullYear()} EventMS
-        </p>
-      </div>
-
+    <div className="min-h-screen flex items-center justify-center bg-neutral-50 px-4 py-8">
       <div className="w-full">
-        <div className="mx-auto w-full max-w-[380px] rounded-lg border border-neutral-200 bg-white p-5 shadow-[0_12px_35px_-24px_rgba(15,23,42,0.35)] sm:p-7">
+        <div className="mx-auto w-full max-w-[380px] rounded-2xl border border-neutral-200 bg-white p-5 shadow-md sm:p-7">
           <Link to="/" className="mb-5 flex justify-center" aria-label="EventMS home">
             <span className="flex size-10 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-sm">
               <LockKeyhole aria-hidden="true" className="size-5" />
