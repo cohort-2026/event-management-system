@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import Button from '@/components/legacy/Button';
@@ -189,22 +190,16 @@ export default function ApplyForStand() {
           <VendorSidebar />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between gap-2 border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-1">
-              <VendorMenuButton />
-              <nav className="flex min-w-0 items-center gap-1 text-xs font-semibold" aria-label="Breadcrumb">
+            <DashboardNavbar
+              title={<nav className="flex min-w-0 items-center gap-1 text-xs font-semibold" aria-label="Breadcrumb">
                 <Link to="/vendor/events" className="shrink-0 text-[#777] hover:text-[#171717]">Find events</Link>
                 <span className="text-[#aaa]">/</span>
                 <span className="truncate text-[#777]">{event?.title ?? 'Event'}</span>
                 <span className="text-[#aaa]">/</span>
                 <span className="shrink-0 text-[#222]">Apply</span>
-              </nav>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <VendorSearchField />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+              </nav>}
+              actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-6 sm:px-6 lg:px-8">
               {loading ? (

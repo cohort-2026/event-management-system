@@ -467,7 +467,6 @@ export default function OrganizerDashboard() {
                 showTitle={false}
                 heading={<h1 className="font-heading">Overview</h1>}
                 headingDetail={`Good ${greeting}, ${user?.firstname || 'there'}${user?.organizationName ? ` · ${user.organizationName}` : ' — here is the latest activity across your events.'}`}
-                compactHeading
                 actions={(
                   <Link to="/organizer/events/new" className="organizer-create-button inline-flex w-fit shrink-0 items-center gap-2 rounded-lg bg-neutral-950 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
                     <span aria-hidden="true" className="text-base leading-none">+</span>

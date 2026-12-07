@@ -5,7 +5,8 @@ import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type C
 import PageWrapper from '@/components/layout/PageWrapper';
 import Button from '@/components/legacy/Button';
 import NotificationBell from '@/components/layout/NotificationBell';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import { useAuth } from '@/context/useAuth';
 import {
@@ -272,16 +273,10 @@ export default function VendorProfilePage() {
           <VendorSidebar accountSubtitle={profile.businessName || user?.email} />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <VendorMenuButton />
-                <span className="vendor-profile-page-title truncate text-[12px] font-extrabold text-[#333]">Business profile</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <VendorSearchField />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+            <DashboardNavbar
+              title={<span className="vendor-profile-page-title truncate text-[12px] font-extrabold text-[#333]">Business profile</span>}
+              actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="bg-white px-4 pb-8 pt-6 sm:px-6 lg:px-8">
               {loading ? (

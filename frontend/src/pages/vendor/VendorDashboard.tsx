@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import NotificationBell from '@/components/layout/NotificationBell';
 import PageWrapper from '@/components/layout/PageWrapper';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
 import Spinner from '@/components/legacy/Spinner';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
+import NotificationBell from '@/components/layout/NotificationBell';
 import VendorPayment from '@/pages/vendor/VendorPayment';
 import StatCard from '@/components/app/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -98,15 +99,10 @@ export default function VendorDashboard() {
         <div className="flex min-h-screen">
           <VendorSidebar accountSubtitle={data?.profile.businessName || user?.email} />
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-14 items-center justify-between border-b border-neutral-200 bg-white px-4 sm:px-6">
-              <div className="flex min-w-0 items-center gap-2">
-                <VendorMenuButton />
-                <span className="vendor-page-title truncate font-heading text-base font-bold text-neutral-900">Overview</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+            <DashboardNavbar
+              title={<span className="vendor-page-title truncate font-heading text-base font-bold text-neutral-900">Overview</span>}
+              actions={<NotificationBell appearance="header" />}
+            />
 
             <main className="mx-auto max-w-7xl space-y-6 px-4 pb-10 pt-7 sm:px-6 lg:px-8">
               {loading ? (

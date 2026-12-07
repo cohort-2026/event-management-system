@@ -8,7 +8,8 @@ import GuestEventDetail from '@/pages/events/GuestEventDetail';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import NotificationBell from '@/components/layout/NotificationBell';
 import { useAuth } from '@/context/useAuth';
@@ -765,9 +766,8 @@ function VendorEventLayout({ children, eventTitle }: { children: ReactNode; even
         <div className="flex min-h-screen">
           <VendorSidebar />
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-1 text-xs font-semibold text-[#333]">
-                <VendorMenuButton />
+            <DashboardNavbar
+              title={<nav className="flex min-w-0 items-center gap-1 text-xs font-semibold text-[#333]" aria-label="Breadcrumb">
                 <Link to="/vendor/events" className="shrink-0 hover:text-[#171717]">Find events</Link>
                 {eventTitle && (
                   <>
@@ -775,12 +775,9 @@ function VendorEventLayout({ children, eventTitle }: { children: ReactNode; even
                     <span className="truncate">{eventTitle}</span>
                   </>
                 )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <VendorSearchField />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+              </nav>}
+              actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+            />
             <main className="px-3.5 pb-4 pt-4">{children}</main>
           </div>
         </div>

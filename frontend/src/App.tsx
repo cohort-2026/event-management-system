@@ -115,7 +115,7 @@ export default function App() {
             <Route path="/organizer"                              element={<OrganizerDashboard />} />
             <Route path="/organizer/events"                      element={<OrganizerDashboard />} />
             <Route path="/organizer/check-in"                   element={<CheckInEvents />} />
-            <Route path="/organizer/vendors"                     element={<VendorApplications />} />
+            {/* <Route path="/organizer/vendors"                     element={<VendorApplications />} /> */}
             <Route path="/organizer/reports"                     element={<OrganizerReports />} />
             <Route path="/organizer/reports/events/:id"          element={<OrganizerEventFinalReport />} />
             <Route path="/organizer/notifications"               element={<OrganizerDashboard />} />
