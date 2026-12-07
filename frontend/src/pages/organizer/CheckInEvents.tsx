@@ -55,11 +55,7 @@ export default function CheckInEvents() {
 
           <section className="mb-6 rounded-2xl border border-rose-100 bg-gradient-to-r from-rose-50 via-white to-orange-50 p-5 sm:p-6">
             <div className="flex items-start gap-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm" aria-hidden="true">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2m2 0h2m-6 3h2m2 0h2m-6 3h6" />
-                </svg>
-              </span>
+              <img src="/live-streaming.jpg" alt="" className="h-11 w-24 shrink-0 rounded-xl object-cover object-top" />
               <div>
                 <h1 className="text-base font-bold text-neutral-900">Event check-in</h1>
                 <p className="mt-1 max-w-2xl text-sm leading-6 text-neutral-600">
