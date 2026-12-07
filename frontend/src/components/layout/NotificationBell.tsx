@@ -6,6 +6,7 @@ import {
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  notificationsChangedEvent,
   type AppNotification,
 } from '@/services/notificationService';
 
@@ -48,6 +49,7 @@ export default function NotificationBell({
 
     void loadNotifications();
     const intervalId = window.setInterval(() => void loadNotifications(), 30_000);
+    window.addEventListener(notificationsChangedEvent, loadNotifications);
     const closeOnOutsideClick = (event: MouseEvent) => {
       const target = event.target;
       if (
@@ -68,6 +70,7 @@ export default function NotificationBell({
     return () => {
       active = false;
       window.clearInterval(intervalId);
+      window.removeEventListener(notificationsChangedEvent, loadNotifications);
       document.removeEventListener('mousedown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
@@ -143,7 +146,7 @@ export default function NotificationBell({
             : appearance === 'sidebar'
               ? 'ml-auto flex min-h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white'
               : 'absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[10px] font-bold leading-none text-white'}>
-            {appearance === 'header' ? '' : unreadCount > 99 ? '99+' : unreadCount}
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>

@@ -821,8 +821,8 @@ function VendorEventContent({
         </Link>
       </div>
 
-      <div className="grid gap-2 lg:grid-cols-3">
-        <div className="min-w-0 space-y-2 lg:col-span-2">
+      <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           <article className="min-w-0 overflow-hidden rounded-lg border border-[#e5e5e5] bg-white">
             <div className="relative h-[68px] overflow-hidden bg-gradient-to-br from-[#ff8c63] via-[#f14b2d] to-[#f97316]">
               {event.bannerImageUrl ? (
@@ -838,15 +838,15 @@ function VendorEventContent({
                 {event.category} · {event.eventType.replace('_', ' ')}
               </div>
             </div>
-            <div className="p-2">
-              <h2 className="text-xs font-extrabold leading-3 text-[#202020]">Event details</h2>
-              <div className="mt-1.5 grid grid-cols-2 gap-1">
+            <div className="p-3">
+              <h2 className="text-sm font-extrabold leading-5 text-[#202020]">Event details</h2>
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 <EventDetailTile label="Starts" value={start.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })} />
                 <EventDetailTile label="Ends" value={end.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })} />
                 <EventDetailTile label="Venue" value={event.venue} />
                 <EventDetailTile label="Capacity" value={`${event.availableCapacity} of ${event.capacity} places left`} />
               </div>
-              <div className="mt-1.5">
+              <div className="mt-2">
                 <div className="mb-0.5 flex justify-between text-xs text-[#777]">
                   <span>{event.capacity - event.availableCapacity} registered</span>
                   <span>{fillPercent}% full</span>
@@ -858,24 +858,24 @@ function VendorEventContent({
             </div>
           </article>
 
-          <section className="rounded-lg border border-[#e5e5e5] bg-white p-2">
-            <h2 className="text-xs font-extrabold leading-3 text-[#171717]">About this event</h2>
-            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#666]">{event.description}</p>
+          <section className="rounded-lg border border-[#e5e5e5] bg-white p-3">
+            <h2 className="text-sm font-extrabold leading-5 text-[#171717]">About this event</h2>
+            <p className="mt-1 whitespace-pre-line text-sm leading-6 text-[#666]">{event.description}</p>
           </section>
         </div>
 
         <aside className="min-w-0">
-          <section className="rounded-lg border border-[#e5e5e5] bg-white p-2">
-            <h2 className="text-xs font-extrabold leading-3 text-[#171717]">Vendor spaces</h2>
-            <div className="mt-1.5 rounded-md bg-[#f7f7f7] px-2 py-1.5">
-              <p className="text-xs leading-[8px] text-[#777]">Stands left</p>
-              <p className="text-xs font-bold leading-[10px] text-[#333]">
+          <section className="rounded-lg border border-[#e5e5e5] bg-white p-3">
+            <h2 className="text-sm font-extrabold leading-5 text-[#171717]">Vendor spaces</h2>
+            <div className="mt-2 rounded-md bg-[#f7f7f7] px-3 py-2">
+              <p className="text-xs leading-4 text-[#777]">Stands left</p>
+              <p className="text-sm font-bold leading-5 text-[#333]">
                 {event.availableVendorStands} of {event.vendorStandsAvailable}
               </p>
             </div>
-            <div className="mt-1 rounded-md bg-[#f7f7f7] px-2 py-1.5">
-              <p className="text-xs leading-[8px] text-[#777]">Rate</p>
-              <p className="text-xs font-bold leading-[10px] text-[#333]">
+            <div className="mt-2 rounded-md bg-[#f7f7f7] px-3 py-2">
+              <p className="text-xs leading-4 text-[#777]">Rate</p>
+              <p className="text-sm font-bold leading-5 text-[#333]">
                 R{event.vendorStandRatePerSqm.toLocaleString('en-ZA')}/m²
               </p>
             </div>
@@ -914,9 +914,9 @@ function VendorEventContent({
 
 function EventDetailTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-md bg-[#f7f7f7] px-2 py-1.5">
-      <p className="text-xs leading-[8px] text-[#777]">{label}</p>
-      <p className="mt-0.5 truncate text-xs font-semibold leading-[9px] text-[#333]">{value}</p>
+    <div className="min-w-0 rounded-md bg-[#f7f7f7] px-3 py-2">
+      <p className="text-xs leading-4 text-[#777]">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold leading-5 text-[#333]">{value}</p>
     </div>
   );
 }
