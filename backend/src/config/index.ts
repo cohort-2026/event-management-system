@@ -67,4 +67,12 @@ export const config = {
   vendorDocumentsDir: process.env.VENDOR_DOCUMENTS_DIR || path.resolve(__dirname, '../../private_uploads/vendor-documents'),
   eventBannersDir: process.env.EVENT_BANNERS_DIR || path.resolve(__dirname, '../../public_uploads/event-banners'),
   baseUrl: process.env.BASE_URL || '',
+  emailTheme: {
+    organizationName: process.env.EMAIL_ORG_NAME?.trim() || 'Event Management System',
+    logoUrl: process.env.EMAIL_LOGO_URL?.trim() || '',
+    primaryColor: process.env.EMAIL_PRIMARY_COLOR?.trim() || '#000000',
+    backgroundColor: process.env.EMAIL_BACKGROUND_COLOR?.trim() || '#ffffff',
+    footerText: process.env.EMAIL_FOOTER_TEXT?.trim() || 'You are receiving this email because of activity on your Event Management System account.',
+    supportEmail: process.env.EMAIL_SUPPORT_EMAIL?.trim() || process.env.MAIL_FROM?.trim() || '',
+  },
 };

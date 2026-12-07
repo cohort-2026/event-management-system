@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import type { UserRole } from "@/types/user";
 
@@ -35,8 +35,10 @@ const publicLinks = [
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const showPublicLogo = ["/landing", "/upcoming", "/for/attendees", "/for/organisers", "/for/vendors"].includes(pathname);
 
   const links = user ? (roleLinks[user.role] ?? []) : publicLinks;
   const handleLogout = async () => {
