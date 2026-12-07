@@ -29,13 +29,13 @@ export default function OrganizerTopBar({
       title={<>
         {showTitle && (
           <div className="min-w-0">
-            {title && <Title className="block truncate text-base font-bold text-neutral-900">{title}</Title>}
+            {title && <Title className="block truncate text-2xl font-bold text-neutral-900 sm:text-3xl">{title}</Title>}
             {subtitle && <span className="mt-1 block text-sm text-neutral-500">{subtitle}</span>}
           </div>
         )}
         {heading && (
           <div className="min-w-0">
-            <div className="whitespace-pre-line font-heading text-base font-bold text-neutral-900">{heading}</div>
+            <div className="whitespace-pre-line font-heading text-2xl font-bold text-neutral-900 sm:text-3xl">{heading}</div>
             {headingDetail && <span className="block text-sm font-normal text-neutral-600">{headingDetail}</span>}
           </div>
         )}

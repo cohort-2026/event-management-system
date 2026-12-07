@@ -12,7 +12,7 @@ import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PublishedEventNotice from '@/components/app/PublishedEventNotice';
-import { cancelEvent, completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
+import { completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
 import { getOrganizerProfile } from '@/services/organizerService';
 import type { OrganizerProfile } from '@/services/organizerService';
@@ -118,9 +118,11 @@ function EventLinks({ event }: { event: Event }) {
       <Link className={linkClass} to={`/organizer/events/${event.id}`} aria-label={`Open event hub for ${event.title}`}>
         Event hub
       </Link>
-      <Link className={linkClass} to={`/organizer/events/${event.id}/edit`} aria-label={`Edit ${event.title}`}>
-        Edit event
-      </Link>
+      {event.status === 'DRAFT' && (
+        <Link className={linkClass} to={`/organizer/events/${event.id}/edit`} aria-label={`Edit ${event.title}`}>
+          Edit event
+        </Link>
+      )}
       <Link className={linkClass} to={`/organizer/events/${event.id}/registrations`} aria-label={`View registrations for ${event.title}`}>
         Guest list
       </Link>
@@ -211,9 +213,6 @@ export default function OrganizerDashboard() {
   const [eventFilter, setEventFilter] = useState<EventFilter>('ALL');
   const eventSearch = searchParams.get('search') ?? '';
   const [submittingId, setSubmittingId] = useState<string | null>(null);
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [cancellationEventId, setCancellationEventId] = useState<string | null>(null);
-  const [cancellationReason, setCancellationReason] = useState('');
   const [completingId, setCompletingId] = useState<string | null>(null);
 
   const setEventSearch = (value: string) => {
@@ -345,33 +344,6 @@ export default function OrganizerDashboard() {
     }
   };
 
-  const cancel = async (event: Event) => {
-    const reason = cancellationReason.trim();
-    if (!reason) {
-      setError('Enter a reason before cancelling the event.');
-      return;
-    }
-
-    setError('');
-    setNotice('');
-    setPublishedEventTitle('');
-    setCompletedReportEventId(null);
-    setCancellingId(event.id);
-    try {
-      const response = await cancelEvent(event.id, reason);
-      setNotice(response.data.message ?? 'Event cancelled.');
-      await refreshEvents();
-      setCancellationEventId(null);
-      setCancellationReason('');
-    } catch (cancelError) {
-      setError(axios.isAxiosError(cancelError)
-        ? (cancelError.response?.data?.message ?? 'Event could not be cancelled.')
-        : 'Event could not be cancelled.');
-    } finally {
-      setCancellingId(null);
-    }
-  };
-
   const complete = async (event: Event) => {
     setError('');
     setNotice('');
@@ -455,7 +427,7 @@ export default function OrganizerDashboard() {
           ) : isMyEventsPage ? (
             <DashboardHeader
               title="My events"
-              topBarTitle=""
+              topBarPageTitle
               topBarSubtitle="Create, publish, and manage your events."
               showNavigation={false}
               appearance="analytics"
@@ -477,7 +449,6 @@ export default function OrganizerDashboard() {
             </div>
           )}
 
-          {isMyEventsPage && <h1 className="sr-only">My events</h1>}
           {error && (
             <div role="alert" className="mb-5 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
               <span>{error}</span>
@@ -913,7 +884,6 @@ export default function OrganizerDashboard() {
                         {matchingEvents.map(event => {
                           const booked = bookedPlaces(event);
                           const allocatedStands = Math.max(0, event.vendorStandsAvailable - event.availableVendorStands);
-                          const past = isPastEvent(event);
                           const eventHref = `/organizer/events/${event.id}`;
                           return (
                             <tr key={event.id} className="align-middle transition-colors">
@@ -977,68 +947,11 @@ export default function OrganizerDashboard() {
                                 ) : <span className="text-neutral-600">—</span>}
                               </td>
                               <td className="px-5 py-3">
-                                <div className="flex min-w-56 flex-wrap justify-end gap-2">
-                                  {event.status === 'DRAFT' ? (
-                                    <>
-                                      <Link to={`/organizer/events/${event.id}`}>
-                                        <Button variant="secondary" size="sm">Event hub</Button>
-                                      </Link>
-                                      <Link to={`/organizer/events/${event.id}/edit`}>
-                                        <Button variant="secondary" size="sm">Edit</Button>
-                                      </Link>
-                                      <Button size="sm" loading={submittingId === event.id} onClick={() => void publish(event.id)}>
-                                        Publish
-                                      </Button>
-                                    </>
-                                  ) : event.status === 'PUBLISHED' ? (
-                                    <>
-                                      <Link to={`/organizer/events/${event.id}`}>
-                                        <Button variant="secondary" size="sm">Event hub</Button>
-                                      </Link>
-                                      <Link to={`/organizer/events/${event.id}/edit`}>
-                                        <Button variant="secondary" size="sm">Edit</Button>
-                                      </Link>
-                                      {past && <Button size="sm" loading={completingId === event.id} onClick={() => void complete(event)}>Complete</Button>}
-                                      <Button variant="danger" size="sm" loading={cancellingId === event.id} onClick={() => { setCancellationEventId(event.id); setCancellationReason(''); }}>Cancel</Button>
-                                    </>
-                                  ) : (
-                                    <Link to={`/events/${event.id}`}>
-                                      <Button variant="secondary" size="sm">View</Button>
-                                    </Link>
-                                  )}
-                                  <div className="flex w-full justify-end gap-3">
-                                    <Link to={`/organizer/events/${event.id}/registrations`} className="text-xs font-semibold text-brand-700 underline underline-offset-4">
-                                      Guest list
-                                    </Link>
-                                    <Link to={`/organizer/events/${event.id}/vendors`} className="text-xs font-semibold text-brand-700 underline underline-offset-4">
-                                      Stand requests
-                                    </Link>
-                                  </div>
+                                <div className="flex justify-end">
+                                  <Link to={eventHref} aria-label={`View ${event.title}`}>
+                                    <Button variant="secondary" size="sm">View</Button>
+                                  </Link>
                                 </div>
-                                {cancellationEventId === event.id && (
-                                  <form className="mt-4 rounded-lg border border-rose-200 bg-rose-50/50 p-4" onSubmit={submitEvent => { submitEvent.preventDefault(); void cancel(event); }}>
-                                    <label htmlFor={`cancellation-reason-${event.id}`} className="block text-sm font-semibold text-neutral-900">Reason for cancellation</label>
-                                    <p id={`cancellation-reason-help-${event.id}`} className="mt-1 text-xs text-neutral-600">This reason will be included in the cancellation email to registered attendees and approved vendors.</p>
-                                    <textarea
-                                      id={`cancellation-reason-${event.id}`}
-                                      aria-describedby={`cancellation-reason-help-${event.id}`}
-                                      required
-                                      maxLength={500}
-                                      rows={3}
-                                      value={cancellationReason}
-                                      onChange={changeEvent => setCancellationReason(changeEvent.target.value)}
-                                      placeholder="Explain why this event is being cancelled"
-                                      className="mt-3 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
-                                    />
-                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                                      <span className="text-xs text-neutral-500">{cancellationReason.length}/500</span>
-                                      <div className="flex gap-2">
-                                        <Button type="button" variant="secondary" size="sm" onClick={() => { setCancellationEventId(null); setCancellationReason(''); }}>Keep event</Button>
-                                        <Button type="submit" variant="danger" size="sm" loading={cancellingId === event.id} disabled={!cancellationReason.trim()}>Confirm cancellation</Button>
-                                      </div>
-                                    </div>
-                                  </form>
-                                )}
                               </td>
                             </tr>
                           );

@@ -144,6 +144,7 @@ model User {
   passwordResetToken PasswordResetToken?
   passwordSetupToken PasswordSetupToken?
   organizedEvents     Event[]
+  eventCreationProgress EventCreationProgress?
   bookings            Booking[]
   cancelledBookings   Booking[] @relation("BookingCancelledBy")
   waitlistEntries     WaitlistEntry[]
@@ -167,6 +168,15 @@ model User {
   profileRejectionReason String? @map("profile_rejection_reason")
 
   @@map("users")
+}
+
+model EventCreationProgress {
+  userId    String   @id @map("user_id")
+  data      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("event_creation_progress")
 }
 
 model AuditLog {

@@ -2,52 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/useAuth';
-import {
-  getNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-  type AppNotification,
-} from '@/services/notificationService';
+import { useNotifications } from '@/hooks/useNotifications';
+import { refreshNotifications, type AppNotification } from '@/services/notificationService';
+
+const recentNotificationLimit = 5;
 
 export default function NotificationBell({
   appearance = 'default',
   compact = false,
   initiallyOpen = false,
   onClose,
+  disabled = false,
+  confirmNavigation,
 }: {
   appearance?: 'default' | 'sidebar' | 'header';
   compact?: boolean;
   initiallyOpen?: boolean;
   onClose?: () => void;
+  disabled?: boolean;
+  confirmNavigation?: () => boolean;
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, error, busy, loading, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(initiallyOpen);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    const loadNotifications = async () => {
-      try {
-        const response = await getNotifications();
-        if (!active) return;
-        setNotifications(response.data.data);
-        setUnreadCount(response.data.unreadCount);
-        setError('');
-      } catch {
-        if (active) setError('Notifications could not be loaded.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    void loadNotifications();
-    const intervalId = window.setInterval(() => void loadNotifications(), 30_000);
     const closeOnOutsideClick = (event: MouseEvent) => {
       const target = event.target;
       if (
@@ -66,26 +47,14 @@ export default function NotificationBell({
     document.addEventListener('mousedown', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);
     return () => {
-      active = false;
-      window.clearInterval(intervalId);
       document.removeEventListener('mousedown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [onClose]);
 
   const openNotification = async (notification: AppNotification) => {
-    if (!notification.readAt) {
-      try {
-        await markNotificationRead(notification.id);
-        setNotifications(current => current.map(item =>
-          item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item,
-        ));
-        setUnreadCount(count => Math.max(0, count - 1));
-      } catch {
-        setError('This notification could not be marked as read.');
-        return;
-      }
-    }
+    if (confirmNavigation && !confirmNavigation()) return;
+    if (!notification.readAt && !await markRead(notification.id)) return;
 
     setOpen(false);
     onClose?.();
@@ -100,29 +69,16 @@ export default function NotificationBell({
     navigate(notification.link);
   };
 
-  const markAllRead = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await markAllNotificationsRead();
-      const readAt = new Date().toISOString();
-      setNotifications(current => current.map(notification => ({ ...notification, readAt })));
-      setUnreadCount(0);
-    } catch {
-      setError('Notifications could not be marked as read.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => {
           if (open) onClose?.();
+          else refreshNotifications();
           setOpen(current => !current);
         }}
         className={appearance === 'sidebar'
@@ -130,20 +86,20 @@ export default function NotificationBell({
             compact ? 'w-full px-2.5 py-2 text-[12px]' : 'w-full px-2.5 py-2.5 text-[12px]'
           } ${open ? 'bg-brand-50 text-brand-800' : 'text-neutral-700'}`
           : appearance === 'header'
-            ? 'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-800'
-            : 'relative flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50'}
+            ? 'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50 hover:text-brand-800 disabled:cursor-not-allowed disabled:opacity-50'
+            : 'relative flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50'}
       >
         <svg className={appearance === 'sidebar' ? 'h-4 w-4 shrink-0' : appearance === 'header' ? 'h-4 w-4' : 'h-5 w-5'} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V4a2 2 0 10-4 0v1.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
         </svg>
         {appearance === 'sidebar' && <span className="flex-1 text-left">Notifications</span>}
         {unreadCount > 0 && (
-          <span className={appearance === 'header'
+          <span aria-hidden="true" className={appearance === 'header'
             ? 'absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full border border-white bg-rose-600 px-0.5 text-[10px] font-bold leading-none text-white'
             : appearance === 'sidebar'
               ? 'ml-auto flex min-h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white'
               : 'absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[10px] font-bold leading-none text-white'}>
-            {appearance === 'header' ? '' : unreadCount > 99 ? '99+' : unreadCount}
+            {appearance === 'header' && user?.role !== 'ORGANIZER' ? '' : unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>
@@ -153,7 +109,7 @@ export default function NotificationBell({
           data-notification-panel
           role="region"
           aria-label="Notifications"
-          className={`${user?.role === 'VENDOR' ? 'vendor-notification-panel ' : ''}fixed right-3 top-14 z-[60] max-h-[calc(100dvh-4rem)] w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xl sm:right-5 sm:top-[4.5rem]`}
+          className={`${user?.role === 'VENDOR' ? 'vendor-notification-panel ' : ''}fixed right-3 top-14 z-[60] flex max-h-[calc(100dvh-5rem)] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xl sm:right-5 sm:top-[4.5rem]`}
         >
             <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
               <h2 className="notification-panel-title text-sm font-bold text-neutral-900">Notifications</h2>
@@ -171,14 +127,15 @@ export default function NotificationBell({
             {error && <p role="alert" className="px-4 py-2 text-xs text-rose-700">{error}</p>}
             {loading ? (
               <p role="status" className="px-4 py-8 text-center text-sm text-neutral-500">Loading notifications…</p>
-            ) : notifications.length === 0 ? (
+            ) : notifications.length === 0 && !error ? (
               <p className="px-4 py-8 text-center text-sm text-neutral-500">You’re all caught up.</p>
-            ) : (
-              <ul className="max-h-[calc(100dvh-6rem)] divide-y divide-neutral-100 overflow-y-auto">
-                {notifications.map(notification => (
+            ) : notifications.length > 0 ? (
+              <ul className="min-h-0 flex-1 divide-y divide-neutral-100 overflow-y-auto">
+                {notifications.slice(0, recentNotificationLimit).map(notification => (
                   <li key={notification.id}>
                     <button
                       type="button"
+                      disabled={busy}
                       onClick={() => void openNotification(notification)}
                       className={`w-full px-4 py-3 text-left transition-colors hover:bg-neutral-50 ${notification.readAt ? '' : 'bg-brand-50/60'}`}
                     >
@@ -196,10 +153,15 @@ export default function NotificationBell({
                   </li>
                 ))}
               </ul>
-            )}
-            {(user?.role === 'VENDOR' || user?.role === 'ATTENDEE') && (
+            ) : null}
+            {(user?.role === 'VENDOR' || user?.role === 'ATTENDEE' || user?.role === 'ORGANIZER') && (
               <div className="border-t border-neutral-100 p-3 text-right">
-                <button type="button" onClick={() => { setOpen(false); navigate(user?.role === 'VENDOR' ? '/vendor/notifications' : '/attendee/notifications'); }} className="text-xs font-semibold text-brand-700 hover:underline">
+                <button type="button" onClick={() => {
+                  if (confirmNavigation && !confirmNavigation()) return;
+                  setOpen(false);
+                  onClose?.();
+                  navigate(user?.role === 'VENDOR' ? '/vendor/notifications' : user?.role === 'ORGANIZER' ? '/organizer/notifications' : '/attendee/notifications');
+                }} className="text-xs font-semibold text-brand-700 hover:underline">
                   View all notifications
                 </button>
               </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
 import { DashboardHeader } from '@/components/layout/DashboardSidebar';
@@ -8,41 +8,13 @@ import Button from '@/components/legacy/Button';
 import Input from '@/components/legacy/Input';
 import Select from '@/components/legacy/Select';
 import Textarea from '@/components/legacy/Textarea';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import PublishedEventNotice from '@/components/app/PublishedEventNotice';
-import { createEvent, getManagedEvent, publishEvent, updateEvent, uploadEventBanner } from '@/services/eventService';
+import { clearEventCreationProgress, createEvent, getEventCreationProgress, getManagedEvent, publishEvent, saveEventCreationProgress, updateEvent, uploadEventBanner } from '@/services/eventService';
 import { getOrganizerProfile } from '@/services/organizerService';
 import type { CreateEventDto, Event, EventType } from '@/types/event';
 import type { ProfileApprovalStatus } from '@/types/user';
-
-interface TicketForm {
-  name: string;
-  description: string;
-  price: string;
-  quantity: string;
-  isFree: boolean;
-  soldQuantity: number;
-}
-
-interface EventForm {
-  title: string;
-  description: string;
-  category: string;
-  categoryOther: string;
-  eventType: EventType;
-  venue: string;
-  meetingDetails: string;
-  directions: string;
-  parkingInformation: string;
-  startTime: string;
-  endTime: string;
-  registrationOpensAt: string;
-  registrationClosesAt: string;
-  capacity: string;
-  vendorStandsAvailable: string;
-  vendorStandRatePerSqm: string;
-  bannerImageUrl: string;
-  ticketTypes: TicketForm[];
-}
+import type { EventForm, TicketForm } from '@/types/eventCreationProgress';
 
 const EMPTY_TICKET: TicketForm = { name: 'General admission', description: '', price: '0', quantity: '', isFree: true, soldQuantity: 0 };
 const MAX_BANNER_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -83,7 +55,12 @@ function EventStatusPage({ title, children }: { title: string; children: ReactNo
       <div className="flex flex-col lg:flex-row">
         <OrganizerSidebar />
         <section className="min-w-0 flex-1 p-4 sm:p-6">
-          <DashboardHeader title={title} topBarPageTitle={title === 'Create event'} showNavigation={false} />
+          <DashboardHeader
+            title={title}
+            topBarPageTitle
+            topBarSubtitle={title === 'Edit event' ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
+            showNavigation={false}
+          />
           {children}
         </section>
       </div>
@@ -154,6 +131,9 @@ export default function CreateEvent() {
   const formRef = useRef<HTMLFormElement>(null);
   const reviewConfirmed = useRef(false);
   const savingRef = useRef(false);
+  const savingProgressRef = useRef(false);
+  const allowExitRef = useRef(false);
+  const signOutResolver = useRef<((allowed: boolean) => void) | null>(null);
   const createdEventId = useRef<string | null>(null);
   const state: unknown = location.state;
   const savedResult = isSavedResult(state) && state.eventId === id ? state : null;
@@ -175,6 +155,21 @@ export default function CreateEvent() {
   const [step, setStep] = useState(0);
   const [expandedTicketIndex, setExpandedTicketIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [progressLoading, setProgressLoading] = useState(!isEditing);
+  const [progressLoaded, setProgressLoaded] = useState(isEditing);
+  const [progressRetry, setProgressRetry] = useState(0);
+  const [progressError, setProgressError] = useState('');
+  const [progressNotice, setProgressNotice] = useState('');
+  const [progressSaving, setProgressSaving] = useState(false);
+  const [hasSavedProgress, setHasSavedProgress] = useState(false);
+  const [signOutPending, setSignOutPending] = useState(false);
+  const [savedProgress, setSavedProgress] = useState(() => JSON.stringify({ form: EMPTY_FORM, step: 0 }));
+  const hasContent = JSON.stringify(form) !== JSON.stringify(EMPTY_FORM) || Boolean(bannerImageFile);
+  const hasUnsavedProgress = JSON.stringify({ form, step }) !== savedProgress || Boolean(bannerImageFile);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    !isEditing && hasContent && !completed && !allowExitRef.current &&
+    currentLocation.pathname !== nextLocation.pathname,
+  );
 
   useEffect(() => {
     if (!bannerPreviewUrl.startsWith('blob:')) return;
@@ -222,6 +217,121 @@ export default function CreateEvent() {
       });
     return () => { active = false; };
   }, [isEditing]);
+
+  useEffect(() => {
+    if (isEditing || profileApprovalStatus !== 'APPROVED') return;
+    let active = true;
+    getEventCreationProgress()
+      .then(response => {
+        if (!active) return;
+        const progress = response.data.data;
+        if (progress) {
+          setForm(progress.form);
+          setStep(progress.step);
+          setSavedProgress(JSON.stringify({ form: progress.form, step: progress.step }));
+          setHasSavedProgress(true);
+          setProgressNotice('Your saved event creation progress has been restored.');
+        }
+        setProgressLoaded(true);
+      })
+      .catch(loadError => { if (active) setProgressError(getApiError(loadError, 'Saved event progress could not be loaded.')); })
+      .finally(() => { if (active) setProgressLoading(false); });
+    return () => { active = false; };
+  }, [isEditing, profileApprovalStatus, progressRetry]);
+
+  useEffect(() => {
+    if (isEditing || completed || !hasUnsavedProgress) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isEditing, completed, hasUnsavedProgress]);
+
+  const saveProgress = async (): Promise<boolean> => {
+    if (savingProgressRef.current) return false;
+    savingProgressRef.current = true;
+    setProgressSaving(true);
+    setProgressError('');
+    setProgressNotice('');
+    try {
+      const bannerImageUrl = bannerImageFile
+        ? (await uploadEventBanner(bannerImageFile)).data.data.url
+        : form.bannerImageUrl;
+      const progress = { form: { ...form, bannerImageUrl }, step };
+      await saveEventCreationProgress(progress);
+      setSavedProgress(JSON.stringify(progress));
+      setForm(progress.form);
+      setBannerImageFile(null);
+      setBannerPreviewUrl('');
+      setHasSavedProgress(true);
+      setProgressNotice('Event creation progress saved to your account.');
+      return true;
+    } catch (saveError) {
+      setProgressError(getApiError(saveError, 'Event progress could not be saved. Please try again.'));
+      return false;
+    } finally {
+      savingProgressRef.current = false;
+      setProgressSaving(false);
+    }
+  };
+
+  const discardProgress = async () => {
+    if (!window.confirm('Discard your saved event creation progress and start over?')) return;
+    savingProgressRef.current = true;
+    setProgressSaving(true);
+    setProgressError('');
+    try {
+      await clearEventCreationProgress();
+      setForm(EMPTY_FORM);
+      setStep(0);
+      setBannerImageFile(null);
+      setBannerPreviewUrl('');
+      setFieldErrors({});
+      setHasSavedProgress(false);
+      setSavedProgress(JSON.stringify({ form: EMPTY_FORM, step: 0 }));
+      setProgressNotice('Saved event creation progress discarded.');
+    } catch (discardError) {
+      setProgressError(getApiError(discardError, 'Event progress could not be discarded. Please try again.'));
+    } finally {
+      savingProgressRef.current = false;
+      setProgressSaving(false);
+    }
+  };
+
+  const beforeSignOut = (): Promise<boolean> => {
+    if (savingRef.current) {
+      setError('Please wait for the event to finish saving before signing out.');
+      return Promise.resolve(false);
+    }
+    if (isEditing || !hasContent || completed) return Promise.resolve(true);
+    return new Promise(resolve => {
+      signOutResolver.current = resolve;
+      setSignOutPending(true);
+    });
+  };
+
+  const continueEditing = () => {
+    if (progressSaving || saving) return;
+    if (blocker.state === 'blocked') blocker.reset();
+    signOutResolver.current?.(false);
+    signOutResolver.current = null;
+    setSignOutPending(false);
+    setProgressError('');
+  };
+
+  const saveAndExit = async () => {
+    if (!await saveProgress()) return;
+    if (signOutResolver.current) {
+      allowExitRef.current = true;
+      signOutResolver.current(true);
+      signOutResolver.current = null;
+      setSignOutPending(false);
+    } else if (blocker.state === 'blocked') {
+      blocker.proceed();
+    }
+  };
 
   const updateForm = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
     setForm(current => ({ ...current, [key]: value }));
@@ -408,15 +518,14 @@ export default function CreateEvent() {
   const handleBannerImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    event.target.value = '';
     const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
     if (!BANNER_IMAGE_EXTENSIONS.has(extension) && !BANNER_IMAGE_TYPES.has(file.type)) {
       setError('Choose a JPG, PNG, or WebP image.');
-      event.target.value = '';
       return;
     }
     if (file.size > MAX_BANNER_IMAGE_BYTES) {
       setError('Event images must be 5 MB or smaller.');
-      event.target.value = '';
       return;
     }
     setError('');
@@ -562,7 +671,10 @@ export default function CreateEvent() {
         : await createEvent(payload);
       let event = saved.data.data;
       let successMessage = saved.data.message ?? (isEditing ? 'Event changes saved.' : 'Event saved as a draft.');
-      if (!eventId) createdEventId.current = event.id;
+      if (!eventId) {
+        createdEventId.current = event.id;
+        setHasSavedProgress(false);
+      }
       if (publishAfterSave) {
         try {
           const published = await publishEvent(event.id);
@@ -572,7 +684,10 @@ export default function CreateEvent() {
           setExistingEvent(event);
           const message = `Event was saved as a draft, but could not be published: ${getApiError(publishError, 'Please try again.')}`;
           setError(message);
-          if (!isEditing) navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: false, message } });
+          if (!isEditing) {
+            allowExitRef.current = true;
+            navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: false, message } });
+          }
           return;
         }
       }
@@ -582,6 +697,7 @@ export default function CreateEvent() {
       setPublishedEventTitle(publishedInThisAction ? event.title : '');
       setCompleted(true);
       if (!isEditing) {
+        allowExitRef.current = true;
         navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { eventId: event.id, completed: true, message: successMessage, published: publishedInThisAction, eventTitle: event.title } });
       }
     } catch (submitError) {
@@ -633,6 +749,18 @@ export default function CreateEvent() {
     );
   }
 
+  if (!isEditing && progressLoading) {
+    return <EventStatusPage title="Create event"><p role="status" className="py-16 text-center text-neutral-500">Loading saved event progress…</p></EventStatusPage>;
+  }
+  if (!isEditing && !progressLoaded) {
+    return (
+      <EventStatusPage title="Create event">
+        <p role="alert" className="rounded-lg bg-rose-50 p-4 text-rose-700">{progressError}</p>
+        <Button type="button" className="mt-4" onClick={() => { setProgressLoading(true); setProgressError(''); setProgressRetry(current => current + 1); }}>Try again</Button>
+      </EventStatusPage>
+    );
+  }
+
   if (isEditing && error && !existingEvent) {
     return <EventStatusPage title="Edit event"><p role="alert" className="rounded-lg bg-rose-50 p-4 text-rose-700">{error}</p></EventStatusPage>;
   }
@@ -648,21 +776,33 @@ export default function CreateEvent() {
   return (
     <PageWrapper appearance="light">
       <div className="flex flex-col lg:flex-row">
-        <OrganizerSidebar />
+        <OrganizerSidebar beforeSignOut={!isEditing ? beforeSignOut : undefined} />
         <section className="min-w-0 flex-1 p-4 sm:p-6">
           <DashboardHeader
-            title={isEditing ? 'Edit event' : 'Create event'}
-            topBarPageTitle={!isEditing}
-            subtitle={isEditing ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
-            topBarSubtitle={!isEditing ? 'Complete the event details, ticket tiers, and venue information.' : undefined}
-            showNavigation={isEditing}
-            confirmNotificationNavigation={confirmLeave}
-            notificationsDisabled={saving}
-            breadcrumbs={[
-              { label: 'Dashboard', to: '/organizer' },
-              { label: isEditing ? 'Edit event' : 'Create event', to: isEditing ? '/organizer/events' : '/organizer/events/new' },
-            ]}
+            title={completed && publishedEventTitle ? 'Event published' : isEditing ? 'Edit event' : 'Create event'}
+            topBarPageTitle
+            topBarSubtitle={completed && publishedEventTitle ? undefined : 'Complete the event details, ticket tiers, and venue information.'}
+            showNavigation={false}
+            confirmNotificationNavigation={isEditing ? confirmLeave : undefined}
+            notificationsDisabled={saving || progressSaving}
           />
+
+          {!isEditing && !completed && (
+            <section aria-label="Event creation progress" className="mb-5 rounded-xl border border-neutral-200 bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-neutral-900">Save your progress</p>
+                  <p className="mt-1 text-xs text-neutral-600">Save incomplete details to your account and return to Create event to continue. Save before closing or refreshing this page.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {hasSavedProgress && <Button type="button" variant="secondary" size="sm" disabled={saving || progressSaving} onClick={() => void discardProgress()}>Discard saved progress</Button>}
+                  <Button type="button" size="sm" loading={progressSaving} disabled={saving || !hasContent} onClick={() => void saveProgress()}>Save progress</Button>
+                </div>
+              </div>
+              {progressNotice && <p role="status" className="mt-3 text-sm text-emerald-700">{progressNotice}</p>}
+              {progressError && blocker.state !== 'blocked' && !signOutPending && <p role="alert" className="mt-3 text-sm text-rose-700">{progressError}</p>}
+            </section>
+          )}
 
           {isEditing && existingEvent?.status === 'PUBLISHED' && !publishedEventTitle && (
             <section aria-label="Published event status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
@@ -692,10 +832,16 @@ export default function CreateEvent() {
                   <p className="mt-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm !text-emerald-800">{notice}</p>
                 </section>
               )}
-              <Button type="button" variant="secondary" onClick={() => {
-                setCompleted(false);
-                setPublishedEventTitle('');
-              }}>Continue editing</Button>
+              {existingEvent?.status === 'PUBLISHED' ? (
+                <Link to={`/organizer/events/${existingEvent.id}`} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-neutral-200 bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-200">
+                  View event
+                </Link>
+              ) : (
+                <Button type="button" variant="secondary" onClick={() => {
+                  setCompleted(false);
+                  setPublishedEventTitle('');
+                }}>Continue editing</Button>
+              )}
             </div>
           ) : (
             <form
@@ -718,6 +864,7 @@ export default function CreateEvent() {
               }}
               className="rounded-2xl border border-neutral-200 bg-white shadow-sm"
             >
+              <fieldset disabled={progressSaving}>
               <ol aria-label="Event creation steps" className="grid grid-cols-2 gap-3 border-b border-neutral-100 px-5 py-5 sm:grid-cols-4 sm:px-7">
                 {CREATE_STEPS.map((label, index) => (
                   <li key={label}>
@@ -808,10 +955,10 @@ export default function CreateEvent() {
                           onChange={handleBannerImageChange}
                           helperText="JPG, PNG, or WebP; maximum file size 5 MB."
                         />
-                        {bannerImageFile && (
+                        {(bannerImageFile || form.bannerImageUrl) && (
                           <div className="mt-2 flex items-center justify-between gap-3 text-xs text-neutral-500">
-                            <span className="truncate">{bannerImageFile.name}</span>
-                            <button type="button" className="shrink-0 font-semibold text-rose-700 hover:underline" onClick={() => setBannerImageFile(null)}>
+                            <span className="truncate">{bannerImageFile?.name ?? 'Saved image'}</span>
+                            <button type="button" className="shrink-0 font-semibold text-rose-700 hover:underline" onClick={() => { setBannerImageFile(null); setBannerPreviewUrl(''); updateForm('bannerImageUrl', ''); }}>
                               Remove image
                             </button>
                           </div>
@@ -1048,7 +1195,7 @@ export default function CreateEvent() {
                             );
                           })}
                         </div>
-                        <Button type="button" variant="secondary" size="sm" className="mt-2 w-full border-dashed" onClick={addTicketType}>
+                        <Button type="button" variant="secondary" size="sm" className="mt-2 w-full border-dashed" onClick={addTicketType} disabled={form.ticketTypes.length >= 20}>
                           <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 5v14m7-7H5" />
                           </svg>
@@ -1242,8 +1389,22 @@ export default function CreateEvent() {
                   </div>
                 )}
               </div>
+              </fieldset>
             </form>
           )}
+          <Dialog open={blocker.state === 'blocked' || signOutPending} onOpenChange={open => { if (!open) continueEditing(); }}>
+            <DialogContent showCloseButton={false} onEscapeKeyDown={event => { if (progressSaving || saving) event.preventDefault(); }} onPointerDownOutside={event => { if (progressSaving || saving) event.preventDefault(); }}>
+              <DialogHeader>
+                <DialogTitle>Leave event creation?</DialogTitle>
+                <DialogDescription>Continue editing, or save your progress to your account and exit. You can resume from Create event later.</DialogDescription>
+              </DialogHeader>
+              {progressError && <p role="alert" className="text-sm text-rose-700">{progressError}</p>}
+              <DialogFooter>
+                <Button type="button" variant="secondary" disabled={progressSaving || saving} onClick={continueEditing}>Continue editing</Button>
+                <Button type="button" loading={progressSaving} disabled={saving} onClick={() => void saveAndExit()}>Save progress and exit</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </section>
       </div>
     </PageWrapper>

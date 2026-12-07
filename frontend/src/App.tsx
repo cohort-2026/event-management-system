@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { useAuth } from '@/context/useAuth';
 import ProtectedRoute from '@/components/layout/ProtectedRoute';
@@ -66,14 +66,8 @@ import VendorProfileApprovalQueue from '@/pages/admin/VendorProfileApprovalQueue
 import AdminAuditHistory from '@/pages/admin/AdminAuditHistory';
 import AdminReports from '@/pages/admin/AdminReports';
 
-export default function App() {
-  return (
-    <AuthProvider>
-      <BrowserRouter>
-        <NavbarVisibility />
-        <Toaster />
-        <Routes>
-
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<AppLayout />}>
           {/* ── Root: landing entry for guests, dashboard for signed-in users ── */}
           <Route path="/" element={<RootRedirect />} />
 
@@ -158,10 +152,15 @@ export default function App() {
           </Route>
 
           <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
-  );
+  </Route>,
+));
+
+export default function App() {
+  return <AuthProvider><RouterProvider router={router} /></AuthProvider>;
+}
+
+function AppLayout() {
+  return <><NavbarVisibility /><Toaster /><Outlet /></>;
 }
 
 function NavbarVisibility() {

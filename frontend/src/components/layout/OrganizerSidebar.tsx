@@ -12,6 +12,6 @@ const items: RoleNavigationItem[] = [
   { label: 'Profile Organization', to: '/organizer/profile', icon: <Building2 size={18} /> },
 ];
 
-export default function OrganizerSidebar() {
-  return <RoleSidebar role="Organizer" items={items} profileTo="/organizer/profile" />;
+export default function OrganizerSidebar({ beforeSignOut }: { beforeSignOut?: () => Promise<boolean> }) {
+  return <RoleSidebar role="Organizer" items={items} profileTo="/organizer/profile" beforeSignOut={beforeSignOut} />;
 }

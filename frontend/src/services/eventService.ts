@@ -1,6 +1,8 @@
 import api from '@/services/api';
+import { refreshNotifications } from '@/services/notificationService';
 import type { Event, CreateEventDto, UpdateEventDto } from '@/types/event';
 import type { FinalEventReport } from '@/types/eventReport';
+import type { EventCreationProgress } from '@/types/eventCreationProgress';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -57,9 +59,19 @@ export const uploadEventBanner = (file: File) => {
   });
 };
 export const createEvent     = (data: CreateEventDto)                => api.post<ApiResponse<Event>>('/events', data);
+export const getEventCreationProgress = () =>
+  api.get<ApiResponse<EventCreationProgress | null>>('/event-creation-progress');
+export const saveEventCreationProgress = (progress: EventCreationProgress) =>
+  api.put<{ success: boolean; message: string }>('/event-creation-progress', progress);
+export const clearEventCreationProgress = () =>
+  api.delete<{ success: boolean; message: string }>('/event-creation-progress');
 export const updateEvent     = (id: string, data: UpdateEventDto)    => api.put<ApiResponse<Event>>(`/events/${id}`, data);
 export const deleteEvent     = (id: string)                          => api.delete(`/events/${id}`);
-export const publishEvent      = (id: string)                        => api.patch<ApiResponse<Event>>(`/events/${id}/publish`);
+export const publishEvent = async (id: string) => {
+  const response = await api.patch<ApiResponse<Event>>(`/events/${id}/publish`);
+  refreshNotifications();
+  return response;
+};
 export const cancelEvent     = (id: string, reason: string)           => api.patch<ApiActionResponse>(`/events/${id}/cancel`, { reason });
 export const completeEvent   = (id: string)                          => api.patch<ApiResponse<Event>>(`/events/${id}/complete`);
 export const getEventRegistrations = (id: string, params?: { page?: number; limit?: number }) =>

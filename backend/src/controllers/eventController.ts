@@ -347,38 +347,42 @@ export const createEvent = async (req: Request, res: Response, next: NextFunctio
     }
 
     const data = parsed.value;
-    const event = await prisma.event.create({
-      data: {
-        title: data.title,
-        description: data.description,
-        category: data.category,
-        venue: data.venue,
-        date: data.startTime,
-        startTime: data.startTime,
-        endTime: data.endTime,
-        registrationOpensAt: data.registrationOpensAt,
-        registrationClosesAt: data.registrationClosesAt,
-        eventType: data.eventType,
-        meetingDetails: data.meetingDetails,
-        directions: data.directions,
-        parkingInformation: data.parkingInformation,
-        bannerImageUrl: data.bannerImageUrl,
-        vendorStandsAvailable: data.vendorStandsAvailable,
-        capacity: data.capacity,
-        availableCapacity: data.capacity,
-        isFree: data.isFree,
-        price: data.price,
-        vendorStandRatePerSqm: data.vendorStandRatePerSqm,
-        status: EventStatus.DRAFT,
-        organizerId: req.user!.id,
-        ticketTypes: {
-          create: data.ticketTypes.map(ticket => ({
-            ...ticket,
-            availableQuantity: ticket.quantity,
-          })),
+    const event = await prisma.$transaction(async transaction => {
+      const created = await transaction.event.create({
+        data: {
+          title: data.title,
+          description: data.description,
+          category: data.category,
+          venue: data.venue,
+          date: data.startTime,
+          startTime: data.startTime,
+          endTime: data.endTime,
+          registrationOpensAt: data.registrationOpensAt,
+          registrationClosesAt: data.registrationClosesAt,
+          eventType: data.eventType,
+          meetingDetails: data.meetingDetails,
+          directions: data.directions,
+          parkingInformation: data.parkingInformation,
+          bannerImageUrl: data.bannerImageUrl,
+          vendorStandsAvailable: data.vendorStandsAvailable,
+          capacity: data.capacity,
+          availableCapacity: data.capacity,
+          isFree: data.isFree,
+          price: data.price,
+          vendorStandRatePerSqm: data.vendorStandRatePerSqm,
+          status: EventStatus.DRAFT,
+          organizerId: req.user!.id,
+          ticketTypes: {
+            create: data.ticketTypes.map(ticket => ({
+              ...ticket,
+              availableQuantity: ticket.quantity,
+            })),
+          },
         },
-      },
-      include: eventInclude,
+        include: eventInclude,
+      });
+      await transaction.eventCreationProgress.deleteMany({ where: { userId: req.user!.id } });
+      return created;
     });
 
     res.status(201).json({ success: true, data: serializeEvent(event), message: 'Event saved as a draft.' });
@@ -785,7 +789,16 @@ export const publishEvent = async (req: Request, res: Response, next: NextFuncti
         },
         data: { status: EventStatus.PUBLISHED },
       });
-      return updated.count === 1 ? 'published' as const : 'changed' as const;
+      if (updated.count !== 1) return 'changed' as const;
+      await transaction.notification.create({
+        data: {
+          recipientId: event.organizerId,
+          title: 'Event published',
+          message: `${event.title} has been published and is now available.`,
+          link: `/organizer/events/${eventId}`,
+        },
+      });
+      return 'published' as const;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     if (outcome !== 'published') {
