@@ -208,13 +208,14 @@ test('notifications are authenticated and always scoped to the recipient', () =>
   assert.match(notificationRoutes, /router\.get\('\/',\s*requireAuth,\s*async/);
   assert.match(notificationRoutes, /router\.patch\('\/read-all',\s*requireAuth,\s*async/);
   assert.match(notificationRoutes, /router\.patch\('\/:id\/read',\s*requireAuth,\s*async/);
-  assert.match(notificationRoutes, /where: \{ recipientId \}/);
+  assert.match(notificationRoutes, /const where = \{\s*recipientId,/);
   assert.match(notificationRoutes, /where: \{ id, recipientId: req\.user!\.id/);
   assert.match(notificationRoutes, /pagination:/);
 });
 
 test('notification bell shows recent notifications and links to every role inbox', () => {
-  assert.match(notificationBell, /getNotifications\(1,\s*5\)/);
+  assert.match(notificationBell, /useNotifications\('all',\s*recentNotificationLimit\)/);
+  assert.match(notificationBell, /const recentNotificationLimit = 5/);
   assert.match(notificationBell, /View all notifications/);
   assert.match(notificationBell, /ADMIN:\s*'\/admin\/notifications'/);
   assert.match(notificationBell, /ORGANIZER:\s*'\/organizer\/notifications'/);
@@ -223,7 +224,7 @@ test('notification bell shows recent notifications and links to every role inbox
   assert.match(organizerNotificationsLink, /<NotificationBell/);
   assert.match(frontendApp, /path="\/admin\/notifications"\s+element={<AdminNotifications \/>}/);
   assert.match(adminLayout, /to: '\/admin\/notifications'/);
-  assert.match(adminNotificationsPage, /getNotifications\(page,\s*pageSize\)/);
+  assert.match(adminNotificationsPage, /getNotifications\(page,\s*pageSize,\s*status\)/);
   assert.match(adminNotificationsPage, /markAllNotificationsRead/);
 });
 

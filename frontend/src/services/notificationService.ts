@@ -9,13 +9,12 @@ export interface AppNotification {
   createdAt: string;
 }
 
-export type NotificationStatus = 'all' | 'read' | 'unread';
-
 export const notificationsChangedEvent = 'eventms:notifications-changed';
 
 const notifyNotificationsChanged = () => {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(notificationsChangedEvent));
+    window.dispatchEvent(new Event(notificationsUpdatedEvent));
   }
 };
 
@@ -25,7 +24,7 @@ export const notificationsUpdatedEvent = 'organizer-notifications-updated';
 
 export const refreshNotifications = () => window.dispatchEvent(new Event(notificationsUpdatedEvent));
 
-export const getNotifications = (page = 1, limit = 20, status: NotificationStatus = 'all', status: NotificationStatus = 'all') =>
+export const getNotifications = (page = 1, limit = 20, status: NotificationStatus = 'all') =>
   api.get<{
     success: boolean;
     data: AppNotification[];
@@ -51,11 +50,8 @@ export const getNotifications = (page = 1, limit = 20, status: NotificationStatu
     return response;
   };
 
-  export const clearNotifications = async () => {
-    const response = await api.delete<{ success: boolean; deletedCount: number; message: string }>('/notifications');
+  export const clearNotifications = async (status: NotificationStatus = 'all') => {
+    const response = await api.delete<{ success: boolean; deletedCount: number; message: string }>('/notifications', { params: { status } });
     notifyNotificationsChanged();
     return response;
   };
-
-export const clearNotifications = (status: NotificationStatus) =>
-  api.delete<{ success: boolean; deletedCount: number }>('/notifications', { params: { status } });

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '@/hooks/useNotifications';
-import { useState } from 'react';
-import type { AppNotification, NotificationStatus, NotificationStatus } from '@/services/notificationService';
+import type { AppNotification, NotificationStatus } from '@/services/notificationService';
 import NotificationActions from '@/components/layout/NotificationActions';
 import NotificationEmptyState from '@/components/layout/NotificationEmptyState';
 import NotificationSearch from '@/components/layout/NotificationSearch';
@@ -12,8 +11,7 @@ export default function OrganizerNotificationInbox() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<NotificationStatus>('all');
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<NotificationStatus>('all');
-  const { notifications, unreadCount, totalCount, page, setPage, totalPages, loading, busy, error, markRead, markAllRead, clearAll } = useNotifications(statusstatus);
+  const { notifications, unreadCount, totalCount, page, setPage, totalPages, loading, busy, error, markRead, markAllRead, clearAll } = useNotifications(status);
   const visibleNotifications = notifications.filter(notification =>
     (status === 'all' || (status === 'read' ? Boolean(notification.readAt) : !notification.readAt)) &&
     `${notification.title} ${notification.message}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
@@ -32,19 +30,6 @@ export default function OrganizerNotificationInbox() {
           <h1 id="inbox-heading" className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-950">Notifications</h1>
           <p className="mt-1 text-sm text-neutral-500">Event and organization updates in one place.</p>
         </div>
-      <div role="group" aria-label="Filter notifications" className="flex gap-2 border-b border-neutral-200 px-5 py-3">
-        {(['all', 'read', 'unread'] as const).map(filter => (
-          <button
-            key={filter}
-            type="button"
-            aria-pressed={status === filter}
-            onClick={() => { setPage(1); setStatus(filter); }}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold capitalize ${status === filter ? 'bg-brand-700 text-white' : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'}`}
-          >
-            {filter}
-          </button>
-        ))}
-      </div>
         <NotificationActions
           status={status}
           unreadCount={unreadCount}
@@ -54,7 +39,7 @@ export default function OrganizerNotificationInbox() {
           onClear={() => void clearAll(status)}
         />
       </header>
-      <NotificationStatusFilter value={status} unreadCount={unreadCount} onChange={setStatus} />
+      <NotificationStatusFilter value={status} unreadCount={unreadCount} onChange={next => { setPage(1); setStatus(next); }} />
       <NotificationSearch value={search} onChange={setSearch} />
       {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       {loading ? (

@@ -34,11 +34,6 @@ const prisma = {
   notification: {
     findMany: async ({ where, skip, take }) => matchingNotifications(where).slice(skip, skip + take),
     count: async ({ where }) => matchingNotifications(where).length,
-    deleteMany: async ({ where }) => {
-      const matches = matchingNotifications(where);
-      notifications = notifications.filter(item => !matches.includes(item));
-      return { count: matches.length };
-    },
     updateMany: async ({ where, data }) => {
       const matches = notifications.filter(item =>
         item.recipientId === where.recipientId &&
@@ -51,7 +46,10 @@ const prisma = {
       notifications.find(item => item.id === where.id && item.recipientId === where.recipientId) ?? null,
     deleteMany: async ({ where }) => {
       const matches = notifications.filter(item =>
-        item.recipientId === where.recipientId && (!where.id || item.id === where.id));
+        item.recipientId === where.recipientId &&
+        (!where.id || item.id === where.id) &&
+        (where.readAt === undefined ||
+          (where.readAt === null ? item.readAt === null : where.readAt.not === null && item.readAt !== null)));
       notifications = notifications.filter(item => !matches.includes(item));
       return { count: matches.length };
     },
@@ -127,14 +125,6 @@ test('notification list supports read, unread, and all status filters with scope
   assert.equal((await get('/notifications?status=archived')).status, 400);
 });
 
-async function remove(path, userId = attendeeId) {
-  const token = jwt.sign({ sub: userId, role: 'ATTENDEE' }, secret, { expiresIn: '1h' });
-  return fetch(`${baseUrl}${path}`, {
-    method: 'DELETE',
-    headers: { Cookie: `auth_token=${token}` },
-  });
-}
-
 test('attendees can mark their own notification as read, but not another recipient’s', async () => {
   assert.equal((await patch(`/notifications/${otherNotificationId}/read`)).status, 404);
   assert.equal(notifications[1].readAt, null);
@@ -170,7 +160,7 @@ test('clear notifications deletes only the selected status for the authenticated
 });
 
 test('notification deletion is recipient-scoped and supports clearing all', async () => {
-  const additionalOwnId = '00000000-0000-4000-8000-000000000005';
+  const additionalOwnId = '00000000-0000-4000-8000-000000000006';
   notifications.push({ id: additionalOwnId, recipientId: attendeeId, readAt: null });
 
   assert.equal((await fetch(`${baseUrl}/notifications`, { method: 'DELETE' })).status, 401);
@@ -182,6 +172,6 @@ test('notification deletion is recipient-scoped and supports clearing all', asyn
 
   const cleared = await remove('/notifications');
   assert.equal(cleared.status, 200);
-  assert.equal((await cleared.json()).deletedCount, 1);
+  assert.equal((await cleared.json()).deletedCount, 2);
   assert.deepEqual(notifications.map(item => item.id), [otherNotificationId]);
 });

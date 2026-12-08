@@ -1,5 +1,4 @@
 import NotificationBell from '@/components/layout/NotificationBell';
-import NotificationBell from '@/components/layout/NotificationBell';
 
 export default function OrganizerNotificationsLink({
   disabled = false,
