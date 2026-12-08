@@ -11,6 +11,7 @@ export interface PaymentView {
     totalAmount: number;
     event: { title: string; startTime: string };
     ticketType: { name: string } | null;
+    items: Array<{ ticketTypeName: string; quantity: number; unitPrice: number; total: number }>;
   };
   payment: {
     status: PaymentStatus;
@@ -25,6 +26,7 @@ export interface PaymentView {
     type: string;
     status: string;
     issuedAt: string;
+    ticketTypeName: string | null;
   }>;
 }
 

@@ -11,18 +11,23 @@ export const issueTicketsForBooking = async (
     holderId: string;
     quantity: number;
     type: TypeOfTickets;
+    items?: Array<{ id: string; quantity: number }>;
   },
 ) => {
   const existingCount = await transaction.ticket.count({ where: { bookingId: booking.id } });
   if (existingCount > 0) throw new TicketsAlreadyIssuedError();
 
+  const ticketRows = booking.items
+    ? booking.items.flatMap(item => Array.from({ length: item.quantity }, () => item.id))
+    : Array.from({ length: booking.quantity }, () => null);
   await transaction.ticket.createMany({
-    data: Array.from({ length: booking.quantity }, () => ({
+    data: ticketRows.map(bookingItemId => ({
       referenceNumber: `EVT-${randomUUID().replace(/-/g, '').toUpperCase()}`,
       qrPayload: `QR-${randomUUID().replace(/-/g, '')}`,
       type: booking.type,
       status: TicketStatus.ACTIVE,
       bookingId: booking.id,
+      bookingItemId,
       eventId: booking.eventId,
       holderId: booking.holderId,
     })),
