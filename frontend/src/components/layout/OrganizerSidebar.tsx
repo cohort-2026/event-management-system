@@ -1,4 +1,4 @@
-import { BarChart3, Bell, CalendarDays, ClipboardCheck, CreditCard, LayoutDashboard, Plus, Building2 } from 'lucide-react';
+import { BarChart3, Bell, CalendarDays, ClipboardCheck, LayoutDashboard, Plus, Building2 } from 'lucide-react';
 import RoleSidebar, { type RoleNavigationItem } from '@/components/layout/RoleSidebar';
 
 const items: RoleNavigationItem[] = [

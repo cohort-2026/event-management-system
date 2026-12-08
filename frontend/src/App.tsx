@@ -37,7 +37,7 @@ import CreateEvent from '@/pages/organizer/CreateEvent';
 import EditEvent from '@/pages/organizer/EditEvent';
 import EventRegistrations from '@/pages/organizer/EventRegistrations';
 import VendorApplications from '@/pages/organizer/VendorApplications';
-import OrganizerPayments from '@/pages/organizer/OrganizerPayments';
+// import OrganizerPayments from '@/pages/organizer/OrganizerPayments';
 import CheckIn from '@/pages/organizer/CheckIn';
 import CheckInEvents from '@/pages/organizer/CheckInEvents';
 
