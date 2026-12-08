@@ -2,7 +2,7 @@ import { CheckCircle2 } from 'lucide-react';
 
 export default function PublishedEventNotice({ eventTitle }: { eventTitle: string }) {
   return (
-    <section role="status" aria-label="Event published" className="mb-5 flex items-start gap-4 rounded-xl border border-emerald-900 bg-[#14251b] p-5">
+    <section role="status" aria-label="Event published" className="mb-5 flex items-start gap-4 rounded-xl border border-neutral-800 bg-black p-5">
       <CheckCircle2 aria-hidden="true" className="mt-0.5 size-7 shrink-0 text-emerald-400" />
       <div>
         <h2 className="font-bold text-white">Your event is now live</h2>

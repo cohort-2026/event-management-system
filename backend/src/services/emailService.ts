@@ -314,33 +314,6 @@ export const sendVendorStandInvoice = async (details: {
   );
 };
 
-export const sendVendorInvoiceStatusUpdate = async (details: {
-  email: string;
-  firstname: string;
-  eventTitle: string;
-  invoiceNumber: string;
-  amount: number;
-  currency: string;
-  status: 'PAID' | 'VOID';
-}): Promise<void> => {
-  const statusMessage = details.status === 'PAID'
-    ? 'Your payment has been recorded as paid. Staff passes for your stand are now available in your vendor dashboard.'
-    : 'This invoice has been voided. Please contact the event organizer if you have questions.';
-  await sendThemedEmail(
-    details.email,
-    `Event Management System invoice ${details.invoiceNumber} ${details.status.toLowerCase()}`,
-    messageEmail({
-      title: `Invoice ${details.status === 'PAID' ? 'paid' : 'voided'}`,
-      greeting: `Hello ${details.firstname},`,
-      paragraphs: [
-        `The payment status for invoice ${details.invoiceNumber} for "${details.eventTitle}" is now ${details.status}.`,
-        `Amount: ${details.currency} ${details.amount.toFixed(2)}`,
-        statusMessage,
-      ],
-    }),
-  );
-};
-
 export const sendVendorProfileDecision = async (details: {
   email: string;
   firstname: string;

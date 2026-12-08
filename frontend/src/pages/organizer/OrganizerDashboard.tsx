@@ -12,10 +12,9 @@ import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PublishedEventNotice from '@/components/app/PublishedEventNotice';
-import { cancelEvent, completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
+import { completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
-import { getOrganizerProfile } from '@/services/organizerService';
-import type { OrganizerProfile } from '@/services/organizerService';
+import { getOrganizerVendorPayments, type OrganizerVendorPayment } from '@/services/paymentService';
 import type { Event } from '@/types/event';
 import type { EventRegistration } from '@/services/eventService';
 import type { VendorApplication } from '@/types/vendor';
@@ -49,6 +48,11 @@ const formatEventDate = (date: string): string => new Date(date).toLocaleDateStr
   month: 'short',
   year: 'numeric',
 });
+
+const formatMoney = (amount: number, currency: string): string => new Intl.NumberFormat('en-ZA', {
+  style: 'currency',
+  currency,
+}).format(amount);
 
 const bookedPlaces = (event: Event): number => Math.max(0, event.capacity - event.availableCapacity);
 
@@ -118,9 +122,11 @@ function EventLinks({ event }: { event: Event }) {
       <Link className={linkClass} to={`/organizer/events/${event.id}`} aria-label={`Open event hub for ${event.title}`}>
         Event hub
       </Link>
-      <Link className={linkClass} to={`/organizer/events/${event.id}/edit`} aria-label={`Edit ${event.title}`}>
-        Edit event
-      </Link>
+      {event.status === 'DRAFT' && (
+        <Link className={linkClass} to={`/organizer/events/${event.id}/edit`} aria-label={`Edit ${event.title}`}>
+          Edit event
+        </Link>
+      )}
       <Link className={linkClass} to={`/organizer/events/${event.id}/registrations`} aria-label={`View registrations for ${event.title}`}>
         Guest list
       </Link>
@@ -136,54 +142,6 @@ function LoadingOverview() {
     <div role="status" className="dashboard-panel flex min-h-48 items-center justify-center gap-3 p-6 text-sm text-neutral-500">
       <Spinner />
       <span>Loading your organizer overview…</span>
-    </div>
-  );
-}
-
-function ProfileActivity() {
-  const [profile, setProfile] = useState<OrganizerProfile | null>(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    getOrganizerProfile()
-      .then(response => {
-        if (active) {
-          setProfile(response.data.data);
-          setError('');
-        }
-      })
-      .catch(() => {
-        if (active) setError('Profile status could not be loaded.');
-      });
-    return () => { active = false; };
-  }, [attempt]);
-
-  if (error) {
-    return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800">
-        <span>{error}</span>
-        <button type="button" className="font-semibold underline" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
-      </div>
-    );
-  }
-  if (!profile) return <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading profile status…</p>;
-
-  return (
-    <div className="px-5 py-4">
-      <StatusBadge status={profile.profileApprovalStatus} context="user" />
-      <p className="mt-2 text-sm text-neutral-700">
-        {profile.profileApprovalStatus === 'APPROVED'
-          ? 'Your organization profile is approved.'
-          : profile.profileApprovalStatus === 'REJECTED'
-            ? 'Your organization profile needs changes.'
-            : 'Your organization profile is awaiting approval.'}
-      </p>
-      {profile.profileApprovalStatus === 'REJECTED' && profile.profileRejectionReason && (
-        <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{profile.profileRejectionReason}</p>
-      )}
-      <Link to="/organizer/profile" className="mt-3 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View profile</Link>
     </div>
   );
 }
@@ -204,6 +162,9 @@ export default function OrganizerDashboard() {
   const [standRequests, setStandRequests] = useState<VendorApplication[]>([]);
   const [standRequestsLoading, setStandRequestsLoading] = useState(true);
   const [standRequestsError, setStandRequestsError] = useState('');
+  const [standPayments, setStandPayments] = useState<OrganizerVendorPayment[]>([]);
+  const [standPaymentsLoading, setStandPaymentsLoading] = useState(true);
+  const [standPaymentsError, setStandPaymentsError] = useState('');
   const [recentBookings, setRecentBookings] = useState<Array<EventRegistration & { eventId: string; eventTitle: string }>>([]);
   const [bookingsThisMonth, setBookingsThisMonth] = useState(0);
   const [bookingsLoading, setBookingsLoading] = useState(true);
@@ -211,9 +172,6 @@ export default function OrganizerDashboard() {
   const [eventFilter, setEventFilter] = useState<EventFilter>('ALL');
   const eventSearch = searchParams.get('search') ?? '';
   const [submittingId, setSubmittingId] = useState<string | null>(null);
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
-  const [cancellationEventId, setCancellationEventId] = useState<string | null>(null);
-  const [cancellationReason, setCancellationReason] = useState('');
   const [completingId, setCompletingId] = useState<string | null>(null);
 
   const setEventSearch = (value: string) => {
@@ -229,10 +187,13 @@ export default function OrganizerDashboard() {
     setError('');
     setStandRequestsLoading(!isMyEventsPage);
     setStandRequestsError('');
+    setStandPaymentsLoading(!isMyEventsPage);
+    setStandPaymentsError('');
     setBookingsLoading(!isMyEventsPage);
     setBookingsError('');
     setStandRequests([]);
     setRecentBookings([]);
+    setStandPayments([]);
     setBookingsThisMonth(0);
     getMyEvents()
       .then(async response => {
@@ -242,15 +203,27 @@ export default function OrganizerDashboard() {
         setLoading(false);
         if (isMyEventsPage) {
           setStandRequestsLoading(false);
+          setStandPaymentsLoading(false);
           setBookingsLoading(false);
           return;
         }
 
-        const [requestResults, bookingResults] = await Promise.all([
+        const [requestResults, bookingResults, paymentResult] = await Promise.all([
           Promise.allSettled(loadedEvents.map(event => getEventApplications(event.id))),
           Promise.allSettled(loadedEvents.map(event => getEventRegistrations(event.id))),
+          getOrganizerVendorPayments(1, 5).then(
+            response => ({ status: 'fulfilled' as const, payments: response.data.data }),
+            () => ({ status: 'rejected' as const }),
+          ),
         ]);
         if (!active) return;
+
+        if (paymentResult.status === 'fulfilled') {
+          setStandPayments(paymentResult.payments);
+        } else {
+          setStandPaymentsError('Stand payment history could not be loaded.');
+        }
+        setStandPaymentsLoading(false);
 
         const loadedRequests: VendorApplication[] = [];
         let failedRequestLoads = 0;
@@ -304,6 +277,9 @@ export default function OrganizerDashboard() {
           setStandRequests([]);
           setStandRequestsLoading(false);
           setStandRequestsError('');
+          setStandPayments([]);
+          setStandPaymentsLoading(false);
+          setStandPaymentsError('');
           setRecentBookings([]);
           setBookingsThisMonth(0);
           setBookingsLoading(false);
@@ -342,33 +318,6 @@ export default function OrganizerDashboard() {
         : 'Event could not be published.');
     } finally {
       setSubmittingId(null);
-    }
-  };
-
-  const cancel = async (event: Event) => {
-    const reason = cancellationReason.trim();
-    if (!reason) {
-      setError('Enter a reason before cancelling the event.');
-      return;
-    }
-
-    setError('');
-    setNotice('');
-    setPublishedEventTitle('');
-    setCompletedReportEventId(null);
-    setCancellingId(event.id);
-    try {
-      const response = await cancelEvent(event.id, reason);
-      setNotice(response.data.message ?? 'Event cancelled.');
-      await refreshEvents();
-      setCancellationEventId(null);
-      setCancellationReason('');
-    } catch (cancelError) {
-      setError(axios.isAxiosError(cancelError)
-        ? (cancelError.response?.data?.message ?? 'Event could not be cancelled.')
-        : 'Event could not be cancelled.');
-    } finally {
-      setCancellingId(null);
     }
   };
 
@@ -448,14 +397,14 @@ export default function OrganizerDashboard() {
         <section className="min-w-0 flex-1 p-5 font-sans sm:p-7">
           {isNotificationsPage ? (
             <DashboardHeader
-              title="Notifications"
-              topBarSubtitle="Activity and items needing attention across your organization."
+              title={`Good ${greeting}, ${user?.firstname || 'there'}`}
+              topBarSubtitle={user?.organizationName || 'Your organization updates and reminders.'}
               showNavigation={false}
             />
           ) : isMyEventsPage ? (
             <DashboardHeader
               title="My events"
-              topBarTitle=""
+              topBarPageTitle
               topBarSubtitle="Create, publish, and manage your events."
               showNavigation={false}
               appearance="analytics"
@@ -477,7 +426,6 @@ export default function OrganizerDashboard() {
             </div>
           )}
 
-          {isMyEventsPage && <h1 className="sr-only">My events</h1>}
           {error && (
             <div role="alert" className="mb-5 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
               <span>{error}</span>
@@ -498,64 +446,7 @@ export default function OrganizerDashboard() {
           )}
 
           {isNotificationsPage && (
-            <div className="space-y-5">
-              <OrganizerNotificationInbox />
-              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="profile-activity-heading">
-                <h2 id="profile-activity-heading" className="border-b border-neutral-100 px-5 py-4 font-heading text-lg font-bold text-neutral-950">Organization status</h2>
-                <ProfileActivity />
-              </section>
-              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="event-activity-heading">
-                <h2 id="event-activity-heading" className="border-b border-neutral-100 px-5 py-4 font-heading text-lg font-bold text-neutral-950">Needs attention</h2>
-                {loading || standRequestsLoading ? (
-                  <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading event activity…</p>
-                ) : (
-                  <>
-                    {standRequestsError && <p role="alert" className="m-4 rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{standRequestsError}</p>}
-                    <ul className="divide-y divide-neutral-100">
-                      {pendingRequestsByEvent.map(({ event, applications }) => (
-                        <li key={`requests-${event.id}`} className="px-5 py-4">
-                          <p className="font-semibold text-neutral-900">{applications.length} pending stand {applications.length === 1 ? 'request' : 'requests'} for {event.title}</p>
-                          <Link to={`/organizer/events/${event.id}/vendors`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">Review requests</Link>
-                        </li>
-                      ))}
-                      {attentionEvents.map(event => (
-                        <li key={event.id} className="px-5 py-4">
-                          <p className="font-semibold text-neutral-900">{event.title}</p>
-                          <p className="mt-1 text-sm text-neutral-600">{event.status === 'DRAFT' ? 'This event is a draft.' : `This event ended ${formatDate(event.endTime)}.`}</p>
-                          <Link to={`/organizer/events/${event.id}`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View event</Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {!error && !standRequestsError && pendingRequestsByEvent.length === 0 && attentionEvents.length === 0 && (
-                      <p className="px-5 py-4 text-sm text-neutral-500">No event actions need your attention.</p>
-                    )}
-                  </>
-                )}
-              </section>
-              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="booking-activity-heading">
-                <div className="border-b border-neutral-100 px-5 py-4">
-                  <h2 id="booking-activity-heading" className="font-heading text-lg font-bold text-neutral-950">Recent bookings</h2>
-                  <p className="mt-1 text-sm text-neutral-500">Up to four recent registrations.</p>
-                </div>
-                {loading || bookingsLoading ? (
-                  <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading bookings…</p>
-                ) : (
-                  <>
-                    {bookingsError && <p role="alert" className="mx-5 mt-4 rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{bookingsError}</p>}
-                    <ul className="divide-y divide-neutral-100">
-                      {recentBookings.map(booking => (
-                        <li key={booking.id} className="px-5 py-4">
-                          <p className="text-sm text-neutral-700"><span className="font-semibold text-neutral-900">{booking.attendee.firstname} {booking.attendee.lastname}</span> registered for {booking.eventTitle}</p>
-                          <p className="mt-1 text-xs text-neutral-500">{formatRelativeTime(booking.createdAt)}</p>
-                          <Link to={`/organizer/events/${booking.eventId}/registrations`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View registrations</Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {!error && !bookingsError && recentBookings.length === 0 && <p className="px-5 py-4 text-sm text-neutral-500">No recent bookings.</p>}
-                  </>
-                )}
-              </section>
-            </div>
+            <OrganizerNotificationInbox />
           )}
 
           {!isMyEventsPage && !isNotificationsPage && (
@@ -823,6 +714,62 @@ export default function OrganizerDashboard() {
                       </ul>
                     )}
                   </section>
+
+                  <section className="dashboard-panel mt-5 overflow-hidden" aria-labelledby="stand-payment-history-heading">
+                    <div className="flex flex-col gap-1 border-b border-neutral-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h2 id="stand-payment-history-heading" className="font-bold text-neutral-900">Stand payment history</h2>
+                        <p className="mt-1 text-xs text-neutral-500">Recent vendor invoice transactions across your events.</p>
+                      </div>
+                      <Link to="/organizer/payments" className="text-xs font-semibold text-brand-700 underline-offset-4 hover:underline">
+                        View payment history
+                      </Link>
+                    </div>
+                    {standPaymentsLoading ? (
+                      <div role="status" className="flex items-center justify-center gap-2 px-5 py-8 text-sm text-neutral-500">
+                        <Spinner /> Loading stand payment history…
+                      </div>
+                    ) : standPaymentsError ? (
+                      <p role="alert" className="px-5 py-6 text-sm text-rose-800">{standPaymentsError}</p>
+                    ) : standPayments.length === 0 ? (
+                      <div className="px-5 py-8 text-sm text-neutral-500">
+                        No stand payment activity yet. Vendor invoice transactions will appear here.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="min-w-[700px] w-full text-left text-sm">
+                          <thead className="border-b border-neutral-100 bg-neutral-50 text-xs font-semibold text-neutral-500">
+                            <tr>
+                              <th scope="col" className="px-5 py-3">Vendor</th>
+                              <th scope="col" className="px-4 py-3">Event</th>
+                              <th scope="col" className="px-4 py-3">Invoice / reference</th>
+                              <th scope="col" className="px-4 py-3">Amount</th>
+                              <th scope="col" className="px-4 py-3">Date</th>
+                              <th scope="col" className="px-5 py-3">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-100">
+                            {standPayments.map(payment => (
+                              <tr key={payment.id}>
+                                <td className="px-5 py-3">
+                                  <p className="font-semibold text-neutral-900">{payment.vendor.firstname} {payment.vendor.lastname}</p>
+                                  <p className="text-xs text-neutral-500">{payment.vendor.email}</p>
+                                </td>
+                                <td className="px-4 py-3 text-neutral-700">{payment.eventName}</td>
+                                <td className="px-4 py-3">
+                                  <p className="font-semibold text-neutral-800">{payment.invoiceNumber}</p>
+                                  <p className="max-w-40 truncate font-mono text-xs text-neutral-500" title={payment.paymentReference}>{payment.paymentReference}</p>
+                                </td>
+                                <td className="whitespace-nowrap px-4 py-3 font-semibold text-neutral-900">{formatMoney(Number(payment.amount), payment.currency)}</td>
+                                <td className="whitespace-nowrap px-4 py-3 text-neutral-600">{payment.transactionDate ? formatDate(payment.transactionDate) : 'Not completed'}</td>
+                                <td className="px-5 py-3"><StatusBadge status={payment.status} context="payment" /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
                 </>
               )}
             </>
@@ -913,7 +860,6 @@ export default function OrganizerDashboard() {
                         {matchingEvents.map(event => {
                           const booked = bookedPlaces(event);
                           const allocatedStands = Math.max(0, event.vendorStandsAvailable - event.availableVendorStands);
-                          const past = isPastEvent(event);
                           const eventHref = `/organizer/events/${event.id}`;
                           return (
                             <tr key={event.id} className="align-middle transition-colors">
@@ -977,68 +923,11 @@ export default function OrganizerDashboard() {
                                 ) : <span className="text-neutral-600">—</span>}
                               </td>
                               <td className="px-5 py-3">
-                                <div className="flex min-w-56 flex-wrap justify-end gap-2">
-                                  {event.status === 'DRAFT' ? (
-                                    <>
-                                      <Link to={`/organizer/events/${event.id}`}>
-                                        <Button variant="secondary" size="sm">Event hub</Button>
-                                      </Link>
-                                      <Link to={`/organizer/events/${event.id}/edit`}>
-                                        <Button variant="secondary" size="sm">Edit</Button>
-                                      </Link>
-                                      <Button size="sm" loading={submittingId === event.id} onClick={() => void publish(event.id)}>
-                                        Publish
-                                      </Button>
-                                    </>
-                                  ) : event.status === 'PUBLISHED' ? (
-                                    <>
-                                      <Link to={`/organizer/events/${event.id}`}>
-                                        <Button variant="secondary" size="sm">Event hub</Button>
-                                      </Link>
-                                      <Link to={`/organizer/events/${event.id}/edit`}>
-                                        <Button variant="secondary" size="sm">Edit</Button>
-                                      </Link>
-                                      {past && <Button size="sm" loading={completingId === event.id} onClick={() => void complete(event)}>Complete</Button>}
-                                      <Button variant="danger" size="sm" loading={cancellingId === event.id} onClick={() => { setCancellationEventId(event.id); setCancellationReason(''); }}>Cancel</Button>
-                                    </>
-                                  ) : (
-                                    <Link to={`/events/${event.id}`}>
-                                      <Button variant="secondary" size="sm">View</Button>
-                                    </Link>
-                                  )}
-                                  <div className="flex w-full justify-end gap-3">
-                                    <Link to={`/organizer/events/${event.id}/registrations`} className="text-xs font-semibold text-brand-700 underline underline-offset-4">
-                                      Guest list
-                                    </Link>
-                                    <Link to={`/organizer/events/${event.id}/vendors`} className="text-xs font-semibold text-brand-700 underline underline-offset-4">
-                                      Stand requests
-                                    </Link>
-                                  </div>
+                                <div className="flex justify-end">
+                                  <Link to={eventHref} aria-label={`View ${event.title}`}>
+                                    <Button variant="secondary" size="sm">View</Button>
+                                  </Link>
                                 </div>
-                                {cancellationEventId === event.id && (
-                                  <form className="mt-4 rounded-lg border border-rose-200 bg-rose-50/50 p-4" onSubmit={submitEvent => { submitEvent.preventDefault(); void cancel(event); }}>
-                                    <label htmlFor={`cancellation-reason-${event.id}`} className="block text-sm font-semibold text-neutral-900">Reason for cancellation</label>
-                                    <p id={`cancellation-reason-help-${event.id}`} className="mt-1 text-xs text-neutral-600">This reason will be included in the cancellation email to registered attendees and approved vendors.</p>
-                                    <textarea
-                                      id={`cancellation-reason-${event.id}`}
-                                      aria-describedby={`cancellation-reason-help-${event.id}`}
-                                      required
-                                      maxLength={500}
-                                      rows={3}
-                                      value={cancellationReason}
-                                      onChange={changeEvent => setCancellationReason(changeEvent.target.value)}
-                                      placeholder="Explain why this event is being cancelled"
-                                      className="mt-3 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
-                                    />
-                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                                      <span className="text-xs text-neutral-500">{cancellationReason.length}/500</span>
-                                      <div className="flex gap-2">
-                                        <Button type="button" variant="secondary" size="sm" onClick={() => { setCancellationEventId(null); setCancellationReason(''); }}>Keep event</Button>
-                                        <Button type="submit" variant="danger" size="sm" loading={cancellingId === event.id} disabled={!cancellationReason.trim()}>Confirm cancellation</Button>
-                                      </div>
-                                    </div>
-                                  </form>
-                                )}
                               </td>
                             </tr>
                           );

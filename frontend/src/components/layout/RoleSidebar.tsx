@@ -37,12 +37,13 @@ export function DashboardMenuButton({ className = '' }: { className?: string }) 
   );
 }
 
-export default function RoleSidebar({ role, items, profileTo, accountSubtitle, children }: {
+export default function RoleSidebar({ role, items, profileTo, accountSubtitle, children, beforeSignOut }: {
   role: string;
   items: RoleNavigationItem[];
   profileTo?: string;
   accountSubtitle?: string;
   children?: ReactNode;
+  beforeSignOut?: () => Promise<boolean>;
 }) {
   const navigation = useDashboardNavigation();
   const { user, logout } = useAuth();
@@ -59,6 +60,7 @@ export default function RoleSidebar({ role, items, profileTo, accountSubtitle, c
   );
 
   const signOut = async () => {
+    if (beforeSignOut && !await beforeSignOut()) return;
     await logout();
     navigate('/login', { replace: true });
   };

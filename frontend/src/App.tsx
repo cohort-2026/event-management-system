@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { useAuth } from '@/context/useAuth';
 import ProtectedRoute from '@/components/layout/ProtectedRoute';
@@ -37,6 +37,7 @@ import CreateEvent from '@/pages/organizer/CreateEvent';
 import EditEvent from '@/pages/organizer/EditEvent';
 import EventRegistrations from '@/pages/organizer/EventRegistrations';
 import VendorApplications from '@/pages/organizer/VendorApplications';
+// import OrganizerPayments from '@/pages/organizer/OrganizerPayments';
 import CheckIn from '@/pages/organizer/CheckIn';
 import CheckInEvents from '@/pages/organizer/CheckInEvents';
 
@@ -65,15 +66,10 @@ import UserAccounts from '@/pages/admin/UserAccounts';
 import VendorProfileApprovalQueue from '@/pages/admin/VendorProfileApprovalQueue';
 import AdminAuditHistory from '@/pages/admin/AdminAuditHistory';
 import AdminReports from '@/pages/admin/AdminReports';
+import AdminNotifications from '@/pages/admin/AdminNotifications';
 
-export default function App() {
-  return (
-    <AuthProvider>
-      <BrowserRouter>
-        <NavbarVisibility />
-        <Toaster />
-        <Routes>
-
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<AppLayout />}>
           {/* ── Root: landing entry for guests, dashboard for signed-in users ── */}
           <Route path="/" element={<RootRedirect />} />
 
@@ -115,6 +111,7 @@ export default function App() {
             <Route path="/organizer"                              element={<OrganizerDashboard />} />
             <Route path="/organizer/events"                      element={<OrganizerDashboard />} />
             <Route path="/organizer/check-in"                   element={<CheckInEvents />} />
+            {/* <Route path="/organizer/payments"                   element={<OrganizerPayments />} /> */}
             {/* <Route path="/organizer/vendors"                     element={<VendorApplications />} /> */}
             <Route path="/organizer/reports"                     element={<OrganizerReports />} />
             <Route path="/organizer/reports/events/:id"          element={<OrganizerEventFinalReport />} />
@@ -154,14 +151,20 @@ export default function App() {
               <Route path="/admin/user-accounts" element={<UserAccounts />} />
               <Route path="/admin/reports" element={<AdminReports />} />
               <Route path="/admin/audit" element={<AdminAuditHistory />} />
+              <Route path="/admin/notifications" element={<AdminNotifications />} />
             </Route>
           </Route>
 
           <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
-  );
+  </Route>,
+));
+
+export default function App() {
+  return <AuthProvider><RouterProvider router={router} /></AuthProvider>;
+}
+
+function AppLayout() {
+  return <><NavbarVisibility /><Toaster /><Outlet /></>;
 }
 
 function NavbarVisibility() {

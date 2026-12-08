@@ -6,8 +6,7 @@ import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import OrganizerTopBar from '@/components/layout/OrganizerTopBar';
 import Badge, { type BadgeVariant } from '@/components/legacy/Badge';
 import Button from '@/components/legacy/Button';
-import Modal from '@/components/legacy/Modal';
-import { approveApplication, getEventApplications, markVendorInvoicePaid, rejectApplication } from '@/services/vendorService';
+import { approveApplication, getEventApplications, rejectApplication } from '@/services/vendorService';
 import { downloadInvoicePdf } from '@/services/vendorInvoicePdf';
 import { getMyEvents } from '@/services/eventService';
 import type { Event } from '@/types/event';
@@ -100,13 +99,11 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
   const [loading, setLoading] = useState(true);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [payingId, setPayingId] = useState<string | null>(null);
-  const [paymentConfirmation, setPaymentConfirmation] = useState<VendorApplication | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [approvalDialogOpen, setApprovalDialogOpen] = useState(false);
   const [showRejectReason, setShowRejectReason] = useState(false);
-  const [activeStatus, setActiveStatus] = useState<'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'INACTIVE'>('PENDING_REVIEW');
+  const [activeStatus, setActiveStatus] = useState<VendorApplication['status'] | 'INACTIVE'>('PENDING_REVIEW');
   const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null);
   const [allocationApplicationId, setAllocationApplicationId] = useState<string | null>(null);
   const [visibleStandCount, setVisibleStandCount] = useState(100);
@@ -116,11 +113,12 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
     { id: 'PENDING_REVIEW' as const, label: 'Pending', count: vendorDirectory.filter(application => application.status === 'PENDING_REVIEW' && application.vendor?.isActive !== false).length },
     { id: 'APPROVED' as const, label: 'Approved', count: vendorDirectory.filter(application => application.status === 'APPROVED' && application.vendor?.isActive !== false).length },
     { id: 'REJECTED' as const, label: 'Rejected', count: vendorDirectory.filter(application => application.status === 'REJECTED' && application.vendor?.isActive !== false).length },
+    { id: 'WITHDRAWN' as const, label: 'Withdrawn', count: vendorDirectory.filter(application => application.status === 'WITHDRAWN').length },
     { id: 'INACTIVE' as const, label: 'Inactive', count: vendorDirectory.filter(application => application.vendor?.isActive === false).length },
   ];
   const visibleApplications = activeStatus === 'INACTIVE'
     ? vendorDirectory.filter(application => application.vendor?.isActive === false)
-    : vendorDirectory.filter(application => application.status === activeStatus && application.vendor?.isActive !== false);
+    : vendorDirectory.filter(application => application.status === activeStatus && (activeStatus === 'WITHDRAWN' || application.vendor?.isActive !== false));
   const selectedApplication = visibleApplications.find(application => application.id === selectedApplicationId) ?? visibleApplications[0];
   const allocationApplication = applications.find(application => application.id === allocationApplicationId);
   const allocationEvent = allocationApplication
@@ -189,23 +187,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  const markPaid = async (application: VendorApplication) => {
-    if (!application.invoice) return;
-    setError('');
-    setNotice('');
-    setPayingId(application.id);
-    try {
-      await markVendorInvoicePaid(application.id);
-      setPaymentConfirmation(null);
-      setNotice('Invoice marked paid. The vendor can now access staff passes.');
-      await refresh();
-    } catch (paymentError) {
-      setError(responseMessage(paymentError, 'Invoice could not be marked paid.'));
-    } finally {
-      setPayingId(null);
-    }
-  };
 
   const approve = async (applicationId: string, selectedStand: string, standRatePerSqm: number) => {
     const assignedStand = selectedStand.trim();
@@ -348,7 +329,7 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
                           <p className="mt-1 text-sm text-neutral-600">{application.vendor?.firstname} {application.vendor?.lastname}{application.vendor?.email && <> · <a className="text-brand-700 underline" href={`mailto:${application.vendor.email}`}>{application.vendor.email}</a></>}</p>
                         </div>
                       </div>
-                      <Badge variant={application.vendor?.isActive === false ? 'danger' : statusVariant[application.status]}>{application.vendor?.isActive === false ? 'Inactive' : application.status.replace('_', ' ')}</Badge>
+                      <Badge variant={application.vendor?.isActive === false && activeStatus !== 'WITHDRAWN' ? 'danger' : statusVariant[application.status]}>{application.vendor?.isActive === false && activeStatus !== 'WITHDRAWN' ? 'Inactive' : application.status.replace('_', ' ')}</Badge>
                     </div>
 
                     <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -419,10 +400,14 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
                       </div>
                     ) : (
                       <div className="mt-5 border-t border-neutral-100 pt-4 text-sm">
-                        <p className="text-neutral-600">
-                          Decision by {application.decidedBy ? `${application.decidedBy.firstname} ${application.decidedBy.lastname}` : 'organizer'}
-                          {application.decidedAt && ` on ${new Date(application.decidedAt).toLocaleString()}`}
-                        </p>
+                        {application.status === 'WITHDRAWN' ? (
+                          <p className="text-neutral-600">Withdrawn by vendor</p>
+                        ) : (
+                          <p className="text-neutral-600">
+                            Decision by {application.decidedBy ? `${application.decidedBy.firstname} ${application.decidedBy.lastname}` : 'organizer'}
+                            {application.decidedAt && ` on ${new Date(application.decidedAt).toLocaleString()}`}
+                          </p>
+                        )}
                         {application.assignedStand && <p className="mt-1 font-medium text-emerald-800">Assigned stand: {application.assignedStand}</p>}
                         {application.rejectionReason && <p className="mt-1 whitespace-pre-line text-rose-700">Reason: {application.rejectionReason}</p>}
                         {application.status === 'APPROVED' && application.invoice && (
@@ -434,11 +419,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
                             <Button type="button" size="sm" variant="secondary" onClick={() => downloadInvoicePdf(application)}>
                               Download invoice
                             </Button>
-                            {application.invoice.status === 'ISSUED' && (
-                              <Button type="button" size="sm" loading={payingId === application.id} disabled={Boolean(payingId)} onClick={() => setPaymentConfirmation(application)}>
-                                Mark invoice paid
-                              </Button>
-                            )}
                           </div>
                         )}
                       </div>
@@ -590,47 +570,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
           </section>
         </div>
       )}
-      <Modal
-        open={Boolean(paymentConfirmation)}
-        onClose={() => { if (!payingId) setPaymentConfirmation(null); }}
-        title="Confirm invoice payment"
-        size="sm"
-      >
-        {paymentConfirmation?.invoice && (
-          <div className="space-y-5">
-            <p className="text-sm leading-6 text-neutral-600">
-              Confirm that invoice <span className="font-semibold text-neutral-900">{paymentConfirmation.invoice.invoiceNumber}</span> has been paid?
-            </p>
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-              <dl className="space-y-2 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-neutral-500">Vendor</dt>
-                  <dd className="text-right font-semibold text-neutral-900">
-                    {paymentConfirmation.vendor?.vendorProfile?.businessName || paymentConfirmation.companyName}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-neutral-500">Amount</dt>
-                  <dd className="font-semibold text-neutral-900">
-                    {paymentConfirmation.invoice.currency} {Number(paymentConfirmation.invoice.amount).toFixed(2)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-            <p className="text-xs leading-5 text-neutral-500">
-              The vendor will be notified, and their staff passes will become available.
-            </p>
-            <div className="flex justify-end gap-3">
-              <Button type="button" variant="secondary" disabled={Boolean(payingId)} onClick={() => setPaymentConfirmation(null)}>
-                Cancel
-              </Button>
-              <Button type="button" loading={payingId === paymentConfirmation.id} disabled={Boolean(payingId)} onClick={() => void markPaid(paymentConfirmation)}>
-                Confirm payment
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </>
   );
 }
