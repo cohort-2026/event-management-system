@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import type { Html5Qrcode } from 'html5-qrcode';
-import { AlertCircle, ArrowLeft, Camera, CameraOff, CheckCircle2, LoaderCircle, Search, TicketCheck, UserRound, Zap } from 'lucide-react';
+import { AlertCircle, Camera, CameraOff, LoaderCircle, Search, TicketCheck, UserRound, Zap } from 'lucide-react';
 import { getEventAttendance, getEventRegistrations, getManagedEvent, type EventAttendanceSummary, type EventRegistration } from '@/services/eventService';
 import { checkInTicket, scanTicketQr, type TicketCheckInResult } from '@/services/ticketService';
 import type { Event } from '@/types/event';
