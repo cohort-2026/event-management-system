@@ -10,4 +10,4 @@ export const getEventBookings = (eventId: string) =>
 export const createBooking = (data: CreateBookingDto) =>
   api.post<ApiResponse<Booking>>('/bookings', data);
 export const cancelBooking = (id: string, reason: string) =>
-  api.patch<ActionResponse<Booking & { inventoryRelease: Array<{ eventId: string; ticketTypeId: string | null; quantity: number }> }>>(`/bookings/${encodeURIComponent(id)}/cancel`, { reason });
+  api.patch<ActionResponse<Booking & { inventoryRelease: { eventId: string; ticketTypeId: string | null; quantity: number } }>>(`/bookings/${encodeURIComponent(id)}/cancel`, { reason });

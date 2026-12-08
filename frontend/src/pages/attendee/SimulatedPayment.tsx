@@ -98,10 +98,7 @@ export default function SimulatedPayment() {
             <ul className="mt-3 space-y-2 text-left">
               {result.tickets.map(ticket => (
                 <li key={ticket.id} className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{ticket.ticketTypeName ?? 'Ticket'}</span>
-                    <span className="block truncate font-mono text-[10px] text-neutral-500">{ticket.referenceNumber}</span>
-                  </span>
+                  <span className="min-w-0 truncate font-mono font-semibold">{ticket.referenceNumber}</span>
                   <Link to={`/attendee/tickets/${ticket.id}`} className="shrink-0 font-semibold text-rose-700 hover:text-rose-800">View ticket</Link>
                 </li>
               ))}
@@ -150,19 +147,13 @@ export default function SimulatedPayment() {
                 <dt className="text-neutral-500">Event</dt>
                 <dd className="font-semibold text-neutral-900 text-right">{data.booking.event.title}</dd>
               </div>
-              <div className="border-t border-neutral-200 pt-2">
-                <dt className="text-neutral-500">Order summary</dt>
-                <dd className="mt-2 space-y-2">
-                  {data.booking.items.map((item, index) => (
-                    <div key={`${item.ticketTypeName}-${index}`} className="flex justify-between gap-3 text-xs">
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-neutral-800">{item.ticketTypeName} × {item.quantity}</span>
-                        <span className="text-[10px] text-neutral-500">{formatPrice(item.unitPrice)} each</span>
-                      </span>
-                      <span className="shrink-0 font-semibold text-neutral-900">{formatPrice(item.total)}</span>
-                    </div>
-                  ))}
-                </dd>
+              <div className="flex justify-between gap-2">
+                <dt className="text-neutral-500">Ticket type</dt>
+                <dd className="font-semibold text-neutral-900 text-right">{data.booking.ticketType?.name ?? 'Ticket'}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-neutral-500">Quantity</dt>
+                <dd className="font-semibold text-neutral-900">{data.booking.quantity}</dd>
               </div>
               <div className="flex justify-between gap-2 border-t border-neutral-200 pt-2">
                 <dt className="font-semibold text-neutral-900">Total</dt>

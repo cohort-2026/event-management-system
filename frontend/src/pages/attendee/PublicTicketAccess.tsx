@@ -71,7 +71,7 @@ export default function PublicTicketAccess() {
                 <article key={ticket.id} className="ticket-access-card overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
                   <div className="flex items-center justify-between gap-3 border-b border-neutral-100 px-5 py-4">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{ticket.ticketTypeName ?? ticket.type} ticket {index + 1}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{ticket.type} ticket {index + 1}</p>
                       <h2 className="mt-1 font-mono text-sm font-extrabold">{ticket.referenceNumber}</h2>
                     </div>
                     <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">{ticket.status === 'USED' ? 'Checked in' : ticket.status === 'CANCELLED' ? 'Cancelled' : 'Confirmed'}</span>

@@ -52,7 +52,6 @@ export interface PublicTicketAccess {
     referenceNumber: string;
     qrPayload: string;
     type: string;
-    ticketTypeName: string | null;
     status: string;
   }>;
 }
