@@ -8,6 +8,14 @@ export interface BookingTicket {
   status: TicketStatus;
   type: string;
   issuedAt: string;
+  ticketTypeName: string | null;
+}
+
+export interface BookingItem {
+  ticketTypeId: string | null;
+  ticketTypeName: string;
+  quantity: number;
+  unitPrice: number;
 }
 
 export interface Booking {
@@ -19,6 +27,7 @@ export interface Booking {
   quantity: number;
   totalAmount: number;
   ticketType: string;
+  items: BookingItem[];
   status: BookingStatus;
   paymentStatus: PaymentStatus;
   createdAt: string;
@@ -52,6 +61,7 @@ export interface Booking {
 
 export interface CreateBookingDto {
   eventId: string;
-  ticketTypeId: string;
-  quantity: number;
+  items?: Array<{ ticketTypeId: string; quantity: number }>;
+  ticketTypeId?: string;
+  quantity?: number;
 }

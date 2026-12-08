@@ -87,8 +87,8 @@ const makeUser = async (role = 'ATTENDEE') => {
   });
 };
 
-const makeEvent = async (organizerId, { isFree = false, capacity = 50 } = {}) => {
-  const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+const makeEvent = async (organizerId, { isFree = false, capacity = 50, daysUntil = 7 } = {}) => {
+  const future = new Date(Date.now() + daysUntil * 24 * 60 * 60 * 1000);
   const end = new Date(future.getTime() + 2 * 60 * 60 * 1000);
   return prisma.event.create({
     data: {
@@ -108,10 +108,10 @@ const makeEvent = async (organizerId, { isFree = false, capacity = 50 } = {}) =>
   });
 };
 
-const makeTicketType = async (eventId, { price = '100.00', quantity = 20 } = {}) =>
+const makeTicketType = async (eventId, { name = 'General', price = '100.00', quantity = 20 } = {}) =>
   prisma.eventTicketType.create({
     data: {
-      name: 'General',
+      name,
       price,
       quantity,
       availableQuantity: quantity,
@@ -488,4 +488,132 @@ test('13. Concurrent payment requests do not double-confirm or double-issue tick
   // Capacity decremented exactly once
   const updatedEvent = await prisma.event.findUnique({ where: { id: event.id } });
   assert.equal(updatedEvent.availableCapacity, 9);
+});
+
+test('14. Multi-category checkout calculates totals, issues categorized tickets, and updates stock', async () => {
+  const organizer = await makeUser('ORGANIZER');
+  const attendee = await makeUser('ATTENDEE');
+  const event = await makeEvent(organizer.id, { capacity: 10 });
+  const general = await makeTicketType(event.id, { name: 'General', price: '100.00', quantity: 6 });
+  const vip = await makeTicketType(event.id, { name: 'VIP', price: '250.00', quantity: 4 });
+
+  const bookingRes = await post('/api/bookings', {
+    eventId: event.id,
+    items: [
+      { ticketTypeId: general.id, quantity: 2 },
+      { ticketTypeId: vip.id, quantity: 1 },
+    ],
+  }, attendee.id);
+  assert.equal(bookingRes.status, 201);
+  const { data: booking } = await bookingRes.json();
+  assert.equal(booking.eventTicketTypeId, null);
+  assert.equal(booking.quantity, 3);
+  assert.equal(booking.totalAmount, 450);
+  assert.deepEqual(booking.items.map(item => [item.ticketTypeName, item.quantity, item.unitPrice]), [
+    ['General', 2, 100],
+    ['VIP', 1, 250],
+  ]);
+
+  const paymentRes = await post(`/api/payments/${booking.id}/process`, { outcome: 'SUCCESS' }, attendee.id);
+  assert.equal(paymentRes.status, 200);
+  const payment = (await paymentRes.json()).data;
+  assert.deepEqual(payment.booking.items.map(item => [item.ticketTypeName, item.quantity, item.total]), [
+    ['General', 2, 200],
+    ['VIP', 1, 250],
+  ]);
+  assert.deepEqual(payment.tickets.map(ticket => ticket.ticketTypeName).sort(), ['General', 'General', 'VIP']);
+
+  const [updatedEvent, updatedGeneral, updatedVip] = await Promise.all([
+    prisma.event.findUnique({ where: { id: event.id } }),
+    prisma.eventTicketType.findUnique({ where: { id: general.id } }),
+    prisma.eventTicketType.findUnique({ where: { id: vip.id } }),
+  ]);
+  assert.equal(updatedEvent.availableCapacity, 7);
+  assert.equal(updatedGeneral.availableQuantity, 4);
+  assert.equal(updatedVip.availableQuantity, 3);
+
+  const storedBooking = await prisma.booking.findUnique({ where: { id: booking.id } });
+  const publicAccessRes = await get(`/api/tickets/access/${storedBooking.ticketAccessToken}`, attendee.id);
+  assert.equal(publicAccessRes.status, 200);
+  const publicAccess = await publicAccessRes.json();
+  assert.deepEqual(publicAccess.data.tickets.map(ticket => ticket.ticketTypeName).sort(), ['General', 'General', 'VIP']);
+});
+
+test('15. Concurrent mixed-category checkouts cannot oversell one ticket type', async () => {
+  const organizer = await makeUser('ORGANIZER');
+  const firstAttendee = await makeUser('ATTENDEE');
+  const secondAttendee = await makeUser('ATTENDEE');
+  const event = await makeEvent(organizer.id, { capacity: 10 });
+  const limited = await makeTicketType(event.id, { name: 'Limited', quantity: 1 });
+  const general = await makeTicketType(event.id, { name: 'General', quantity: 5 });
+  const items = [
+    { ticketTypeId: limited.id, quantity: 1 },
+    { ticketTypeId: general.id, quantity: 1 },
+  ];
+
+  const [firstBookingRes, secondBookingRes] = await Promise.all([
+    post('/api/bookings', { eventId: event.id, items }, firstAttendee.id),
+    post('/api/bookings', { eventId: event.id, items }, secondAttendee.id),
+  ]);
+  assert.equal(firstBookingRes.status, 201);
+  assert.equal(secondBookingRes.status, 201);
+  const [firstBooking, secondBooking] = await Promise.all([
+    firstBookingRes.json(),
+    secondBookingRes.json(),
+  ]);
+
+  const [firstPayment, secondPayment] = await Promise.all([
+    post(`/api/payments/${firstBooking.data.id}/process`, { outcome: 'SUCCESS' }, firstAttendee.id),
+    post(`/api/payments/${secondBooking.data.id}/process`, { outcome: 'SUCCESS' }, secondAttendee.id),
+  ]);
+  assert.deepEqual([firstPayment.status, secondPayment.status].sort(), [200, 409]);
+
+  const [updatedEvent, updatedLimited, updatedGeneral, issuedTickets] = await Promise.all([
+    prisma.event.findUnique({ where: { id: event.id } }),
+    prisma.eventTicketType.findUnique({ where: { id: limited.id } }),
+    prisma.eventTicketType.findUnique({ where: { id: general.id } }),
+    prisma.ticket.findMany({
+      where: { bookingId: { in: [firstBooking.data.id, secondBooking.data.id] } },
+      include: { bookingItem: { select: { ticketTypeName: true } } },
+    }),
+  ]);
+  assert.equal(updatedEvent.availableCapacity, 8);
+  assert.equal(updatedLimited.availableQuantity, 0);
+  assert.equal(updatedGeneral.availableQuantity, 4);
+  assert.equal(issuedTickets.length, 2);
+  assert.ok(issuedTickets.every(ticket => ticket.bookingItem));
+});
+
+test('16. Cancelling a mixed-category booking releases each category quantity', async () => {
+  const organizer = await makeUser('ORGANIZER');
+  const attendee = await makeUser('ATTENDEE');
+  const event = await makeEvent(organizer.id, { capacity: 10, daysUntil: 9 });
+  const general = await makeTicketType(event.id, { name: 'General', quantity: 6 });
+  const vip = await makeTicketType(event.id, { name: 'VIP', quantity: 4 });
+
+  const bookingRes = await post('/api/bookings', {
+    eventId: event.id,
+    items: [
+      { ticketTypeId: general.id, quantity: 2 },
+      { ticketTypeId: vip.id, quantity: 1 },
+    ],
+  }, attendee.id);
+  const booking = (await bookingRes.json()).data;
+  const paymentRes = await post(`/api/payments/${booking.id}/process`, { outcome: 'SUCCESS' }, attendee.id);
+  assert.equal(paymentRes.status, 200);
+
+  const cancelRes = await fetch(`${baseUrl}/api/bookings/${booking.id}/cancel`, {
+    method: 'PATCH',
+    headers: authHeaders(attendee.id),
+    body: JSON.stringify({ reason: 'Schedule changed' }),
+  });
+  assert.equal(cancelRes.status, 200);
+  const [updatedEvent, updatedGeneral, updatedVip] = await Promise.all([
+    prisma.event.findUnique({ where: { id: event.id } }),
+    prisma.eventTicketType.findUnique({ where: { id: general.id } }),
+    prisma.eventTicketType.findUnique({ where: { id: vip.id } }),
+  ]);
+  assert.equal(updatedEvent.availableCapacity, 10);
+  assert.equal(updatedGeneral.availableQuantity, 6);
+  assert.equal(updatedVip.availableQuantity, 4);
 });

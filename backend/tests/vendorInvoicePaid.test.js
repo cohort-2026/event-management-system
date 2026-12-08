@@ -21,11 +21,9 @@ let notifications;
 let auditEntries;
 let createdInvoice;
 let invoiceEmails;
-let paymentEmails;
 let recordedInvoiceEmailStatus;
 let recordedInvoiceEmailSentAt;
 let failInvoiceEmail;
-let failPaymentEmail;
 let createdApplication;
 
 const prisma = {
@@ -148,10 +146,6 @@ Module._load = function (request, parent, isMain) {
       invoiceEmails.push(details);
       if (failInvoiceEmail) throw new Error('SMTP unavailable');
     },
-    sendVendorInvoiceStatusUpdate: async details => {
-      paymentEmails.push(details);
-      if (failPaymentEmail) throw new Error('SMTP unavailable');
-    },
     sendVendorApplicationSubmitted: async () => {},
   };
   return originalLoad.call(this, request, parent, isMain);
@@ -212,16 +206,14 @@ test.beforeEach(() => {
   recordedInvoiceEmailStatus = 'PENDING';
   recordedInvoiceEmailSentAt = null;
   failInvoiceEmail = false;
-  failPaymentEmail = false;
   notifications = [];
   auditEntries = [];
   createdInvoice = null;
   createdApplication = null;
   invoiceEmails = [];
-  paymentEmails = [];
 });
 
-async function markPaid(userId, role) {
+async function requestRemovedManualPayment(userId, role) {
   const token = jwt.sign({ sub: userId, role }, secret, { expiresIn: '1h' });
   return fetch(`${baseUrl}/vendors/${applicationId}/invoice/paid`, {
     method: 'PATCH',
@@ -229,25 +221,13 @@ async function markPaid(userId, role) {
   });
 }
 
-test('only the event organizer can mark an issued invoice paid once', async () => {
-  assert.equal((await markPaid(vendorId, 'VENDOR')).status, 403);
-  assert.equal((await markPaid(otherOrganizerId, 'ORGANIZER')).status, 404);
+test('manual organizer invoice payment endpoint is removed', async () => {
+  assert.equal((await requestRemovedManualPayment(vendorId, 'VENDOR')).status, 404);
+  assert.equal((await requestRemovedManualPayment(otherOrganizerId, 'ORGANIZER')).status, 404);
+  assert.equal((await requestRemovedManualPayment(organizerId, 'ORGANIZER')).status, 404);
   assert.equal(invoiceStatus, 'ISSUED');
-  assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 200);
-  assert.equal(invoiceStatus, 'PAID');
-  assert.equal(notifications.length, 1);
-  assert.equal(notifications[0].recipientId, vendorId);
-  assert.equal(notifications[0].link, `/vendor/applications/${applicationId}/staff`);
-  assert.equal(auditEntries.length, 1);
-  assert.equal(auditEntries[0].actorId, organizerId);
-  assert.equal(paymentEmails.length, 1);
-  assert.equal(paymentEmails[0].status, 'PAID');
-  assert.equal(paymentEmails[0].invoiceNumber, 'INV-123');
-  assert.equal(paymentEmails[0].email, 'vendor@example.test');
-  assert.equal(paymentEmails[0].amount, 450);
-  assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 409);
-  assert.equal(notifications.length, 1);
-  assert.equal(paymentEmails.length, 1);
+  assert.equal(notifications.length, 0);
+  assert.equal(auditEntries.length, 0);
 });
 
 test('a vendor can withdraw a pending application before approval', async () => {
@@ -283,26 +263,6 @@ test('an approved application cannot be withdrawn and must proceed to payment', 
   assert.match(body.message, /Use Pay Now/);
   assert.equal(application.status, 'APPROVED');
   assert.equal(auditEntries.length, 0);
-  assert.equal(notifications.length, 0);
-});
-
-test('payment status change remains recorded and reports email failure', async () => {
-  failPaymentEmail = true;
-  const response = await markPaid(organizerId, 'ORGANIZER');
-  const body = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(invoiceStatus, 'PAID');
-  assert.equal(body.vendorEmailSent, false);
-  assert.equal(notifications[0].recipientId, vendorId);
-  assert.equal(paymentEmails.length, 1);
-});
-
-test('unapproved applications and void invoices cannot be marked paid', async () => {
-  application.status = 'PENDING_REVIEW';
-  assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 409);
-  application.status = 'APPROVED';
-  invoiceStatus = 'VOID';
-  assert.equal((await markPaid(organizerId, 'ORGANIZER')).status, 409);
   assert.equal(notifications.length, 0);
 });
 

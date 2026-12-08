@@ -206,7 +206,11 @@ export default function VendorDashboard() {
             </main>
             <VendorPayment
               invoiceId={paymentInvoiceId}
-              onClose={() => setPaymentInvoiceId(null)}
+              onClose={() => {
+                setPaymentInvoiceId(null);
+                setLoading(true);
+                setAttempt(current => current + 1);
+              }}
             />
           </div>
         </div>

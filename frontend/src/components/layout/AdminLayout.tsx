@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { BarChart3, LayoutDashboard, Shield, Store, Users } from 'lucide-react';
+import { BarChart3, Bell, LayoutDashboard, Shield, Store, Users } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import DashboardNavbar from '@/components/layout/DashboardNavbar';
 import { type RoleNavigationItem } from '@/components/layout/RoleSidebar';
@@ -31,6 +31,7 @@ export default function AdminLayout() {
     { label: 'People', to: '/admin/user-accounts', icon: <Users size={18} /> },
     { label: 'Reports', to: '/admin/reports', icon: <BarChart3 size={18} /> },
     { label: 'Audit history', to: '/admin/audit', icon: <Shield size={18} /> },
+    { label: 'Notifications', to: '/admin/notifications', icon: <Bell size={18} /> },
   ];
   return (
     <DashboardLayout role="Administrator" items={items} sidebarContent={error && <p role="alert" className="px-3 pt-3 text-xs text-rose-700">{error}</p>}>

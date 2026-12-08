@@ -11,7 +11,6 @@ import { notifyAdmins } from '../services/notificationService';
 import {
 	sendVendorApplicationRejected,
 	sendVendorApplicationSubmitted,
-	sendVendorInvoiceStatusUpdate,
 	sendVendorProfileDecision,
 	sendVendorStandInvoice,
 } from '../services/emailService';
@@ -1982,76 +1981,6 @@ const decideVendorApplication = async (
 		throw error;
 	}
 };
-
-router.patch('/:id/invoice/paid', requireAuth, requireRole('ORGANIZER'), requireApprovedOrganizerProfile, async (req, res) => {
-	const applicationId = routeId(req.params.id);
-	const organizerId = req.user!.id;
-	const result = await prisma.$transaction(async transaction => {
-		const application = await transaction.vendorApplication.findFirst({
-			where: { id: applicationId, event: { is: { organizerId } } },
-			select: {
-				id: true,
-				vendorId: true,
-				status: true,
-				invoice: { select: { id: true, invoiceNumber: true, amount: true, currency: true } },
-				event: { select: { title: true } },
-				vendor: { select: { email: true, firstname: true } },
-			},
-		});
-		if (!application) return 'not_found' as const;
-		if (application.status !== 'APPROVED' || !application.invoice) return 'not_issued' as const;
-
-		const updated = await transaction.vendorInvoice.updateMany({
-			where: {
-				id: application.invoice.id,
-				status: VendorInvoiceStatus.ISSUED,
-				application: { is: { id: applicationId, status: 'APPROVED', event: { is: { organizerId } } } },
-			},
-			data: { status: VendorInvoiceStatus.PAID },
-		});
-		if (updated.count !== 1) return 'not_issued' as const;
-		const vendorEmailDetails = {
-			email: application.vendor.email,
-			firstname: application.vendor.firstname,
-			eventTitle: application.event.title,
-			invoiceNumber: application.invoice.invoiceNumber,
-			amount: Number(application.invoice.amount),
-			currency: application.invoice.currency,
-		};
-		await transaction.auditLog.create({
-			data: {
-				actorId: organizerId,
-				affectedUserId: application.vendorId,
-				action: 'VENDOR_INVOICE_MARKED_PAID',
-				outcome: application.invoice.invoiceNumber,
-			},
-		});
-		await transaction.notification.create({
-			data: {
-				recipientId: application.vendorId,
-				title: 'Vendor invoice marked paid',
-				message: `Invoice ${application.invoice.invoiceNumber} for ${application.event.title} was marked paid. Your staff passes are available.`,
-				link: `/vendor/applications/${applicationId}/staff`,
-			},
-		});
-		return { kind: 'paid' as const, vendorEmailDetails };
-	});
-
-	if (result === 'not_found') return res.status(404).json({ success: false, message: 'Stand request not found' });
-	if (result === 'not_issued') return res.status(409).json({ success: false, message: 'Only an issued invoice for an approved stand can be marked paid' });
-	let vendorEmailSent = true;
-	try {
-		await sendVendorInvoiceStatusUpdate({ ...result.vendorEmailDetails, status: 'PAID' });
-	} catch (emailError) {
-		console.error('Vendor invoice payment status email failed:', emailError);
-		vendorEmailSent = false;
-	}
-	return res.json({
-		success: true,
-		message: 'Invoice marked paid. Staff passes are available to the vendor.',
-		vendorEmailSent,
-	});
-});
 
 router.patch('/:id/approve', requireAuth, requireRole('ORGANIZER'), requireApprovedOrganizerProfile, async (req, res) => {
 	const assignedStand = typeof req.body?.assignedStand === 'string' ? req.body.assignedStand.trim().toUpperCase() : '';

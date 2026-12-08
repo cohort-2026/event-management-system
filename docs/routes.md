@@ -75,6 +75,15 @@ After an event is created, continuing to edit it uses its existing event ID.
 Published events remain published when edited. Once an event has started, its
 original start time may be retained, but a changed start time must be in the future.
 
+Organizers with approved profiles can save one unfinished event-creation form to
+their account and restore it from `/organizer/events/new`. In-app navigation and
+sign-out offer **Continue editing** or **Save progress and exit**. Use **Save
+progress** before refreshing or closing the browser: a browser warning cannot
+save changes during unload. A selected banner is uploaded when progress is
+saved. **Discard saved progress** removes the saved form and resets the current
+form; creating an event clears that organizer's saved progress atomically.
+Apply the event creation progress database migration before using this feature.
+
 Camera lookup requires browser camera permission and a secure context (HTTPS or
 localhost). The scanner prefers the rear camera and falls back to the default
 camera if that camera is unavailable. Scanning does not admit a guest or change
@@ -84,8 +93,8 @@ reference in the event's guest list matches a guest.
 Organizer event creation uses `POST /api/events` and requires title,
 description, category, event format, start/end date and time, capacity, venue
 or meeting information, and ticket types whose quantities sum to the event
-capacity. An optional HTTPS/HTTP banner image URL is supported. Drafts are
-editable, and organizers can also edit pending events. Admin rejection returns
+capacity. An optional HTTPS/HTTP banner image URL is supported. Draft and
+published events can be edited from the event hub. Admin rejection returns
 the event to `DRAFT`, records required feedback, and emails that feedback to the
 organizer; the organizer can correct the draft and resubmit it through
 `PATCH /api/events/:id/submit`. `PUBLISHED` is the project status for an
@@ -99,11 +108,11 @@ approved vendors. Admins review events through
 `GET /api/events/admin/approval-queue`, then use the approve/reject endpoints.
 Approval and rejection decisions trigger organizer email notifications.
 
-The organizer inbox records profile approvals and vendor stand submissions.
-Notifications are scoped to their recipient, can be marked read individually or
-all at once, and the inbox shows the 30 most recent entries. The unread count
-refreshes every 30 seconds. Attendee booking notifications remain pending until
-the booking workflow is implemented.
+The organizer inbox records event publications, profile approvals, and vendor stand submissions.
+Notifications are scoped to their recipient and can be marked read individually
+or all at once. The organizer inbox supports All, Read, and Unread filters with
+pagination. The bell shows the five latest notifications and a link to the inbox;
+the unread count refreshes every 30 seconds and immediately after publishing.
 
 ---
 
@@ -144,9 +153,9 @@ resubmitted from the vendor's applications list.
 
 Approving a stand creates an invoice and sends its details to the vendor.
 Organizers and vendors can download the invoice from their application views.
-After receiving payment, the event organizer can mark the invoice paid using
-`PATCH /api/vendors/:id/invoice/paid`. This notifies the vendor and unlocks
-staff passes in the vendor dashboard; use the refresh button if it is already open.
+Vendors complete invoice payment from the Pay Now flow on their dashboard or
+applications page. Successful simulated payment updates the invoice and unlocks
+staff passes; organizers can review transaction activity in stand payment history.
 Vendors may add up to 20 staff members to an approved stand before the event starts.
 
 ---

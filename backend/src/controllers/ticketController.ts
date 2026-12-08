@@ -92,6 +92,7 @@ export const listMyTickets = async (req: Request, res: Response, next: NextFunct
           eventId: true,
           issuedAt: true,
           checkedInAt: true,
+          bookingItem: { select: { ticketTypeName: true } },
           event: {
             select: { id: true, title: true, date: true, startTime: true, endTime: true, venue: true, bannerImageUrl: true },
           },
@@ -115,7 +116,8 @@ export const listMyTickets = async (req: Request, res: Response, next: NextFunct
       success: true,
       data: tickets.map(ticket => ({
         ...ticket,
-        ticketType: ticket.booking.eventTicketType?.name ?? ticket.type,
+        ticketType: ticket.bookingItem?.ticketTypeName ?? ticket.booking.eventTicketType?.name ?? ticket.type,
+        ticketTypeName: ticket.bookingItem?.ticketTypeName ?? ticket.booking.eventTicketType?.name ?? null,
         bookingReference: ticket.booking.reference,
         checkedIn: ticket.status === TicketStatus.USED,
         checkInStatus: ticket.status === TicketStatus.USED
@@ -156,6 +158,7 @@ export const getTicket = async (req: Request, res: Response, next: NextFunction)
         eventId: true,
         issuedAt: true,
         checkedInAt: true,
+        bookingItem: { select: { ticketTypeName: true } },
         event: {
           select: {
             id: true,
@@ -199,7 +202,8 @@ export const getTicket = async (req: Request, res: Response, next: NextFunction)
         bookingStatus: ticket.booking.status,
         paymentStatus: ticket.booking.paymentStatus,
         type: ticket.type,
-        ticketType: ticket.booking.eventTicketType?.name ?? ticket.type,
+        ticketType: ticket.bookingItem?.ticketTypeName ?? ticket.booking.eventTicketType?.name ?? ticket.type,
+        ticketTypeName: ticket.bookingItem?.ticketTypeName ?? ticket.booking.eventTicketType?.name ?? null,
         status: ticket.status,
         issuedAt: ticket.issuedAt,
         checkedInAt: ticket.checkedInAt,
@@ -238,8 +242,16 @@ export const getTicketsByAccessToken = async (req: Request, res: Response, next:
         status: true,
         paymentStatus: true,
         event: { select: { title: true, startTime: true, endTime: true, venue: true } },
+        eventTicketType: { select: { name: true } },
         tickets: {
-          select: { id: true, referenceNumber: true, qrPayload: true, type: true, status: true },
+          select: {
+            id: true,
+            referenceNumber: true,
+            qrPayload: true,
+            type: true,
+            status: true,
+            bookingItem: { select: { ticketTypeName: true } },
+          },
           orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
         },
       },
@@ -252,7 +264,16 @@ export const getTicketsByAccessToken = async (req: Request, res: Response, next:
     }
 
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ success: true, data: booking });
+    res.json({
+      success: true,
+      data: {
+        ...booking,
+        tickets: booking.tickets.map(({ bookingItem, ...ticket }) => ({
+          ...ticket,
+          ticketTypeName: bookingItem?.ticketTypeName ?? booking.eventTicketType?.name ?? null,
+        })),
+      },
+    });
   } catch (error) {
     next(error);
   }
