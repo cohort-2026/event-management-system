@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell } from 'lucide-react';
 import {
+  clearNotifications,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
+  type NotificationStatus,
 } from '@/services/notificationService';
+import NotificationActions from '@/components/layout/NotificationActions';
+import NotificationEmptyState from '@/components/layout/NotificationEmptyState';
+import NotificationSearch from '@/components/layout/NotificationSearch';
+import NotificationStatusFilter from '@/components/layout/NotificationStatusFilter';
 
 const pageSize = 20;
 
@@ -14,19 +19,23 @@ export default function AdminNotifications() {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<NotificationStatus>('all');
   const [totalPages, setTotalPages] = useState(1);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    getNotifications(page, pageSize)
+    getNotifications(page, pageSize, status)
       .then(response => {
         if (!active) return;
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
+        setTotalCount(response.data.pagination.total);
         setTotalPages(Math.max(1, response.data.pagination.totalPages));
         setError('');
       })
@@ -37,7 +46,19 @@ export default function AdminNotifications() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [page]);
+  }, [page, status]);
+
+  const changeStatus = (nextStatus: NotificationStatus) => {
+    if (nextStatus === status) return;
+    setPage(1);
+    setLoading(true);
+    setStatus(nextStatus);
+  };
+
+  const visibleNotifications = notifications.filter(notification =>
+    (status === 'all' || (status === 'read' ? Boolean(notification.readAt) : !notification.readAt)) &&
+    `${notification.title} ${notification.message}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  );
 
   const openNotification = async (notification: AppNotification) => {
     if (!notification.readAt) {
@@ -61,10 +82,36 @@ export default function AdminNotifications() {
     try {
       await markAllNotificationsRead();
       const readAt = new Date().toISOString();
-      setNotifications(current => current.map(item => ({ ...item, readAt })));
+      if (status === 'unread') {
+        setNotifications([]);
+        setTotalPages(1);
+        setLoading(page !== 1);
+        setPage(1);
+      } else {
+        setNotifications(current => current.map(item => ({ ...item, readAt })));
+      }
       setUnreadCount(0);
+      if (status === 'unread') setTotalCount(0);
     } catch {
       setError('Notifications could not be marked as read.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const clearCurrentFilter = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await clearNotifications(status);
+      setNotifications([]);
+      setTotalCount(0);
+      setTotalPages(1);
+      setLoading(page !== 1);
+      setPage(1);
+      if (status !== 'read') setUnreadCount(0);
+    } catch {
+      setError('Notifications could not be cleared.');
     } finally {
       setSaving(false);
     }
@@ -76,29 +123,31 @@ export default function AdminNotifications() {
   };
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-4 sm:p-6" aria-labelledby="admin-notifications-heading">
+    <section className="mx-auto w-full max-w-6xl p-4 sm:p-6" aria-labelledby="admin-notifications-heading">
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-700">Your updates</p>
           <h1 id="admin-notifications-heading" className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-950">Notifications</h1>
           <p className="mt-1 text-sm text-neutral-500">System and account updates in one place.</p>
         </div>
-        <button
-          type="button"
-          disabled={saving || unreadCount === 0}
-          onClick={() => void markAllRead()}
-          className="rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm font-bold text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {saving ? 'Marking as read…' : 'Mark all as read'}
-        </button>
+        <NotificationActions
+          status={status}
+          unreadCount={unreadCount}
+          totalCount={totalCount}
+          busy={saving}
+          onMarkAllRead={() => void markAllRead()}
+          onClear={() => void clearCurrentFilter()}
+        />
       </header>
 
+      <NotificationStatusFilter value={status} unreadCount={unreadCount} onChange={changeStatus} />
+      <NotificationSearch value={search} onChange={setSearch} />
       {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
       {loading ? (
         <div role="status" className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">Loading notifications…</div>
-      ) : notifications.length ? (
-        <section aria-label="All notifications" className="overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm">
-          {notifications.map(notification => (
+      ) : visibleNotifications.length ? (
+        <section aria-label={`${status} notifications`} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+          {visibleNotifications.map(notification => (
             <button
               key={notification.id}
               type="button"
@@ -116,11 +165,7 @@ export default function AdminNotifications() {
           ))}
         </section>
       ) : (
-        <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-neutral-200 bg-white p-8 text-center shadow-sm">
-          <Bell aria-hidden="true" className="h-7 w-7 text-neutral-400" />
-          <h2 className="mt-3 text-base font-bold text-neutral-900">No notifications yet</h2>
-          <p className="mt-1 text-sm text-neutral-500">System and account updates will appear here.</p>
-        </div>
+        <NotificationEmptyState status={status} search={search} description="System and account updates will appear here." />
       )}
 
       {totalPages > 1 && (

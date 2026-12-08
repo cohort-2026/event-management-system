@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  clearNotifications,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
+  type NotificationStatus,
 } from '@/services/notificationService';
 
 const updatedEvent = 'organizer-notifications-updated';
 
-export function useNotifications() {
+export function useNotifications(status: NotificationStatus = 'all') {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,10 +24,11 @@ export function useNotifications() {
     const load = async () => {
       const currentRequest = ++requestId;
       try {
-        const response = await getNotifications();
+        const response = await getNotifications(1, 20, status);
         if (!active || currentRequest !== requestId) return;
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
+        setTotalCount(response.data.pagination.total);
         setError('');
       } catch {
         if (active && currentRequest === requestId) setError('Notifications could not be loaded.');
@@ -40,7 +44,7 @@ export function useNotifications() {
       window.clearInterval(interval);
       window.removeEventListener(updatedEvent, load);
     };
-  }, []);
+  }, [status]);
 
   const markRead = useCallback(async (id: string) => {
     setBusy(true);
@@ -70,5 +74,20 @@ export function useNotifications() {
     }
   }, []);
 
-  return { notifications, unreadCount, loading, busy, error, markRead, markAllRead };
+  const clearAll = useCallback(async (selectedStatus: NotificationStatus) => {
+    setBusy(true);
+    setError('');
+    try {
+      await clearNotifications(selectedStatus);
+      window.dispatchEvent(new Event(updatedEvent));
+      return true;
+    } catch {
+      setError('Notifications could not be cleared.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { notifications, unreadCount, totalCount, loading, busy, error, markRead, markAllRead, clearAll };
 }
