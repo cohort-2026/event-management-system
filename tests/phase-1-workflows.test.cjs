@@ -51,6 +51,9 @@ const organizerController = read('backend', 'src', 'controllers', 'organizerCont
 const reportRoutes = read('backend', 'src', 'routes', 'reportRoutes.ts');
 const reportController = read('backend', 'src', 'controllers', 'reportController.ts');
 const notificationRoutes = read('backend', 'src', 'routes', 'notificationRoutes.ts');
+const notificationBell = read('frontend', 'src', 'components', 'layout', 'NotificationBell.tsx');
+const organizerNotificationsLink = read('frontend', 'src', 'components', 'layout', 'OrganizerNotificationsLink.tsx');
+const adminNotificationsPage = read('frontend', 'src', 'pages', 'admin', 'AdminNotifications.tsx');
 const vendorRoutes = read('backend', 'src', 'routes', 'vendorRoutes.ts');
 const frontendRoles = read('frontend', 'src', 'types', 'user.ts');
 const frontendRegistration = read('frontend', 'src', 'pages', 'auth', 'Register.tsx');
@@ -208,6 +211,20 @@ test('notifications are authenticated and always scoped to the recipient', () =>
   assert.match(notificationRoutes, /where: \{ recipientId \}/);
   assert.match(notificationRoutes, /where: \{ id, recipientId: req\.user!\.id/);
   assert.match(notificationRoutes, /pagination:/);
+});
+
+test('notification bell shows recent notifications and links to every role inbox', () => {
+  assert.match(notificationBell, /getNotifications\(1,\s*5\)/);
+  assert.match(notificationBell, /View all notifications/);
+  assert.match(notificationBell, /ADMIN:\s*'\/admin\/notifications'/);
+  assert.match(notificationBell, /ORGANIZER:\s*'\/organizer\/notifications'/);
+  assert.match(notificationBell, /VENDOR:\s*'\/vendor\/notifications'/);
+  assert.match(notificationBell, /ATTENDEE:\s*'\/attendee\/notifications'/);
+  assert.match(organizerNotificationsLink, /<NotificationBell/);
+  assert.match(frontendApp, /path="\/admin\/notifications"\s+element={<AdminNotifications \/>}/);
+  assert.match(adminLayout, /to: '\/admin\/notifications'/);
+  assert.match(adminNotificationsPage, /getNotifications\(page,\s*pageSize\)/);
+  assert.match(adminNotificationsPage, /markAllNotificationsRead/);
 });
 
 test('organizer event write routes require approved organizer role and ownership', () => {

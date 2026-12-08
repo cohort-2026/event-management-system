@@ -3,11 +3,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AttendeeLayout from '@/components/attendee/AttendeeLayout';
 import Button from '@/components/legacy/Button';
 import {
+  clearNotifications,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
+  type NotificationStatus,
 } from '@/services/notificationService';
+import NotificationActions from '@/components/layout/NotificationActions';
+import NotificationEmptyState from '@/components/layout/NotificationEmptyState';
+import NotificationSearch from '@/components/layout/NotificationSearch';
+import NotificationStatusFilter from '@/components/layout/NotificationStatusFilter';
 
 const pageSize = 20;
 
@@ -17,7 +23,9 @@ export default function AttendeeNotifications() {
   const selectedNotificationId = (location.state as { selectedNotificationId?: string } | null)?.selectedNotificationId;
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<NotificationStatus>('all');
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -26,23 +34,31 @@ export default function AttendeeNotifications() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    getNotifications(page, pageSize)
+    getNotifications(page, pageSize, status)
       .then(response => {
         if (!active) return;
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
+        setTotalCount(response.data.pagination.total);
         setTotalPages(Math.max(1, response.data.pagination.totalPages));
         setError('');
       })
       .catch(() => { if (active) setError('Unable to load your notifications. Please try again.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [page]);
+  }, [page, status]);
 
   const visibleNotifications = notifications.filter(notification =>
+    (status === 'all' || (status === 'read' ? Boolean(notification.readAt) : !notification.readAt)) &&
     `${notification.title} ${notification.message}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   );
+
+  const changeStatus = (nextStatus: NotificationStatus) => {
+    if (nextStatus === status) return;
+    setPage(1);
+    setLoading(true);
+    setStatus(nextStatus);
+  };
 
   const openNotification = async (notification: AppNotification) => {
     if (!notification.readAt) {
@@ -66,8 +82,16 @@ export default function AttendeeNotifications() {
     try {
       await markAllNotificationsRead();
       const readAt = new Date().toISOString();
-      setNotifications(current => current.map(item => ({ ...item, readAt })));
+      if (status === 'unread') {
+        setNotifications([]);
+        setTotalPages(1);
+        setLoading(page !== 1);
+        setPage(1);
+      } else {
+        setNotifications(current => current.map(item => ({ ...item, readAt })));
+      }
       setUnreadCount(0);
+      if (status === 'unread') setTotalCount(0);
     } catch {
       setError('Notifications could not be marked as read.');
     } finally {
@@ -75,36 +99,51 @@ export default function AttendeeNotifications() {
     }
   };
 
+  const clearCurrentFilter = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await clearNotifications(status);
+      setNotifications([]);
+      setTotalCount(0);
+      setTotalPages(1);
+      setLoading(page !== 1);
+      setPage(1);
+      if (status !== 'read') setUnreadCount(0);
+    } catch {
+      setError('Notifications could not be cleared.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <AttendeeLayout>
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-6xl">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-700">Your updates</p>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-neutral-950">Notifications</h1>
             <p className="mt-1 text-sm text-neutral-500">Event and booking updates in one place.</p>
           </div>
-          <Button variant="secondary" size="sm" disabled={saving || unreadCount === 0} onClick={() => void markAllRead()}>
-            {saving ? 'Marking as read…' : 'Mark all as read'}
-          </Button>
+          <NotificationActions
+            status={status}
+            unreadCount={unreadCount}
+            totalCount={totalCount}
+            busy={saving}
+            onMarkAllRead={() => void markAllRead()}
+            onClear={() => void clearCurrentFilter()}
+          />
         </header>
 
-        <label className="mb-4 block max-w-md text-sm font-semibold text-neutral-700">
-          Search notifications
-          <input
-            type="search"
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-            placeholder="Search your updates"
-            className="mt-1 h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 font-normal outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
-          />
-        </label>
+        <NotificationStatusFilter value={status} unreadCount={unreadCount} onChange={changeStatus} />
+        <NotificationSearch value={search} onChange={setSearch} />
 
         {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
         {loading ? (
           <div role="status" className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">Loading notifications…</div>
         ) : visibleNotifications.length ? (
-          <section aria-label="All notifications" className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+          <section aria-label={`${status} notifications`} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
             {visibleNotifications.map(notification => (
               <button
                 key={notification.id}
@@ -123,29 +162,19 @@ export default function AttendeeNotifications() {
             ))}
           </section>
         ) : (
-          <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-sm">
-            <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-700">
-              <BellOutlineIcon />
-            </span>
-            <h2 className="mt-3 text-base font-bold text-neutral-900">{search ? 'No matching notifications' : 'No notifications yet'}</h2>
-            <p className="mt-1 text-sm text-neutral-500">{search ? 'Try another search.' : 'Updates about your bookings and events will appear here.'}</p>
-          </div>
+          <NotificationEmptyState status={status} search={search} description="Updates about your bookings and events will appear here." />
         )}
 
         {totalPages > 1 && (
           <div className="mt-4 flex items-center justify-between gap-3 text-sm text-neutral-600">
             <span>Page {page} of {totalPages}</span>
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" disabled={page === 1 || loading} onClick={() => setPage(value => value - 1)}>Previous</Button>
-              <Button variant="secondary" size="sm" disabled={page === totalPages || loading} onClick={() => setPage(value => value + 1)}>Next</Button>
+              <Button variant="secondary" size="sm" disabled={page === 1 || loading} onClick={() => { setLoading(true); setPage(value => value - 1); }}>Previous</Button>
+              <Button variant="secondary" size="sm" disabled={page === totalPages || loading} onClick={() => { setLoading(true); setPage(value => value + 1); }}>Next</Button>
             </div>
           </div>
         )}
       </div>
     </AttendeeLayout>
   );
-}
-
-function BellOutlineIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-6 w-6" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>;
 }

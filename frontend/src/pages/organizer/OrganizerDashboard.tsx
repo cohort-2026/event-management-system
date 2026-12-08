@@ -14,8 +14,6 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import PublishedEventNotice from '@/components/app/PublishedEventNotice';
 import { completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
-import { getOrganizerProfile } from '@/services/organizerService';
-import type { OrganizerProfile } from '@/services/organizerService';
 import type { Event } from '@/types/event';
 import type { EventRegistration } from '@/services/eventService';
 import type { VendorApplication } from '@/types/vendor';
@@ -138,54 +136,6 @@ function LoadingOverview() {
     <div role="status" className="dashboard-panel flex min-h-48 items-center justify-center gap-3 p-6 text-sm text-neutral-500">
       <Spinner />
       <span>Loading your organizer overview…</span>
-    </div>
-  );
-}
-
-function ProfileActivity() {
-  const [profile, setProfile] = useState<OrganizerProfile | null>(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    getOrganizerProfile()
-      .then(response => {
-        if (active) {
-          setProfile(response.data.data);
-          setError('');
-        }
-      })
-      .catch(() => {
-        if (active) setError('Profile status could not be loaded.');
-      });
-    return () => { active = false; };
-  }, [attempt]);
-
-  if (error) {
-    return (
-      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800">
-        <span>{error}</span>
-        <button type="button" className="font-semibold underline" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Try again</button>
-      </div>
-    );
-  }
-  if (!profile) return <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading profile status…</p>;
-
-  return (
-    <div className="px-5 py-4">
-      <StatusBadge status={profile.profileApprovalStatus} context="user" />
-      <p className="mt-2 text-sm text-neutral-700">
-        {profile.profileApprovalStatus === 'APPROVED'
-          ? 'Your organization profile is approved.'
-          : profile.profileApprovalStatus === 'REJECTED'
-            ? 'Your organization profile needs changes.'
-            : 'Your organization profile is awaiting approval.'}
-      </p>
-      {profile.profileApprovalStatus === 'REJECTED' && profile.profileRejectionReason && (
-        <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{profile.profileRejectionReason}</p>
-      )}
-      <Link to="/organizer/profile" className="mt-3 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View profile</Link>
     </div>
   );
 }
@@ -420,8 +370,8 @@ export default function OrganizerDashboard() {
         <section className="min-w-0 flex-1 p-5 font-sans sm:p-7">
           {isNotificationsPage ? (
             <DashboardHeader
-              title="Notifications"
-              topBarSubtitle="Activity and items needing attention across your organization."
+              title={`Good ${greeting}, ${user?.firstname || 'there'}`}
+              topBarSubtitle={user?.organizationName || 'Your organization updates and reminders.'}
               showNavigation={false}
             />
           ) : isMyEventsPage ? (
@@ -469,64 +419,7 @@ export default function OrganizerDashboard() {
           )}
 
           {isNotificationsPage && (
-            <div className="space-y-5">
-              <OrganizerNotificationInbox />
-              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="profile-activity-heading">
-                <h2 id="profile-activity-heading" className="border-b border-neutral-100 px-5 py-4 font-heading text-lg font-bold text-neutral-950">Organization status</h2>
-                <ProfileActivity />
-              </section>
-              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="event-activity-heading">
-                <h2 id="event-activity-heading" className="border-b border-neutral-100 px-5 py-4 font-heading text-lg font-bold text-neutral-950">Needs attention</h2>
-                {loading || standRequestsLoading ? (
-                  <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading event activity…</p>
-                ) : (
-                  <>
-                    {standRequestsError && <p role="alert" className="m-4 rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{standRequestsError}</p>}
-                    <ul className="divide-y divide-neutral-100">
-                      {pendingRequestsByEvent.map(({ event, applications }) => (
-                        <li key={`requests-${event.id}`} className="px-5 py-4">
-                          <p className="font-semibold text-neutral-900">{applications.length} pending stand {applications.length === 1 ? 'request' : 'requests'} for {event.title}</p>
-                          <Link to={`/organizer/events/${event.id}/vendors`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">Review requests</Link>
-                        </li>
-                      ))}
-                      {attentionEvents.map(event => (
-                        <li key={event.id} className="px-5 py-4">
-                          <p className="font-semibold text-neutral-900">{event.title}</p>
-                          <p className="mt-1 text-sm text-neutral-600">{event.status === 'DRAFT' ? 'This event is a draft.' : `This event ended ${formatDate(event.endTime)}.`}</p>
-                          <Link to={`/organizer/events/${event.id}`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View event</Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {!error && !standRequestsError && pendingRequestsByEvent.length === 0 && attentionEvents.length === 0 && (
-                      <p className="px-5 py-4 text-sm text-neutral-500">No event actions need your attention.</p>
-                    )}
-                  </>
-                )}
-              </section>
-              <section className="organizer-notification-card overflow-hidden rounded-2xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="booking-activity-heading">
-                <div className="border-b border-neutral-100 px-5 py-4">
-                  <h2 id="booking-activity-heading" className="font-heading text-lg font-bold text-neutral-950">Recent bookings</h2>
-                  <p className="mt-1 text-sm text-neutral-500">Up to four recent registrations.</p>
-                </div>
-                {loading || bookingsLoading ? (
-                  <p role="status" className="px-5 py-4 text-sm text-neutral-500">Loading bookings…</p>
-                ) : (
-                  <>
-                    {bookingsError && <p role="alert" className="mx-5 mt-4 rounded-lg bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{bookingsError}</p>}
-                    <ul className="divide-y divide-neutral-100">
-                      {recentBookings.map(booking => (
-                        <li key={booking.id} className="px-5 py-4">
-                          <p className="text-sm text-neutral-700"><span className="font-semibold text-neutral-900">{booking.attendee.firstname} {booking.attendee.lastname}</span> registered for {booking.eventTitle}</p>
-                          <p className="mt-1 text-xs text-neutral-500">{formatRelativeTime(booking.createdAt)}</p>
-                          <Link to={`/organizer/events/${booking.eventId}/registrations`} className="mt-2 inline-block text-sm font-semibold text-brand-700 underline underline-offset-4">View registrations</Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {!error && !bookingsError && recentBookings.length === 0 && <p className="px-5 py-4 text-sm text-neutral-500">No recent bookings.</p>}
-                  </>
-                )}
-              </section>
-            </div>
+            <OrganizerNotificationInbox />
           )}
 
           {!isMyEventsPage && !isNotificationsPage && (

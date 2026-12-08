@@ -1,4 +1,5 @@
 import NotificationBell from '@/components/layout/NotificationBell';
+import NotificationBell from '@/components/layout/NotificationBell';
 
 export default function OrganizerNotificationsLink({
   disabled = false,
@@ -7,5 +8,11 @@ export default function OrganizerNotificationsLink({
   disabled?: boolean;
   confirmNavigation?: () => boolean;
 }) {
-  return <NotificationBell appearance="header" disabled={disabled} confirmNavigation={confirmNavigation} />;
+  return (
+    <NotificationBell
+      appearance="header"
+      disabled={disabled}
+      confirmNavigation={confirmNavigation}
+    />
+  );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  clearNotifications,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -7,14 +8,16 @@ import {
   refreshNotifications,
   type AppNotification,
   type NotificationStatus,
+  type NotificationStatus,
 } from '@/services/notificationService';
 
-export function useNotifications(status: NotificationStatus = 'all') {
+export function useNotifications(status: NotificationStatus = 'all'status: NotificationStatus = 'all') {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [page, setPage] = useState(1);
   const [loadedQuery, setLoadedQuery] = useState('');
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -31,7 +34,7 @@ export function useNotifications(status: NotificationStatus = 'all') {
         setError('');
       }
       try {
-        const response = await getNotifications(page, 20, status);
+        const response = await getNotifications(page, 20, status1, 20, status);
         if (!active || currentRequest !== requestId) return;
         const nextTotalPages = Math.max(1, response.data.pagination.totalPages);
         if (page > nextTotalPages) {
@@ -40,6 +43,7 @@ export function useNotifications(status: NotificationStatus = 'all') {
         }
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
+        setTotalCount(response.data.pagination.total);
         setTotalPages(nextTotalPages);
         setLoadedQuery(`${page}:${status}`);
         setError('');
@@ -57,7 +61,7 @@ export function useNotifications(status: NotificationStatus = 'all') {
       window.clearInterval(interval);
       window.removeEventListener(notificationsUpdatedEvent, load);
     };
-  }, [page, status]);
+  }, [page, statusstatus]);
 
   const markRead = useCallback(async (id: string) => {
     setBusy(true);
@@ -87,17 +91,20 @@ export function useNotifications(status: NotificationStatus = 'all') {
     }
   }, []);
 
-  const currentQuery = loadedQuery === `${page}:${status}`;
-  return {
-    notifications: currentQuery ? notifications : [],
-    unreadCount,
-    page,
-    setPage,
-    totalPages: currentQuery ? totalPages : 1,
-    loading: loading || (!currentQuery && !error),
-    busy,
-    error,
-    markRead,
-    markAllRead,
-  };
+  const clearAll = useCallback(async (selectedStatus: NotificationStatus) => {
+    setBusy(true);
+    setError('');
+    try {
+      await clearNotifications(selectedStatus);
+      window.dispatchEvent(new Event(updatedEvent));
+      return true;
+    } catch {
+      setError('Notifications could not be cleared.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  return { notifications, unreadCount, totalCount, loading, busy, error, markRead, markAllRead, clearAll };
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/useAuth';
+import type { UserRole } from '@/types/user';
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -14,6 +15,8 @@ export default function NotificationBell({
   appearance = 'default',
   compact = false,
   initiallyOpen = false,
+  disabled = false,
+  confirmNavigation,
   onClose,
   disabled = false,
   confirmNavigation,
@@ -21,6 +24,8 @@ export default function NotificationBell({
   appearance?: 'default' | 'sidebar' | 'header';
   compact?: boolean;
   initiallyOpen?: boolean;
+  disabled?: boolean;
+  confirmNavigation?: () => boolean;
   onClose?: () => void;
   disabled?: boolean;
   confirmNavigation?: () => boolean;
@@ -30,9 +35,34 @@ export default function NotificationBell({
   const containerRef = useRef<HTMLDivElement>(null);
   const { notifications, unreadCount, error, busy, loading, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(initiallyOpen);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const allNotificationsPath: Record<UserRole, string> = {
+    ADMIN: '/admin/notifications',
+    ORGANIZER: '/organizer/notifications',
+    VENDOR: '/vendor/notifications',
+    ATTENDEE: '/attendee/notifications',
+  };
 
   useEffect(() => {
-    window.addEventListener(notificationsChangedEvent, loadNotifications);
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const response = await getNotifications(1, 5);
+        if (!active) return;
+        setNotifications(response.data.data);
+        setUnreadCount(response.data.unreadCount);
+        setError('');
+      } catch {
+        if (active) setError('Notifications could not be loaded.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadNotifications();
+    const intervalId = window.setInterval(() => void loadNotifications(), 30_000);
     const closeOnOutsideClick = (event: MouseEvent) => {
       const target = event.target;
       if (
@@ -59,6 +89,7 @@ export default function NotificationBell({
 
   const openNotification = async (notification: AppNotification) => {
     if (confirmNavigation && !confirmNavigation()) return;
+    if (confirmNavigation && !confirmNavigation()) return;
     if (!notification.readAt && !await markRead(notification.id)) return;
 
     setOpen(false);
@@ -74,14 +105,23 @@ export default function NotificationBell({
     navigate(notification.link);
   };
 
+  const viewAllNotifications = () => {
+    if (!user || (confirmNavigation && !confirmNavigation())) return;
+    setOpen(false);
+    onClose?.();
+    navigate(allNotificationsPath[user.role]);
+  };
+
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
+        disabled={disabled}
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={open}
         disabled={disabled}
         onClick={() => {
+          if (disabled) return;
           if (open) onClose?.();
           else refreshNotifications();
           setOpen(current => !current);

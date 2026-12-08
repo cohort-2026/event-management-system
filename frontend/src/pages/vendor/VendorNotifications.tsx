@@ -4,7 +4,7 @@ import PageWrapper from '@/components/layout/PageWrapper';
 import DashboardNavbar from '@/components/layout/DashboardNavbar';
 import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
-import VendorSearchField from '@/components/layout/VendorSearchField';
+import { useAuth } from '@/context/useAuth';
 import {
   clearNotifications,
   deleteNotification,
@@ -12,45 +12,72 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
+  type NotificationStatus,
 } from '@/services/notificationService';
+import NotificationActions from '@/components/layout/NotificationActions';
+import NotificationEmptyState from '@/components/layout/NotificationEmptyState';
+import NotificationSearch from '@/components/layout/NotificationSearch';
+import NotificationStatusFilter from '@/components/layout/NotificationStatusFilter';
 
 const pageSize = 20;
 
 export default function VendorNotifications() {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const selectedNotificationId = (location.state as { selectedNotificationId?: string } | null)?.selectedNotificationId;
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [totalNotifications, setTotalNotifications] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<NotificationStatus>('all');
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState('');
-  const [loadedPage, setLoadedPage] = useState<number | null>(null);
-  const loading = loadedPage !== page;
+  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyNotificationIds, setBusyNotificationIds] = useState<Set<string>>(() => new Set());
+  const currentHour = new Date().getHours();
+  const greeting = currentHour < 12 ? 'morning' : currentHour < 18 ? 'afternoon' : 'evening';
 
   useEffect(() => {
     let active = true;
-    getNotifications(page, pageSize)
+    getNotifications(page, pageSize, status)
       .then(response => {
         if (!active) return;
+        const nextTotalPages = Math.max(1, response.data.pagination.totalPages);
+        if (page > nextTotalPages) {
+          setPage(nextTotalPages);
+          return;
+        }
         setNotifications(response.data.data);
         setUnreadCount(response.data.unreadCount);
-        setTotalNotifications(response.data.pagination.total);
-        setTotalPages(Math.max(1, response.data.pagination.totalPages));
+        setTotalCount(response.data.pagination.total);
+        setTotalPages(nextTotalPages);
         setError('');
       })
       .catch(() => { if (active) setError('Unable to load your notifications. Please try again.'); })
-      .finally(() => { if (active) setLoadedPage(page); });
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [page]);
+  }, [page, status, revision]);
 
   const visibleNotifications = notifications.filter(notification =>
+    (status === 'all' || (status === 'read' ? Boolean(notification.readAt) : !notification.readAt)) &&
     `${notification.title} ${notification.message}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   );
+
+  const changeStatus = (nextStatus: NotificationStatus) => {
+    if (nextStatus === status) return;
+    setPage(1);
+    setLoading(true);
+    setStatus(nextStatus);
+  };
+
+  const changePage = (nextPage: number) => {
+    setLoading(true);
+    setPage(nextPage);
+  };
 
   const markRead = async (notification: AppNotification): Promise<boolean> => {
     if (notification.readAt) return true;
@@ -62,6 +89,7 @@ export default function VendorNotifications() {
         item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item,
       ));
       setUnreadCount(count => Math.max(0, count - 1));
+      setRevision(value => value + 1);
       return true;
     } catch {
       setError('This notification could not be marked as read.');
@@ -85,9 +113,7 @@ export default function VendorNotifications() {
     setError('');
     try {
       await markAllNotificationsRead();
-      const readAt = new Date().toISOString();
-      setNotifications(current => current.map(item => ({ ...item, readAt })));
-      setUnreadCount(0);
+      setRevision(value => value + 1);
     } catch {
       setError('Notifications could not be marked as read.');
     } finally {
@@ -100,10 +126,7 @@ export default function VendorNotifications() {
     setError('');
     try {
       await deleteNotification(notification.id);
-      setNotifications(current => current.filter(item => item.id !== notification.id));
-      setTotalNotifications(count => Math.max(0, count - 1));
-      if (!notification.readAt) setUnreadCount(count => Math.max(0, count - 1));
-      if (notifications.length === 1 && page > 1) setPage(current => current - 1);
+      setRevision(value => value + 1);
     } catch {
       setError('This notification could not be deleted.');
     } finally {
@@ -115,16 +138,13 @@ export default function VendorNotifications() {
     }
   };
 
-  const clearAll = async () => {
+  const clearCurrentFilter = async () => {
     setSaving(true);
     setError('');
     try {
-      await clearNotifications();
-      setNotifications([]);
-      setUnreadCount(0);
-      setTotalNotifications(0);
-      setTotalPages(1);
+      await clearNotifications(status);
       setPage(1);
+      setRevision(value => value + 1);
     } catch {
       setError('Notifications could not be cleared.');
     } finally {
@@ -139,8 +159,8 @@ export default function VendorNotifications() {
           <VendorSidebar />
           <div className="min-w-0 flex-1">
            <DashboardNavbar
-             title={<span className="vendor-notifications-page-title truncate text-[12px] font-bold text-[#333]">Notifications</span>}
-             actions={<><VendorSearchField value={search} onChange={setSearch} /><NotificationBell appearance="header" /></>}
+             title={<span className="vendor-notifications-page-title truncate text-base font-bold text-neutral-900">Good {greeting}, {user?.firstname || 'there'}</span>}
+             actions={<NotificationBell appearance="header" />}
            />
 
             <main className="px-4 pb-8 pt-5 sm:px-6 lg:px-8">
@@ -152,21 +172,23 @@ export default function VendorNotifications() {
                     {unreadCount} unread notification{unreadCount === 1 ? '' : 's'}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={saving || unreadCount === 0} onClick={() => void markAllRead()} className="vendor-notifications-action vendor-button rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    {saving ? 'Updating…' : 'Mark all as read'}
-                  </button>
-                  <button type="button" disabled={saving || totalNotifications === 0} onClick={() => void clearAll()} className="vendor-notifications-action vendor-button rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">
-                    {saving ? 'Updating…' : 'Clear all'}
-                  </button>
-                </div>
+                <NotificationActions
+                  status={status}
+                  unreadCount={unreadCount}
+                  totalCount={totalCount}
+                  busy={saving || busyNotificationIds.size > 0}
+                  onMarkAllRead={() => void markAllRead()}
+                  onClear={() => void clearCurrentFilter()}
+                />
               </header>
 
+              <NotificationStatusFilter value={status} unreadCount={unreadCount} onChange={changeStatus} />
+              <NotificationSearch value={search} onChange={setSearch} />
               {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
               {loading ? (
                 <div role="status" className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading notifications…</div>
               ) : visibleNotifications.length ? (
-                <section aria-label="All notifications" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <section aria-label={`${status} notifications`} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
                   <ul className="divide-y divide-slate-100">
                     {visibleNotifications.map(notification => {
                       const notificationBusy = saving || busyNotificationIds.has(notification.id);
@@ -222,19 +244,15 @@ export default function VendorNotifications() {
                   </ul>
                 </section>
               ) : (
-                <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-                  <BellOutlineIcon />
-                  <h2 className="mt-3 text-base font-bold text-slate-900">{search ? 'No matching notifications' : 'No notifications yet'}</h2>
-                  <p className="mt-1 text-sm text-slate-500">{search ? 'Try a different search.' : 'Updates about your applications and events will appear here.'}</p>
-                </div>
+                <NotificationEmptyState status={status} search={search} description="Updates about your applications and events will appear here." />
               )}
 
               {totalPages > 1 && (
                 <div className="mt-4 flex items-center justify-between gap-3 text-sm text-slate-600">
                   <span>Page {page} of {totalPages}</span>
                   <div className="flex gap-2">
-                    <button type="button" disabled={page === 1 || loading} onClick={() => setPage(value => value - 1)} className="vendor-notifications-action vendor-button rounded-lg border border-slate-200 bg-white px-3 py-2 disabled:opacity-50">Previous</button>
-                    <button type="button" disabled={page === totalPages || loading} onClick={() => setPage(value => value + 1)} className="vendor-notifications-action vendor-button rounded-lg border border-slate-200 bg-white px-3 py-2 disabled:opacity-50">Next</button>
+                    <button type="button" disabled={page === 1 || loading} onClick={() => changePage(page - 1)} className="vendor-notifications-action vendor-button rounded-lg border border-slate-200 bg-white px-3 py-2 disabled:opacity-50">Previous</button>
+                    <button type="button" disabled={page === totalPages || loading} onClick={() => changePage(page + 1)} className="vendor-notifications-action vendor-button rounded-lg border border-slate-200 bg-white px-3 py-2 disabled:opacity-50">Next</button>
                   </div>
                 </div>
               )}
@@ -260,8 +278,4 @@ function formatRelativeTime(timestamp: string): string {
   if (elapsedDays === 1) return 'Yesterday';
   if (elapsedDays < 7) return `${elapsedDays} days ago`;
   return createdAt.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-function BellOutlineIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-7 w-7 text-slate-400" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>;
 }
