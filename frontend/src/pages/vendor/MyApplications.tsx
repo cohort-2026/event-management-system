@@ -12,7 +12,7 @@ import { downloadInvoicePdf } from '@/services/vendorInvoicePdf';
 import VendorPayment from '@/pages/vendor/VendorPayment';
 import type { VendorApplication } from '@/types/vendor';
 
-type ApplicationTab = 'all' | 'pending' | 'approved' | 'rejected' | 'past';
+type ApplicationTab = 'all' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'past';
 
 const pageLoadTime = Date.now();
 
@@ -82,6 +82,7 @@ export default function MyApplications() {
       pending: matchingApplications.filter(application => application.status === 'PENDING_REVIEW'),
       approved: matchingApplications.filter(application => application.status === 'APPROVED'),
       rejected: matchingApplications.filter(application => application.status === 'REJECTED'),
+      withdrawn: matchingApplications.filter(application => application.status === 'WITHDRAWN'),
       past: matchingApplications.filter(application => isEventInPast(application, pageLoadTime)),
     };
   }, [applications, searchQuery]);
@@ -114,15 +115,6 @@ export default function MyApplications() {
                 </div>
                 <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Vendor</span>
               </div>
-              <div className="mb-5 flex justify-end">
-                <Link
-                  to="/vendor/events"
-                  className="vendor-applications-action vendor-button inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-                >
-                  + Find Events
-                </Link>
-              </div>
-
               <section className="mb-5" aria-labelledby="application-stats-heading">
                 <h2 id="application-stats-heading" className="mb-2 text-sm font-bold text-slate-800">Application statistics</h2>
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -142,6 +134,7 @@ export default function MyApplications() {
                   ['pending', 'Pending'],
                   ['approved', 'Approved'],
                   ['rejected', 'Rejected'],
+                  ['withdrawn', 'Withdrawn'],
                   ['past', 'Past'],
                 ] as const).map(([tab, label]) => (
                   <button
@@ -187,7 +180,8 @@ export default function MyApplications() {
                       : selectedTab === 'past'
                         ? 'Applications for completed events will appear here.'
                         : selectedTab === 'pending' ? 'Applications awaiting review will appear here.'
-                          : selectedTab === 'approved' ? 'Approved applications will appear here.' : 'Rejected applications will appear here.'}
+                          : selectedTab === 'approved' ? 'Approved applications will appear here.'
+                            : selectedTab === 'withdrawn' ? 'Withdrawn applications will appear here.' : 'Rejected applications will appear here.'}
                   </p>
                 </div>
               ) : (
@@ -684,10 +678,7 @@ function EmptyApplications() {
       <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
         Once you apply for an event stand, its review status and invoice details will appear here.
       </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link to="/vendor/events" className="vendor-applications-action vendor-button rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Find events</Link>
-        <Link to="/vendor/profile" className="vendor-applications-action vendor-button rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Business profile</Link>
-      </div>
+      <Link to="/vendor/profile" className="vendor-applications-action vendor-button mt-6 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Business profile</Link>
     </div>
   );
 }
