@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/useAuth';
-import { useNotifications } from '@/hooks/useNotifications';
-import { refreshNotifications, type AppNotification } from '@/services/notificationService';
-
-const recentNotificationLimit = 5;
+import {
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  notificationsChangedEvent,
+  type AppNotification,
+} from '@/services/notificationService';
 
 export default function NotificationBell({
   appearance = 'default',
@@ -29,6 +32,7 @@ export default function NotificationBell({
   const [open, setOpen] = useState(initiallyOpen);
 
   useEffect(() => {
+    window.addEventListener(notificationsChangedEvent, loadNotifications);
     const closeOnOutsideClick = (event: MouseEvent) => {
       const target = event.target;
       if (
@@ -47,6 +51,7 @@ export default function NotificationBell({
     document.addEventListener('mousedown', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);
     return () => {
+      window.removeEventListener(notificationsChangedEvent, loadNotifications);
       document.removeEventListener('mousedown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };

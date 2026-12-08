@@ -73,4 +73,31 @@ router.patch('/:id/read', requireAuth, async (req, res) => {
   return res.json({ success: true, message: 'Notification marked as read.' });
 });
 
+router.delete('/', requireAuth, async (req, res) => {
+  const result = await prisma.notification.deleteMany({
+    where: { recipientId: req.user!.id },
+  });
+  return res.json({
+    success: true,
+    deletedCount: result.count,
+    message: 'Notifications cleared.',
+  });
+});
+
+router.delete('/:id', requireAuth, async (req, res) => {
+  const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+  if (!id) {
+    return res.status(400).json({ success: false, message: 'A valid notification ID is required.' });
+  }
+
+  const result = await prisma.notification.deleteMany({
+    where: { id, recipientId: req.user!.id },
+  });
+  if (result.count === 0) {
+    return res.status(404).json({ success: false, message: 'Notification not found.' });
+  }
+
+  return res.json({ success: true, message: 'Notification deleted.' });
+});
+
 export default router;

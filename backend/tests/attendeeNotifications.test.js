@@ -34,6 +34,12 @@ const prisma = {
     },
     findFirst: async ({ where }) =>
       notifications.find(item => item.id === where.id && item.recipientId === where.recipientId) ?? null,
+    deleteMany: async ({ where }) => {
+      const matches = notifications.filter(item =>
+        item.recipientId === where.recipientId && (!where.id || item.id === where.id));
+      notifications = notifications.filter(item => !matches.includes(item));
+      return { count: matches.length };
+    },
   },
 };
 
@@ -75,6 +81,14 @@ async function patch(path, userId = attendeeId) {
   });
 }
 
+async function remove(path, userId = attendeeId) {
+  const token = jwt.sign({ sub: userId, role: 'ATTENDEE' }, secret, { expiresIn: '1h' });
+  return fetch(`${baseUrl}${path}`, {
+    method: 'DELETE',
+    headers: { Cookie: `auth_token=${token}` },
+  });
+}
+
 test('attendees can mark their own notification as read, but not another recipient’s', async () => {
   assert.equal((await patch(`/notifications/${otherNotificationId}/read`)).status, 404);
   assert.equal(notifications[1].readAt, null);
@@ -88,4 +102,21 @@ test('mark all read is scoped to the attendee and requires authentication', asyn
   assert.equal((await patch('/notifications/read-all')).status, 200);
   assert.ok(notifications[0].readAt instanceof Date);
   assert.equal(notifications[1].readAt, null);
+});
+
+test('notification deletion is recipient-scoped and supports clearing all', async () => {
+  const additionalOwnId = '00000000-0000-4000-8000-000000000005';
+  notifications.push({ id: additionalOwnId, recipientId: attendeeId, readAt: null });
+
+  assert.equal((await fetch(`${baseUrl}/notifications`, { method: 'DELETE' })).status, 401);
+  assert.equal((await remove(`/notifications/${ownId}`, otherId)).status, 404);
+  assert.equal(notifications.some(item => item.id === ownId), true);
+
+  assert.equal((await remove(`/notifications/${ownId}`)).status, 200);
+  assert.equal(notifications.some(item => item.id === ownId), false);
+
+  const cleared = await remove('/notifications');
+  assert.equal(cleared.status, 200);
+  assert.equal((await cleared.json()).deletedCount, 1);
+  assert.deepEqual(notifications.map(item => item.id), [otherNotificationId]);
 });

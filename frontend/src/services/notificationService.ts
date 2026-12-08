@@ -9,6 +9,14 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export const notificationsChangedEvent = 'eventms:notifications-changed';
+
+const notifyNotificationsChanged = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(notificationsChangedEvent));
+  }
+};
+
 export type NotificationStatus = 'all' | 'read' | 'unread';
 
 export const notificationsUpdatedEvent = 'organizer-notifications-updated';
@@ -23,8 +31,26 @@ export const getNotifications = (page = 1, limit = 20, status: NotificationStatu
     pagination: { page: number; limit: number; pageSize: number; total: number; totalPages: number };
   }>('/notifications', { params: { page, limit, status } });
 
-export const markNotificationRead = (id: string) =>
-  api.patch<{ success: boolean; message: string }>(`/notifications/${encodeURIComponent(id)}/read`);
+  export const markNotificationRead = async (id: string) => {
+    const response = await api.patch<{ success: boolean; message: string }>(`/notifications/${encodeURIComponent(id)}/read`);
+    notifyNotificationsChanged();
+    return response;
+  };
 
-export const markAllNotificationsRead = () =>
-  api.patch<{ success: boolean; message: string }>('/notifications/read-all');
+  export const markAllNotificationsRead = async () => {
+    const response = await api.patch<{ success: boolean; message: string }>('/notifications/read-all');
+    notifyNotificationsChanged();
+    return response;
+  };
+
+  export const deleteNotification = async (id: string) => {
+    const response = await api.delete<{ success: boolean; message: string }>(`/notifications/${encodeURIComponent(id)}`);
+    notifyNotificationsChanged();
+    return response;
+  };
+
+  export const clearNotifications = async () => {
+    const response = await api.delete<{ success: boolean; deletedCount: number; message: string }>('/notifications');
+    notifyNotificationsChanged();
+    return response;
+  };

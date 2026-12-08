@@ -113,7 +113,6 @@ export default function MyApplications() {
                   <h1 className="text-xl font-bold text-slate-900">My Applications</h1>
                   <p className="mt-1 text-sm text-slate-500">Manage and track your event applications.</p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Vendor</span>
               </div>
               <section className="mb-5" aria-labelledby="application-stats-heading">
                 <h2 id="application-stats-heading" className="mb-2 text-sm font-bold text-slate-800">Application statistics</h2>
