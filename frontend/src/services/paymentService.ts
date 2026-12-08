@@ -74,6 +74,15 @@ export interface VendorInvoicePaymentView {
   simulated: true;
 }
 
+export interface OrganizerVendorPayment extends VendorPayment {
+  vendor: {
+    id: string;
+    firstname: string;
+    lastname: string;
+    email: string;
+  };
+}
+
 export const getVendorInvoicePayment = (invoiceId: string) =>
   api.get<ApiResponse<VendorInvoicePaymentView>>(`/payments/vendor/invoices/${encodeURIComponent(invoiceId)}`);
 
@@ -89,5 +98,11 @@ export const processVendorInvoicePayment = (
 export const getMyVendorPayments = (page = 1, limit = 20) =>
   api.get<ApiResponse<VendorPayment[]> & { pagination: { page: number; limit: number; total: number; totalPages: number } }>(
     '/payments/vendor/history',
+    { params: { page, limit } },
+  );
+
+export const getOrganizerVendorPayments = (page = 1, limit = 5) =>
+  api.get<ApiResponse<OrganizerVendorPayment[]> & { pagination: { page: number; limit: number; total: number; totalPages: number } }>(
+    '/payments/organizer/history',
     { params: { page, limit } },
   );

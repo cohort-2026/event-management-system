@@ -188,7 +188,7 @@ export default function StaffManagement() {
                       ) : (
                         <div className="mt-2 flex min-h-[110px] items-center justify-center rounded-lg border border-dashed border-[#dedede] bg-white px-4 text-center">
                           <p className="max-w-[260px] text-[12px] leading-relaxed text-[#777]">
-                            Staff passes unlock after the invoice is marked paid by the event organizer.
+                            Staff passes unlock after the vendor completes payment for the invoice.
                           </p>
                         </div>
                       )}
@@ -398,7 +398,7 @@ function OtherApplication({ application }: { application: VendorApplication }) {
           <p className="truncate text-xs leading-tight text-[#777]">
             {paid
               ? 'Staff passes are available for this paid application.'
-              : `Staff passes unlock when ${application.invoice?.invoiceNumber ?? 'the invoice'} (${formatCurrency(application.invoice?.amount ?? application.quotedAmount)}) is marked paid by the organizer.`}
+              : `Staff passes unlock after payment for ${application.invoice?.invoiceNumber ?? 'the invoice'} (${formatCurrency(application.invoice?.amount ?? application.quotedAmount)}).`}
           </p>
         </div>
       </div>

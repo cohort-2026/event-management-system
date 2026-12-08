@@ -14,6 +14,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import PublishedEventNotice from '@/components/app/PublishedEventNotice';
 import { completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
+import { getOrganizerVendorPayments, type OrganizerVendorPayment } from '@/services/paymentService';
 import type { Event } from '@/types/event';
 import type { EventRegistration } from '@/services/eventService';
 import type { VendorApplication } from '@/types/vendor';
@@ -47,6 +48,11 @@ const formatEventDate = (date: string): string => new Date(date).toLocaleDateStr
   month: 'short',
   year: 'numeric',
 });
+
+const formatMoney = (amount: number, currency: string): string => new Intl.NumberFormat('en-ZA', {
+  style: 'currency',
+  currency,
+}).format(amount);
 
 const bookedPlaces = (event: Event): number => Math.max(0, event.capacity - event.availableCapacity);
 
@@ -156,6 +162,9 @@ export default function OrganizerDashboard() {
   const [standRequests, setStandRequests] = useState<VendorApplication[]>([]);
   const [standRequestsLoading, setStandRequestsLoading] = useState(true);
   const [standRequestsError, setStandRequestsError] = useState('');
+  const [standPayments, setStandPayments] = useState<OrganizerVendorPayment[]>([]);
+  const [standPaymentsLoading, setStandPaymentsLoading] = useState(true);
+  const [standPaymentsError, setStandPaymentsError] = useState('');
   const [recentBookings, setRecentBookings] = useState<Array<EventRegistration & { eventId: string; eventTitle: string }>>([]);
   const [bookingsThisMonth, setBookingsThisMonth] = useState(0);
   const [bookingsLoading, setBookingsLoading] = useState(true);
@@ -178,10 +187,13 @@ export default function OrganizerDashboard() {
     setError('');
     setStandRequestsLoading(!isMyEventsPage);
     setStandRequestsError('');
+    setStandPaymentsLoading(!isMyEventsPage);
+    setStandPaymentsError('');
     setBookingsLoading(!isMyEventsPage);
     setBookingsError('');
     setStandRequests([]);
     setRecentBookings([]);
+    setStandPayments([]);
     setBookingsThisMonth(0);
     getMyEvents()
       .then(async response => {
@@ -191,15 +203,27 @@ export default function OrganizerDashboard() {
         setLoading(false);
         if (isMyEventsPage) {
           setStandRequestsLoading(false);
+          setStandPaymentsLoading(false);
           setBookingsLoading(false);
           return;
         }
 
-        const [requestResults, bookingResults] = await Promise.all([
+        const [requestResults, bookingResults, paymentResult] = await Promise.all([
           Promise.allSettled(loadedEvents.map(event => getEventApplications(event.id))),
           Promise.allSettled(loadedEvents.map(event => getEventRegistrations(event.id))),
+          getOrganizerVendorPayments(1, 5).then(
+            response => ({ status: 'fulfilled' as const, payments: response.data.data }),
+            () => ({ status: 'rejected' as const }),
+          ),
         ]);
         if (!active) return;
+
+        if (paymentResult.status === 'fulfilled') {
+          setStandPayments(paymentResult.payments);
+        } else {
+          setStandPaymentsError('Stand payment history could not be loaded.');
+        }
+        setStandPaymentsLoading(false);
 
         const loadedRequests: VendorApplication[] = [];
         let failedRequestLoads = 0;
@@ -253,6 +277,9 @@ export default function OrganizerDashboard() {
           setStandRequests([]);
           setStandRequestsLoading(false);
           setStandRequestsError('');
+          setStandPayments([]);
+          setStandPaymentsLoading(false);
+          setStandPaymentsError('');
           setRecentBookings([]);
           setBookingsThisMonth(0);
           setBookingsLoading(false);
@@ -685,6 +712,62 @@ export default function OrganizerDashboard() {
                           );
                         })}
                       </ul>
+                    )}
+                  </section>
+
+                  <section className="dashboard-panel mt-5 overflow-hidden" aria-labelledby="stand-payment-history-heading">
+                    <div className="flex flex-col gap-1 border-b border-neutral-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h2 id="stand-payment-history-heading" className="font-bold text-neutral-900">Stand payment history</h2>
+                        <p className="mt-1 text-xs text-neutral-500">Recent vendor invoice transactions across your events.</p>
+                      </div>
+                      <Link to="/organizer/payments" className="text-xs font-semibold text-brand-700 underline-offset-4 hover:underline">
+                        View payment history
+                      </Link>
+                    </div>
+                    {standPaymentsLoading ? (
+                      <div role="status" className="flex items-center justify-center gap-2 px-5 py-8 text-sm text-neutral-500">
+                        <Spinner /> Loading stand payment history…
+                      </div>
+                    ) : standPaymentsError ? (
+                      <p role="alert" className="px-5 py-6 text-sm text-rose-800">{standPaymentsError}</p>
+                    ) : standPayments.length === 0 ? (
+                      <div className="px-5 py-8 text-sm text-neutral-500">
+                        No stand payment activity yet. Vendor invoice transactions will appear here.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="min-w-[700px] w-full text-left text-sm">
+                          <thead className="border-b border-neutral-100 bg-neutral-50 text-xs font-semibold text-neutral-500">
+                            <tr>
+                              <th scope="col" className="px-5 py-3">Vendor</th>
+                              <th scope="col" className="px-4 py-3">Event</th>
+                              <th scope="col" className="px-4 py-3">Invoice / reference</th>
+                              <th scope="col" className="px-4 py-3">Amount</th>
+                              <th scope="col" className="px-4 py-3">Date</th>
+                              <th scope="col" className="px-5 py-3">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-100">
+                            {standPayments.map(payment => (
+                              <tr key={payment.id}>
+                                <td className="px-5 py-3">
+                                  <p className="font-semibold text-neutral-900">{payment.vendor.firstname} {payment.vendor.lastname}</p>
+                                  <p className="text-xs text-neutral-500">{payment.vendor.email}</p>
+                                </td>
+                                <td className="px-4 py-3 text-neutral-700">{payment.eventName}</td>
+                                <td className="px-4 py-3">
+                                  <p className="font-semibold text-neutral-800">{payment.invoiceNumber}</p>
+                                  <p className="max-w-40 truncate font-mono text-xs text-neutral-500" title={payment.paymentReference}>{payment.paymentReference}</p>
+                                </td>
+                                <td className="whitespace-nowrap px-4 py-3 font-semibold text-neutral-900">{formatMoney(Number(payment.amount), payment.currency)}</td>
+                                <td className="whitespace-nowrap px-4 py-3 text-neutral-600">{payment.transactionDate ? formatDate(payment.transactionDate) : 'Not completed'}</td>
+                                <td className="px-5 py-3"><StatusBadge status={payment.status} context="payment" /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </section>
                 </>

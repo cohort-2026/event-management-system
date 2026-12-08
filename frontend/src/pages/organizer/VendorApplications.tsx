@@ -6,8 +6,7 @@ import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import OrganizerTopBar from '@/components/layout/OrganizerTopBar';
 import Badge, { type BadgeVariant } from '@/components/legacy/Badge';
 import Button from '@/components/legacy/Button';
-import Modal from '@/components/legacy/Modal';
-import { approveApplication, getEventApplications, markVendorInvoicePaid, rejectApplication } from '@/services/vendorService';
+import { approveApplication, getEventApplications, rejectApplication } from '@/services/vendorService';
 import { downloadInvoicePdf } from '@/services/vendorInvoicePdf';
 import { getMyEvents } from '@/services/eventService';
 import type { Event } from '@/types/event';
@@ -100,8 +99,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
   const [loading, setLoading] = useState(true);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
-  const [payingId, setPayingId] = useState<string | null>(null);
-  const [paymentConfirmation, setPaymentConfirmation] = useState<VendorApplication | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [approvalDialogOpen, setApprovalDialogOpen] = useState(false);
@@ -190,23 +187,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  const markPaid = async (application: VendorApplication) => {
-    if (!application.invoice) return;
-    setError('');
-    setNotice('');
-    setPayingId(application.id);
-    try {
-      await markVendorInvoicePaid(application.id);
-      setPaymentConfirmation(null);
-      setNotice('Invoice marked paid. The vendor can now access staff passes.');
-      await refresh();
-    } catch (paymentError) {
-      setError(responseMessage(paymentError, 'Invoice could not be marked paid.'));
-    } finally {
-      setPayingId(null);
-    }
-  };
 
   const approve = async (applicationId: string, selectedStand: string, standRatePerSqm: number) => {
     const assignedStand = selectedStand.trim();
@@ -439,11 +419,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
                             <Button type="button" size="sm" variant="secondary" onClick={() => downloadInvoicePdf(application)}>
                               Download invoice
                             </Button>
-                            {application.invoice.status === 'ISSUED' && (
-                              <Button type="button" size="sm" loading={payingId === application.id} disabled={Boolean(payingId)} onClick={() => setPaymentConfirmation(application)}>
-                                Mark invoice paid
-                              </Button>
-                            )}
                           </div>
                         )}
                       </div>
@@ -595,47 +570,6 @@ export function VendorApplicationsContent({ eventId, embedded = false }: { event
           </section>
         </div>
       )}
-      <Modal
-        open={Boolean(paymentConfirmation)}
-        onClose={() => { if (!payingId) setPaymentConfirmation(null); }}
-        title="Confirm invoice payment"
-        size="sm"
-      >
-        {paymentConfirmation?.invoice && (
-          <div className="space-y-5">
-            <p className="text-sm leading-6 text-neutral-600">
-              Confirm that invoice <span className="font-semibold text-neutral-900">{paymentConfirmation.invoice.invoiceNumber}</span> has been paid?
-            </p>
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-              <dl className="space-y-2 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-neutral-500">Vendor</dt>
-                  <dd className="text-right font-semibold text-neutral-900">
-                    {paymentConfirmation.vendor?.vendorProfile?.businessName || paymentConfirmation.companyName}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-neutral-500">Amount</dt>
-                  <dd className="font-semibold text-neutral-900">
-                    {paymentConfirmation.invoice.currency} {Number(paymentConfirmation.invoice.amount).toFixed(2)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-            <p className="text-xs leading-5 text-neutral-500">
-              The vendor will be notified, and their staff passes will become available.
-            </p>
-            <div className="flex justify-end gap-3">
-              <Button type="button" variant="secondary" disabled={Boolean(payingId)} onClick={() => setPaymentConfirmation(null)}>
-                Cancel
-              </Button>
-              <Button type="button" loading={payingId === paymentConfirmation.id} disabled={Boolean(payingId)} onClick={() => void markPaid(paymentConfirmation)}>
-                Confirm payment
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </>
   );
 }

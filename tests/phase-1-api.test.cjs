@@ -679,16 +679,18 @@ if (!testDatabaseUrl) {
     })).response.status, 404, 'vendors cannot view another vendor invoice');
     assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
       method: 'PATCH',
-      cookie: accounts.otherOrganizer.cookie,
-    })).response.status, 404, 'other organizers cannot mark the invoice paid');
-    assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
-      method: 'PATCH',
-      cookie: accounts.vendor.cookie,
-    })).response.status, 403, 'vendors cannot mark their own invoice paid');
-    assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
-      method: 'PATCH',
       cookie: accounts.organizer.cookie,
-    })).response.status, 200, 'the event organizer can mark the invoice paid');
+    })).response.status, 404, 'organizers cannot manually mark vendor invoices paid');
+    const simulatedPayment = await request(
+      `/api/payments/vendor/invoices/${vendorInvoices.data.data[0].id}/process`,
+      {
+        method: 'POST',
+        cookie: accounts.vendor.cookie,
+        body: { confirmed: true, outcome: 'SUCCESS' },
+      },
+    );
+    assert.equal(simulatedPayment.response.status, 200, 'the vendor completes the simulated invoice payment');
+    assert.equal(simulatedPayment.data.data.invoice.status, 'PAID');
     const paidApplications = await request('/api/vendors/applications/me', { cookie: accounts.vendor.cookie });
     assert.equal(paidApplications.data.data.find(application => application.id === vendorApplicationId).invoice.status, 'PAID');
     const staffPasses = await request('/api/vendors/staff', { cookie: accounts.vendor.cookie });
@@ -696,7 +698,7 @@ if (!testDatabaseUrl) {
     assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
       method: 'PATCH',
       cookie: accounts.organizer.cookie,
-    })).response.status, 409, 'an invoice cannot be marked paid twice');
+    })).response.status, 404, 'the manual invoice payment endpoint stays unavailable after payment');
     const simultaneousStaff = await Promise.all(['Second Staff', 'Third Staff'].map(name =>
       request(`/api/vendors/${vendorApplicationId}/staff`, {
         method: 'POST',

@@ -153,9 +153,9 @@ resubmitted from the vendor's applications list.
 
 Approving a stand creates an invoice and sends its details to the vendor.
 Organizers and vendors can download the invoice from their application views.
-After receiving payment, the event organizer can mark the invoice paid using
-`PATCH /api/vendors/:id/invoice/paid`. This notifies the vendor and unlocks
-staff passes in the vendor dashboard; use the refresh button if it is already open.
+Vendors complete invoice payment from the Pay Now flow on their dashboard or
+applications page. Successful simulated payment updates the invoice and unlocks
+staff passes; organizers can review transaction activity in stand payment history.
 Vendors may add up to 20 staff members to an approved stand before the event starts.
 
 ---

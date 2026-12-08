@@ -282,7 +282,12 @@ export default function MyApplications() {
             </Modal>
             <VendorPayment
               invoiceId={paymentInvoiceId}
-              onClose={() => setPaymentInvoiceId(null)}
+              onClose={() => {
+                setPaymentInvoiceId(null);
+                void getAllMyApplications()
+                  .then(setApplications)
+                  .catch(() => setActionError('Payment status could not be refreshed. Reload your applications to see the latest invoice status.'));
+              }}
             />
           </div>
         </div>

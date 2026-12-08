@@ -37,6 +37,7 @@ import CreateEvent from '@/pages/organizer/CreateEvent';
 import EditEvent from '@/pages/organizer/EditEvent';
 import EventRegistrations from '@/pages/organizer/EventRegistrations';
 import VendorApplications from '@/pages/organizer/VendorApplications';
+import OrganizerPayments from '@/pages/organizer/OrganizerPayments';
 import CheckIn from '@/pages/organizer/CheckIn';
 import CheckInEvents from '@/pages/organizer/CheckInEvents';
 
@@ -110,6 +111,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="/organizer"                              element={<OrganizerDashboard />} />
             <Route path="/organizer/events"                      element={<OrganizerDashboard />} />
             <Route path="/organizer/check-in"                   element={<CheckInEvents />} />
+            {/* <Route path="/organizer/payments"                   element={<OrganizerPayments />} /> */}
             {/* <Route path="/organizer/vendors"                     element={<VendorApplications />} /> */}
             <Route path="/organizer/reports"                     element={<OrganizerReports />} />
             <Route path="/organizer/reports/events/:id"          element={<OrganizerEventFinalReport />} />
