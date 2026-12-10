@@ -28,8 +28,8 @@ const roleBenefits: Record<RegistrationRole, string[]> = {
   VENDOR: ['Discover vendor opportunities', 'Apply for event stands', 'Manage your applications'],
 };
 
-const lightInputClassName = '!border-neutral-300 !bg-white !text-neutral-950 placeholder:!text-neutral-400 focus:!border-orange-500 focus:!ring-orange-500';
-const lightLabelClassName = '!text-neutral-700';
+const lightInputClassName = '!border-neutral-300 !bg-white !py-2 !text-neutral-950 placeholder:!text-neutral-400 focus:!border-orange-500 focus:!ring-orange-500';
+const lightLabelClassName = '!text-xs !leading-4 !text-neutral-700';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -151,22 +151,22 @@ export default function Register() {
         </p>
       </aside>
 
-      <section className="flex min-h-screen items-center justify-center bg-white px-5 py-5 sm:px-8 sm:py-6 md:px-10 md:py-4">
-        <div className="w-full max-w-[420px] rounded-2xl border border-neutral-200 bg-white p-3 text-neutral-950 shadow-lg sm:p-4">
-          <header className="mb-3">
-            <Link to="/" className="mb-3 flex flex-col items-center justify-center gap-1" aria-label="EventMS home">
-              <img src="/eventms-logo.png" alt="" className="size-16 rounded-lg bg-white object-contain sm:size-20" />
-              <span className="text-lg font-extrabold tracking-tight text-neutral-950">Event management system</span>
+      <section className="flex min-h-screen items-center justify-center bg-white px-4 py-3 sm:px-6 sm:py-4 md:px-8 md:py-2">
+        <div className="w-full max-w-[400px] rounded-2xl border border-neutral-200 bg-white p-3 text-neutral-950 shadow-lg sm:p-4">
+          <header className="mb-2">
+            <Link to="/" className="mb-2 flex flex-col items-center justify-center gap-1" aria-label="EventMS home">
+              <img src="/eventms-logo.png" alt="" className="size-12 rounded-lg bg-white object-contain sm:size-14" />
+              <span className="text-base font-extrabold tracking-tight text-neutral-950">EventMS</span>
             </Link>
-            <h2 className="text-2xl font-extrabold tracking-tight text-neutral-950">Create your account</h2>
-            <p className="mt-1 text-sm text-neutral-600">Choose how you&apos;ll use the platform.</p>
+            <h2 className="text-xl font-extrabold tracking-tight text-neutral-950">Create your account</h2>
+            <p className="mt-1 text-xs text-neutral-600">Choose how you&apos;ll use the platform.</p>
           </header>
 
-          <fieldset className="mb-3">
+          <fieldset className="mb-2">
             <legend className="sr-only">Choose an account type</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               {ROLES.map(role => (
-                <label key={role.value} className={`flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-xs font-bold transition-colors hover:border-transparent hover:bg-gradient-to-br hover:from-orange-700 hover:via-orange-600 hover:to-purple-800 hover:text-white sm:text-sm ${form.role === role.value ? 'border-orange-500 bg-orange-500 text-neutral-950' : 'border-neutral-300 bg-white text-neutral-700'}`}>
+                <label key={role.value} className={`flex min-h-10 cursor-pointer items-center justify-center rounded-xl border px-1.5 text-center text-[11px] font-bold transition-colors hover:border-transparent hover:bg-gradient-to-br hover:from-orange-700 hover:via-orange-600 hover:to-purple-800 hover:text-white sm:text-xs ${form.role === role.value ? 'border-orange-500 bg-orange-500 text-neutral-950' : 'border-neutral-300 bg-white text-neutral-700'}`}>
                   <input type="radio" name="role" value={role.value} checked={form.role === role.value} required={role.value === ROLES[0].value} aria-describedby={errors.role ? 'registration-role-error' : undefined} onChange={() => {
                     setForm(current => ({ ...current, role: role.value }));
                     setErrors(current => ({ ...current, role: undefined }));
@@ -181,13 +181,13 @@ export default function Register() {
 
           {serverError && <div role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">{serverError}</div>}
 
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Input label="First name" labelClassName={lightLabelClassName} className={lightInputClassName} autoComplete="given-name" maxLength={80} required value={form.firstname} onChange={set('firstname')} error={errors.firstname} placeholder="e.g. Solomon" />
               <Input label="Last name" labelClassName={lightLabelClassName} className={lightInputClassName} autoComplete="family-name" maxLength={80} required value={form.lastname} onChange={set('lastname')} error={errors.lastname} placeholder="e.g. Khoza" />
             </div>
             <Input label="Email" labelClassName={lightLabelClassName} className={lightInputClassName} type="email" autoComplete="email" maxLength={254} required value={form.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Input label="Password" labelClassName={lightLabelClassName} className={lightInputClassName} type="password" autoComplete="new-password" showPasswordToggle required maxLength={128} value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="*********" />
               <Input label="Confirm password" labelClassName={lightLabelClassName} className={lightInputClassName} type="password" autoComplete="new-password" showPasswordToggle required value={form.confirmPassword} onChange={handleConfirmPasswordChange} error={errors.confirmPassword} helperText={form.confirmPassword && form.password === form.confirmPassword ? 'Passwords match' : undefined} placeholder="*********" />
             </div>
@@ -199,11 +199,11 @@ export default function Register() {
             </div>
           </div>
 
-          <p className="mt-4 text-xs text-neutral-600">A verification code will be sent to your email.</p>
-          <Button type="submit" variant="brand" loading={loading} className="mt-3 h-11 w-full !bg-neutral-950 !text-white shadow-none hover:!bg-neutral-800" size="lg">
+          <p className="mt-3 text-xs text-neutral-600">A verification code will be sent to your email.</p>
+          <Button type="submit" variant="brand" loading={loading} className="mt-2 h-10 w-full !bg-gradient-to-r !from-[#ed1744] !to-[#ff6a00] !text-white shadow-none hover:!brightness-105" size="lg">
             Create {form.role ? `${selectedRole?.label.toLowerCase()} account` : 'account'}
           </Button>
-          <p className="mt-4 text-center text-sm text-neutral-600">Already have an account? <Link to="/login" className="font-semibold !text-orange-700 hover:underline">Sign in</Link></p>
+          <p className="mt-3 text-center text-sm text-neutral-600">Already have an account? <Link to="/login" className="font-semibold !text-orange-700 hover:underline">Sign in</Link></p>
         </div>
       </section>
     </form>
