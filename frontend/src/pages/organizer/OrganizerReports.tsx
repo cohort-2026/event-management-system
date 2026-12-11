@@ -74,45 +74,45 @@ function EventCalendar({ events }: { events: Event[] }) {
   return (
     <section aria-labelledby="report-event-calendar" className="min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
       <h2 id="report-event-calendar" className="sr-only">Event calendar</h2>
-      <div className="relative flex min-h-24 items-center justify-between gap-2 overflow-hidden bg-white px-3 py-3 sm:min-h-28 sm:px-4">
-        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">‹</button>
+      <div className="relative flex min-h-20 items-center justify-between gap-2 overflow-hidden bg-white px-3 py-2 sm:min-h-24 sm:px-4">
+        <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">‹</button>
         <div className="relative min-w-0 flex-1 text-center" aria-live="polite">
-          <p className="truncate font-serif text-3xl font-semibold italic leading-none text-neutral-950 sm:text-4xl">{monthName}</p>
-          <p className="mt-1 text-sm font-bold tracking-widest text-neutral-800">{month.getFullYear()}</p>
+          <p className="truncate font-serif text-2xl font-semibold italic leading-none text-neutral-950 sm:text-3xl">{monthName}</p>
+          <p className="mt-1 text-xs font-bold tracking-widest text-neutral-800">{month.getFullYear()}</p>
         </div>
-        <button type="button" aria-label="Next month" onClick={() => changeMonth(1)} className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">›</button>
+        <button type="button" aria-label="Next month" onClick={() => changeMonth(1)} className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">›</button>
       </div>
       <div className="grid grid-cols-7 bg-[#37314d] text-center text-[10px] font-semibold uppercase tracking-wide text-white">
         {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
-          <span key={day} className="py-1.5"><span className="hidden sm:inline">{day}</span><span className="sm:hidden">{day.slice(0, 3)}</span></span>
+          <span key={day} className="py-1"><span className="hidden sm:inline">{day}</span><span className="sm:hidden">{day.slice(0, 3)}</span></span>
         ))}
       </div>
       <div className="grid grid-cols-7 border-l border-t border-neutral-300">
         {Array.from({ length: cells }, (_, index) => {
           const day = index - firstDay + 1;
-          if (day < 1 || day > daysInMonth) return <div key={`empty-${index}`} aria-hidden="true" className="min-h-14 border-b border-r border-neutral-300 bg-neutral-50/40 sm:min-h-20" />;
+          if (day < 1 || day > daysInMonth) return <div key={`empty-${index}`} aria-hidden="true" className="min-h-11 border-b border-r border-neutral-300 bg-neutral-50/40 sm:min-h-16" />;
           const dayEvents = monthEvents.filter(({ date }) => date.getDate() === day);
           const count = dayEvents.length;
           const label = `${day} ${monthName} ${month.getFullYear()}: ${count} ${count === 1 ? 'event' : 'events'}`;
           if (dayEvents.length === 1) {
             const event = dayEvents[0].event;
             return (
-              <Link key={day} to={`/organizer/events/${event.id}`} aria-label={`${label}. View ${event.title}`} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-green-50 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-20 sm:p-1.5">
+              <Link key={day} to={`/organizer/events/${event.id}`} aria-label={`${label}. View ${event.title}`} className="min-h-11 min-w-0 border-b border-r border-neutral-300 bg-green-50 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-16 sm:p-1">
                 <span className="block text-xs font-semibold text-neutral-900">{day}</span>
                 <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">1 event</span>
-                <img src={calendarEventImage} alt="" className="mt-1 h-5 max-w-full object-contain sm:h-8" />
+                <img src={calendarEventImage} alt="" className="mt-1 h-4 max-w-full object-contain sm:h-6" />
               </Link>
             );
           }
           if (count > 0) return (
-            <button key={day} type="button" aria-label={label} aria-expanded={selectedDay === day} aria-controls="calendar-event-details" onClick={() => setSelectedDay(current => current === day ? null : day)} className={`flex min-h-14 min-w-0 flex-col items-start justify-start border-b border-r border-neutral-300 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-20 sm:p-1.5 ${selectedDay === day ? 'bg-green-200' : 'bg-green-50'}`}>
+            <button key={day} type="button" aria-label={label} aria-expanded={selectedDay === day} aria-controls="calendar-event-details" onClick={() => setSelectedDay(current => current === day ? null : day)} className={`flex min-h-11 min-w-0 flex-col items-start justify-start border-b border-r border-neutral-300 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-16 sm:p-1 ${selectedDay === day ? 'bg-green-200' : 'bg-green-50'}`}>
               <span className="block text-xs font-semibold text-neutral-900">{day}</span>
               <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">{count} {count === 1 ? 'event' : 'events'}</span>
-              <img src={calendarEventImage} alt="" className="mt-1 h-5 max-w-full object-contain sm:h-8" />
+              <img src={calendarEventImage} alt="" className="mt-1 h-4 max-w-full object-contain sm:h-6" />
             </button>
           );
           return (
-            <div key={day} aria-label={label} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-white p-1 text-left sm:min-h-20 sm:p-1.5">
+            <div key={day} aria-label={label} className="min-h-11 min-w-0 border-b border-r border-neutral-300 bg-white p-1 text-left sm:min-h-16">
               <span className="block text-xs font-semibold text-neutral-900">{day}</span>
             </div>
           );
