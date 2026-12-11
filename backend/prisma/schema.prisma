@@ -581,10 +581,12 @@ model VendorStaffMember {
   name         String
   email        String
   entryPassId  String @map("entry_pass_id")
+  checkedInAt  DateTime? @map("checked_in_at")
 
   // Relations
   applicationId String            @map("application_id")
   application   VendorApplication @relation(fields: [applicationId], references: [id])
 
+  @@index([entryPassId])
   @@map("vendor_staff_members")
 }

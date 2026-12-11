@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import type { Html5Qrcode } from 'html5-qrcode';
 import { AlertCircle, Camera, CameraOff, LoaderCircle, Search, TicketCheck, UserRound, Zap } from 'lucide-react';
-import { getEventAttendance, getEventRegistrations, getManagedEvent, type EventAttendanceSummary, type EventRegistration } from '@/services/eventService';
+import { getEventAttendance, getEventRegistrations, getManagedEvent, searchEventStaffPasses, type EventAttendanceSummary, type EventRegistration, type EventStaffPass } from '@/services/eventService';
 import { checkInTicket, scanTicketQr, type TicketCheckInResult } from '@/services/ticketService';
 import type { Event } from '@/types/event';
 
@@ -87,6 +87,10 @@ export default function CheckIn() {
   const [selected, setSelected] = useState<EventRegistration | null>(null);
   const [feedback, setFeedback] = useState<CheckInFeedback | null>(null);
   const [checkInBusy, setCheckInBusy] = useState(false);
+  const [staffMatches, setStaffMatches] = useState<EventStaffPass[]>([]);
+  const [staffSearchBusy, setStaffSearchBusy] = useState(false);
+  const [staffSearchError, setStaffSearchError] = useState('');
+  const [selectedStaff, setSelectedStaff] = useState<EventStaffPass | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const startingRef = useRef<Promise<null> | null>(null);
   const stoppingRef = useRef<Promise<void> | null>(null);
@@ -165,6 +169,21 @@ export default function CheckIn() {
     return () => { active = false; };
   }, [id, retry]);
 
+  useEffect(() => {
+    const query = search.trim();
+    if (!query) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      searchEventStaffPasses(id, query)
+        .then(response => { if (active) setStaffMatches(response.data.data); })
+        .catch(error => {
+          if (active) setStaffSearchError(errorMessage(error, 'Staff passes could not be searched. Try again.'));
+        })
+        .finally(() => { if (active) setStaffSearchBusy(false); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [id, search]);
+
   const submitCheckIn = async (request: () => ReturnType<typeof scanTicketQr>) => {
     if (checkInBusyRef.current) return;
     checkInBusyRef.current = true;
@@ -173,7 +192,7 @@ export default function CheckIn() {
     try {
       const response = await request();
       const ticket = response.data.data;
-      setAttendance(current => {
+      if (ticket.passType !== 'staff') setAttendance(current => {
         if (!current) return current;
         const totalCheckedInTickets = current.totalCheckedInTickets + 1;
         return {
@@ -233,7 +252,7 @@ export default function CheckIn() {
   };
 
   const startCamera = async () => {
-    if (cameraBusy || scannerRef.current || selected || !registrations) return;
+    if (cameraBusy || scannerRef.current || selected || selectedStaff || !registrations) return;
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError('Camera access is unavailable. Use HTTPS or localhost, or search for a guest below.');
       return;
@@ -311,15 +330,32 @@ export default function CheckIn() {
     }
   };
 
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setStaffMatches([]);
+    setStaffSearchError('');
+    setStaffSearchBusy(Boolean(value.trim()));
+  };
+
   const selectGuest = (registration: EventRegistration) => {
     void stopCamera();
     setSelected(registration);
+    setSelectedStaff(null);
     setFeedback(null);
-    setSearch('');
+    updateSearch('');
+  };
+
+  const selectStaffPass = (staff: EventStaffPass) => {
+    void stopCamera();
+    setSelected(null);
+    setSelectedStaff(staff);
+    setFeedback(null);
+    updateSearch('');
   };
 
   const resetForNext = () => {
     setSelected(null);
+    setSelectedStaff(null);
     setFeedback(null);
     scannedRef.current = false;
   };
@@ -330,7 +366,7 @@ export default function CheckIn() {
     : feedback?.kind === 'already_checked_in'
       ? 'bg-rose-600'
       : feedback?.kind === 'invalid'
-        ? 'bg-orange-600'
+        ? 'bg-neutral-600'
         : 'bg-black';
   const query = search.trim().toLowerCase();
   const matches = query && registrations
@@ -349,7 +385,7 @@ export default function CheckIn() {
           <Link to={id ? `/organizer/events/${id}` : '/organizer/events'} aria-label="Close scanner" className="rounded-lg p-2 text-2xl text-white hover:bg-white/10">×</Link>
           <div className="text-center">
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-orange-300">Organizer check-in</p>
-            <p className="mt-0.5 text-xs text-white/60">Scan a ticket or find a guest</p>
+            <p className="mt-0.5 text-xs text-white/60">Scan a ticket or staff pass, or find a guest</p>
           </div>
           <button type="button" disabled={!torchAvailable || !cameraActive} onClick={() => void toggleTorch()} aria-label={torchOn ? 'Turn camera light off' : 'Turn camera light on'} aria-pressed={torchOn} className={`flex h-11 w-11 items-center justify-center rounded-xl border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 disabled:cursor-not-allowed disabled:opacity-35 ${torchOn ? 'border-orange-400/50 bg-orange-500/15 text-orange-200' : 'border-white/10 bg-white/[0.04] text-white hover:bg-white/10'}`}>
             <Zap aria-hidden="true" size={20} fill={torchOn ? 'currentColor' : 'none'} />
@@ -369,7 +405,7 @@ export default function CheckIn() {
 
         <div className="mt-3 flex gap-3 rounded-xl border border-orange-300/20 bg-orange-300/[0.07] px-3.5 py-3 text-sm leading-5 text-orange-50/90">
           <TicketCheck aria-hidden="true" className="mt-0.5 shrink-0 text-orange-300" size={18} />
-          <p>Every QR code is validated with the event check-in service. Searching for a guest will not check them in until you confirm a ticket.</p>
+          <p>Every QR code is validated with the event check-in service. Searching will not check anyone in until you confirm their ticket or staff pass.</p>
         </div>
 
         {loading ? (
@@ -387,7 +423,7 @@ export default function CheckIn() {
             <section aria-label="QR ticket scanner" className="mt-5 overflow-hidden rounded-3xl border border-white/10 bg-[#111] shadow-[0_16px_60px_rgba(0,0,0,0.5)]">
               <div className="flex items-center justify-between px-4 pb-3 pt-4">
                 <div>
-                  <h1 className="text-base font-bold tracking-tight">Scan a ticket</h1>
+                  <h1 className="text-base font-bold tracking-tight">Scan a ticket or staff pass</h1>
                   <p className="mt-1 text-xs text-white/60">{cameraActive ? 'Camera is live · align the QR code in the frame' : 'Fast, secure entry validation'}</p>
                 </div>
                 <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${cameraActive ? 'bg-emerald-400/15 text-emerald-300' : 'bg-white/10 text-white/60'}`}>
@@ -397,7 +433,7 @@ export default function CheckIn() {
               <div className="relative mx-3 mb-3 flex min-h-[19rem] flex-col items-center justify-center overflow-hidden rounded-2xl bg-[#080808] sm:min-h-[21rem]">
                 <div id="organizer-qr-reader" className="w-full" />
                 {cameraBusy && !cameraActive && <p role="status" className="flex items-center gap-2 py-6 text-sm text-white/80"><LoaderCircle aria-hidden="true" className="animate-spin text-orange-300" size={18} />Starting camera…</p>}
-                {!cameraActive && !cameraBusy && !selected && (
+                {!cameraActive && !cameraBusy && !selected && !selectedStaff && (
                   <div className="flex w-full flex-col items-center px-5 py-8 text-center">
                     <div aria-hidden="true" className="relative flex h-40 w-40 items-center justify-center rounded-[1.65rem] border border-orange-400/20 bg-orange-400/[0.04] text-orange-300">
                       <span className="absolute inset-0 rounded-[1.65rem] border-2 border-orange-400/50" />
@@ -477,17 +513,32 @@ export default function CheckIn() {
               </section>
             )}
 
+            {selectedStaff && (
+              <section role="status" className="mt-4 rounded-2xl border border-orange-300/30 bg-[#141414] p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200/80">Staff pass selected</p>
+                <h2 className="mt-1 text-base font-bold">{selectedStaff.name}</h2>
+                <p className="mt-1 break-all font-mono text-xs text-white/70">{selectedStaff.entryPassId}</p>
+                <p className="mt-2 text-sm text-white/70">
+                  {selectedStaff.checkedInAt ? `Already checked in · ${new Date(selectedStaff.checkedInAt).toLocaleString('en-ZA')}` : 'Not checked in'}
+                </p>
+                <button type="button" disabled={checkInBusy} onClick={() => void submitCheckIn(() => scanTicketQr(selectedStaff.entryPassId, id))} className="mt-3 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+                  {checkInBusy ? 'Checking in…' : selectedStaff.checkedInAt ? 'Verify staff pass' : 'Check in staff pass'}
+                </button>
+                <button type="button" onClick={resetForNext} className="mt-4 min-h-11 w-full rounded-xl border border-white/15 bg-white/[0.05] px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">Choose another guest</button>
+              </section>
+            )}
+
             <section className="mt-5">
-              <label htmlFor="guest-search" className="mb-2 block text-sm font-semibold text-white/90">Find a guest</label>
+              <label htmlFor="guest-search" className="mb-2 block text-sm font-semibold text-white/90">Find a guest or staff member</label>
               <div className="relative">
                 <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/45" size={18} />
-                <input id="guest-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or ticket reference" className="min-h-12 w-full rounded-xl border border-white/15 bg-[#141414] py-3 pl-11 pr-4 text-base text-white placeholder:text-white/45 focus:border-orange-300/60 focus:outline focus:outline-2 focus:outline-orange-400/60" />
+                <input id="guest-search" type="search" maxLength={120} value={search} onChange={event => updateSearch(event.target.value)} placeholder="Name, ticket or staff pass reference" className="min-h-12 w-full rounded-xl border border-white/15 bg-[#141414] py-3 pl-11 pr-4 text-base text-white placeholder:text-white/45 focus:border-orange-300/60 focus:outline focus:outline-2 focus:outline-orange-400/60" />
               </div>
-              <p className="mt-2 text-xs leading-5 text-white/50">Select a guest to review booking, payment and ticket status before checking in.</p>
+              <p className="mt-2 text-xs leading-5 text-white/50">Select a guest or staff member to review their pass before checking in.</p>
             </section>
             {query && (
               <div className="mt-2 overflow-hidden rounded-xl border border-white/10 bg-[#141414]">
-                {matches.length ? (
+                {matches.length || staffMatches.length ? (
                   <ul className="divide-y divide-white/10">
                     {matches.map(registration => (
                       <li key={registration.id}>
@@ -497,8 +548,18 @@ export default function CheckIn() {
                         </button>
                       </li>
                     ))}
+                    {staffMatches.map(staff => (
+                      <li key={`staff-${staff.id}`}>
+                        <button type="button" onClick={() => selectStaffPass(staff)} className="w-full px-4 py-3.5 text-left transition hover:bg-white/[0.07] focus-visible:bg-white/[0.07] focus-visible:outline-none">
+                          <span className="block text-sm font-semibold text-white">{staff.name} · Staff pass</span>
+                          <span className="mt-1 block break-all font-mono text-xs text-white/60">{staff.entryPassId}</span>
+                        </button>
+                      </li>
+                    ))}
                   </ul>
-                ) : <p className="px-4 py-4 text-sm text-white/70">No guests match this search.</p>}
+                ) : !staffSearchBusy && !staffSearchError ? <p className="px-4 py-4 text-sm text-white/70">No guests or staff match this search.</p> : null}
+                {staffSearchBusy && <p role="status" className="px-4 py-3 text-sm text-white/70">Searching staff passes…</p>}
+                {staffSearchError && <p role="alert" className="px-4 py-3 text-sm text-rose-200">{staffSearchError}</p>}
               </div>
             )}
             <p className="mt-6 text-center text-xs leading-5 text-white/45">{event.title} · {event.venue}</p>
@@ -509,10 +570,10 @@ export default function CheckIn() {
         <section
           role={feedback.kind === 'invalid' ? 'alert' : 'status'}
           onClick={resetForNext}
-          className="fixed inset-0 z-30 flex min-h-screen min-h-dvh flex-col items-center justify-between bg-transparent px-6 pb-8 pt-12 text-center text-white"
+          className={`fixed inset-0 z-50 flex min-h-screen min-h-dvh flex-col items-center justify-between ${screenBackground} overflow-y-auto px-6 pb-8 pt-12 text-center text-white`}
         >
           <div className="w-full max-w-sm">
-            <div aria-hidden="true" className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl font-bold shadow-lg ${feedback.kind === 'success' ? 'text-emerald-700' : feedback.kind === 'already_checked_in' ? 'text-rose-600' : 'text-orange-600'}`}>
+            <div aria-hidden="true" className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-white text-6xl font-bold shadow-lg ${feedback.kind === 'success' ? 'text-emerald-700' : feedback.kind === 'already_checked_in' ? 'text-rose-600' : 'text-neutral-600'}`}>
               {feedback.kind === 'success' ? '✓' : feedback.kind === 'already_checked_in' ? '×' : '!'}
             </div>
             <p className="mt-6 text-xs font-extrabold uppercase tracking-[0.25em] text-white/90">

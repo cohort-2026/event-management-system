@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireApprovedOrganizerProfile, requireAuth, requireRole } from '../middleware/auth';
 import { uploadEventBanner } from '../controllers/eventBannerController';
 import { parseEventBanner } from '../middleware/eventBannerUpload';
+import { searchEventStaffPasses } from '../controllers/ticketController';
 import {
   cancelEvent,
   completeEvent,
@@ -33,6 +34,7 @@ router.get('/my', requireAuth, requireRole('ORGANIZER'), requireApprovedOrganize
 router.get('/admin/analytics', requireAuth, requireRole('ADMIN'), getAdminEventAnalytics);
 router.get('/:id/manage', requireAuth, requireRole('ORGANIZER'), requireApprovedOrganizerProfile, getManagedEvent);
 router.get('/:id/attendance', requireAuth, requireRole('ORGANIZER'), requireApprovedOrganizerProfile, getEventAttendance);
+router.get('/:id/staff-passes', requireAuth, requireRole('ORGANIZER'), requireApprovedOrganizerProfile, searchEventStaffPasses);
 router.get('/:id', getPublicEvent);
 
 // ── Organizer ─────────────────────────────────────────────────────────────────

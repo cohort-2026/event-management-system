@@ -1499,6 +1499,7 @@ router.get('/staff', requireAuth, requireRole('VENDOR'), async (req, res) => {
 			name: true,
 			email: true,
 			entryPassId: true,
+			checkedInAt: true,
 			application: {
 				select: {
 					id: true,
@@ -1602,6 +1603,7 @@ router.get('/staff/:id', requireAuth, requireRole('VENDOR'), async (req, res) =>
 			name: true,
 			email: true,
 			entryPassId: true,
+			checkedInAt: true,
 			application: { select: { id: true, event: { select: { id: true, title: true, date: true, venue: true } } } },
 		},
 	});

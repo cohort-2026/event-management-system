@@ -16,6 +16,7 @@ export type TicketCheckInResult =
       status: TicketStatus;
       checkedInAt: Date | null;
       ticketType: string;
+      passType?: 'staff';
       attendee: { firstname: string; lastname: string };
       event: { title: string };
     };
@@ -32,12 +33,72 @@ export type TicketCheckInResult =
       status: TicketStatus;
       checkedInAt: Date;
       ticketType: string;
+      passType?: 'staff';
       attendee: { firstname: string; lastname: string };
       event: { title: string };
     };
   };
 
 type TicketLookup = { ticketId: string; qrPayload?: never } | { qrPayload: string; ticketId?: never };
+
+export const checkInStaffPassForOrganizer = async (
+  code: string,
+  organizerId: string,
+  expectedEventId?: string,
+): Promise<TicketCheckInResult> => prisma.$transaction(async transaction => {
+  const matches = await transaction.$queryRaw<Array<{ id: string; applicationId: string; eventId: string }>>`
+    SELECT staff."id", application."id" AS "applicationId", event."id" AS "eventId"
+    FROM "vendor_staff_members" AS staff
+    JOIN "vendor_applications" AS application ON application."id" = staff."application_id"
+    JOIN "events" AS event ON event."id" = application."event_id"
+    WHERE staff."entry_pass_id" = ${code} AND event."organizer_id" = ${organizerId}
+      AND (${expectedEventId ?? null}::text IS NULL OR event."id" = ${expectedEventId ?? null})
+  `;
+  if (matches.length !== 1) return { kind: 'not_found' };
+  const match = matches[0];
+  await transaction.$queryRaw`SELECT "id" FROM "vendor_applications" WHERE "id" = ${match.applicationId} FOR UPDATE`;
+  await transaction.$queryRaw`SELECT "id" FROM "vendor_staff_members" WHERE "id" = ${match.id} FOR UPDATE`;
+  await transaction.$queryRaw`SELECT "id" FROM "events" WHERE "id" = ${match.eventId} FOR UPDATE`;
+
+  const staff = await transaction.vendorStaffMember.findUnique({
+    where: { id: match.id },
+    select: {
+      id: true, name: true, entryPassId: true, checkedInAt: true,
+      application: {
+        select: {
+          status: true,
+          invoice: { select: { status: true } },
+          event: { select: { id: true, title: true, organizerId: true, status: true, startTime: true, endTime: true } },
+        },
+      },
+    },
+  });
+  if (!staff || staff.entryPassId !== code ||
+    staff.application.event.organizerId !== organizerId ||
+    (expectedEventId && staff.application.event.id !== expectedEventId) ||
+    staff.application.status !== 'APPROVED' || staff.application.invoice?.status !== 'PAID') {
+    return { kind: 'not_found' };
+  }
+  const details = {
+    id: staff.id,
+    referenceNumber: staff.entryPassId,
+    status: TicketStatus.USED,
+    checkedInAt: staff.checkedInAt,
+    ticketType: 'Staff pass',
+    passType: 'staff' as const,
+    attendee: { firstname: staff.name, lastname: '' },
+    event: { title: staff.application.event.title },
+  };
+  if (staff.checkedInAt) return { kind: 'already_used', ticket: details };
+  const now = new Date();
+  const event = staff.application.event;
+  if (event.status !== EventStatus.PUBLISHED ||
+    event.startTime.getTime() - 30 * 60 * 1000 > now.getTime() || event.endTime < now) {
+    return { kind: 'event_not_in_progress' };
+  }
+  await transaction.vendorStaffMember.update({ where: { id: staff.id }, data: { checkedInAt: now } });
+  return { kind: 'checked_in', ticket: { ...details, checkedInAt: now } };
+});
 
 export const checkInTicketForOrganizer = async (
   lookup: TicketLookup,

@@ -51,14 +51,21 @@ Required role: `ORGANIZER`
 | `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Edit an existing draft or published event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
-| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Scan QR tickets or find attendees by search; successful and duplicate check-ins show full-screen color-coded results and reset for the next scan |
+| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Scan attendee tickets or paid, approved vendor staff passes, or search for either by name or reference. Full-screen results are green for check-in, red for duplicates, and grey for invalid codes. Staff check-in opens 30 minutes before the event and closes at its end. |
 | `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Reports including links to completed events |
 | `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Final report for an organizer's completed event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | Redirects to the guest list in the event hub |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Redirects to stand requests in the event hub |
-| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
 | `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Organizer-wide reports |
 | `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Redirects to the final report in the event hub |
+
+The organizer's `POST /api/tickets/scan` accepts a ticket or staff pass QR
+payload and optional `eventId`. Its result statuses are `checked_in`,
+`already_checked_in`, and `invalid`; other eligibility and server errors are
+reported separately. Successful and duplicate staff scans include the original
+`checkedInAt` timestamp and a `data.passType` of `staff`.
+Organizers can search their event's eligible staff passes using
+`GET /api/events/:id/staff-passes?q=...`; selecting a result does not check it in.
 
 Final reports are generated from current data when opened, not stored as fixed
 snapshots. Published events are completed after their end time by the server

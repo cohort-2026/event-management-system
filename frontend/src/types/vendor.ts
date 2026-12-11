@@ -143,6 +143,7 @@ export interface VendorStaffMember {
   name: string;
   email: string;
   entryPassId: string;
+  checkedInAt: string | null;
 }
 
 export interface VendorStaffWithEvent extends VendorStaffMember {

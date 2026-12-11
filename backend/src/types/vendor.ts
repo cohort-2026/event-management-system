@@ -18,6 +18,7 @@ export interface VendorStaffMember {
   name: string;
   email: string;
   entryPassId: string;
+  checkedInAt: Date | null;
 }
 
 export type CreateVendorApplicationDto = Pick<VendorApplication, 'eventId' | 'companyName' | 'registrationNumber' | 'description'>;

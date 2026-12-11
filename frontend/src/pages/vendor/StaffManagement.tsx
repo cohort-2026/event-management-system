@@ -356,6 +356,11 @@ function StaffPassCard({
         <QRCodeSVG value={member.entryPassId} size={76} level="M" title={`Staff entry pass ${member.entryPassId}`} />
       </div>
       <p className="text-center font-mono text-xs leading-tight text-[#333]">{member.entryPassId}</p>
+      {member.checkedInAt && (
+        <p className="mt-1 text-center text-xs text-[#555]">
+          Checked in: {new Date(member.checkedInAt).toLocaleString('en-ZA')}
+        </p>
+      )}
 
       <div className="mt-1 grid grid-cols-2 gap-1">
         <a
