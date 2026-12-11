@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
 import {
   checkInTicketForOrganizer,
+  checkInStaffPassForOrganizer,
   isValidQrPayload,
 } from '../services/ticketCheckInService';
 import { isUuid } from '../middleware/requestValidation';
@@ -19,7 +20,7 @@ const checkInResponse = (result: TicketCheckInResult, res: Response): void => {
     res.status(404).json({
       success: false,
       status: 'invalid',
-      message: 'Ticket not found for an event you organize',
+      message: 'Invalid code',
     });
     return;
   }
@@ -31,7 +32,7 @@ const checkInResponse = (result: TicketCheckInResult, res: Response): void => {
       ticketType: result.ticket.ticketType,
       checkedInAt: result.ticket.checkedInAt,
       data: result.ticket,
-      message: 'This ticket has already been checked in',
+      message: 'Already checked-in',
     });
     return;
   }
@@ -56,11 +57,11 @@ const checkInResponse = (result: TicketCheckInResult, res: Response): void => {
   }
   res.status(201).json({
     success: true,
-    status: 'success',
+    status: 'checked_in',
     attendee: result.ticket.attendee,
     ticketType: result.ticket.ticketType,
     checkedInAt: result.ticket.checkedInAt,
-    message: 'Ticket checked in.',
+    message: 'Checked-in',
     data: result.ticket,
   });
 };
@@ -73,6 +74,47 @@ const getCheckInEventId = (req: Request, res: Response): string | undefined | nu
     return null;
   }
   return eventId;
+};
+
+export const searchEventStaffPasses = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  const eventId = typeof req.params.id === 'string' ? req.params.id : '';
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (!isUuid(eventId) || !query || query.length > 120) {
+    res.status(400).json({ success: false, message: 'A valid event ID and search term of 1 to 120 characters are required' });
+    return;
+  }
+  try {
+    const event = await prisma.event.findFirst({
+      where: { id: eventId, organizerId: req.user!.id },
+      select: { id: true },
+    });
+    if (!event) {
+      res.status(404).json({ success: false, message: 'Event not found' });
+      return;
+    }
+    const staff = await prisma.vendorStaffMember.findMany({
+      where: {
+        application: {
+          is: {
+            eventId,
+            status: 'APPROVED',
+            invoice: { is: { status: 'PAID' } },
+            event: { is: { organizerId: req.user!.id } },
+          },
+        },
+        OR: [
+          { name: { contains: query, mode: 'insensitive' } },
+          { entryPassId: { contains: query, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, name: true, entryPassId: true, checkedInAt: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: 10,
+    });
+    res.json({ success: true, data: staff });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const listMyTickets = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -308,6 +350,7 @@ export const scanTicketQr = async (req: Request, res: Response, next: NextFuncti
   ) {
     res.status(400).json({
       success: false,
+      status: 'invalid',
       message: 'Provide only a valid QR payload',
       errors: [{ field: 'qrPayload', message: 'Must contain 1 to 128 alphanumeric, underscore, or hyphen characters' }],
     });
@@ -317,10 +360,11 @@ export const scanTicketQr = async (req: Request, res: Response, next: NextFuncti
   try {
     const eventId = getCheckInEventId(req, res);
     if (eventId === null) return;
-    checkInResponse(
-      await checkInTicketForOrganizer({ qrPayload }, req.user!.id, eventId),
-      res,
-    );
+    const ticketResult = await checkInTicketForOrganizer({ qrPayload }, req.user!.id, eventId);
+    const result = ticketResult.kind === 'not_found'
+      ? await checkInStaffPassForOrganizer(qrPayload, req.user!.id, eventId)
+      : ticketResult;
+    checkInResponse(result, res);
   } catch (error) {
     next(error);
   }

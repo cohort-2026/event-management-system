@@ -78,6 +78,14 @@ export const getEventRegistrations = (id: string, params?: { page?: number; limi
   api.get<ApiResponse<EventRegistration[]>>(`/events/${encodeURIComponent(id)}/bookings`, { params });
 export const getEventAttendance = (id: string) =>
   api.get<ApiResponse<EventAttendanceSummary>>(`/events/${encodeURIComponent(id)}/attendance`);
+export interface EventStaffPass {
+  id: string;
+  name: string;
+  entryPassId: string;
+  checkedInAt: string | null;
+}
+export const searchEventStaffPasses = (id: string, query: string) =>
+  api.get<ApiResponse<EventStaffPass[]>>(`/events/${encodeURIComponent(id)}/staff-passes`, { params: { q: query } });
 
 export interface EventAttendanceSummary {
   totalConfirmedTickets: number;

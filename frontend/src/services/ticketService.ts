@@ -20,12 +20,13 @@ export interface TicketCheckInResult {
   status: 'USED';
   checkedInAt: string | null;
   ticketType: string;
+  passType?: 'staff';
   attendee: { firstname: string; lastname: string };
   event: { title: string };
 }
 
 interface TicketCheckInApiResponse extends ApiResponse<TicketCheckInResult> {
-  status: 'success';
+  status: 'checked_in';
   attendee: TicketCheckInResult['attendee'];
   ticketType: string;
   checkedInAt: string;
