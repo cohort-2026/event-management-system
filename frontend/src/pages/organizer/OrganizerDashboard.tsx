@@ -12,12 +12,14 @@ import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PublishedEventNotice from '@/components/app/PublishedEventNotice';
-import { completeEvent, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
+import { completeEvent, getEventCreationProgress, getEventRegistrations, getMyEvents, publishEvent } from '@/services/eventService';
+import { getOrganizerProfile } from '@/services/organizerService';
 import { getEventApplications } from '@/services/vendorService';
 import { getOrganizerVendorPayments, type OrganizerVendorPayment } from '@/services/paymentService';
 import type { Event } from '@/types/event';
 import type { EventRegistration } from '@/services/eventService';
 import type { VendorApplication } from '@/types/vendor';
+import type { EventCreationProgress } from '@/types/eventCreationProgress';
 type EventFilter = 'ALL' | 'DRAFT' | 'PUBLISHED' | 'PAST' | 'CANCELLED';
 
 const eventFilters: Array<{ value: EventFilter; label: string }> = [
@@ -173,6 +175,9 @@ export default function OrganizerDashboard() {
   const eventSearch = searchParams.get('search') ?? '';
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
+  const [creationDraft, setCreationDraft] = useState<EventCreationProgress | null>(null);
+  const [creationDraftError, setCreationDraftError] = useState('');
+  const [creationDraftRetry, setCreationDraftRetry] = useState(0);
 
   const setEventSearch = (value: string) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -180,6 +185,28 @@ export default function OrganizerDashboard() {
     else nextParams.delete('search');
     setSearchParams(nextParams, { replace: true });
   };
+
+  useEffect(() => {
+    if (!isMyEventsPage) return;
+    let active = true;
+    getOrganizerProfile()
+      .then(response => response.data.data.profileApprovalStatus === 'APPROVED'
+        ? getEventCreationProgress()
+        : null)
+      .then(response => {
+        if (active) {
+          setCreationDraft(response ? response.data.data : null);
+          setCreationDraftError('');
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setCreationDraft(null);
+          setCreationDraftError('Your unfinished event draft could not be loaded.');
+        }
+      });
+    return () => { active = false; };
+  }, [isMyEventsPage, creationDraftRetry]);
 
   useEffect(() => {
     let active = true;
@@ -372,18 +399,23 @@ export default function OrganizerDashboard() {
       ? 'Tomorrow'
       : `In ${daysUntilNextEvent} days`;
   const attentionCount = pendingRequestsByEvent.length + attentionEvents.length;
+  const search = eventSearch.trim().toLowerCase();
   const matchingEvents = events.filter(event => {
     const matchesFilter = eventFilter === 'ALL' ||
       event.status === eventFilter ||
       (eventFilter === 'PAST' && isPastEvent(event));
-    const search = eventSearch.trim().toLowerCase();
     const matchesSearch = !search ||
       `${event.title} ${event.venue} ${event.category}`.toLowerCase().includes(search);
     return matchesFilter && matchesSearch;
   });
+  const creationDraftTitle = creationDraft?.form.title.trim() || 'Untitled event';
+  const matchesCreationDraft = creationDraft !== null &&
+    (eventFilter === 'ALL' || eventFilter === 'DRAFT') &&
+    (!search || `${creationDraftTitle} ${creationDraft.form.venue} ${creationDraft.form.category} ${creationDraft.form.categoryOther}`.toLowerCase().includes(search));
+  const draftCount = creationDraft ? 1 : 0;
   const eventFilterCounts: Record<EventFilter, number> = {
-    ALL: events.length,
-    DRAFT: events.filter(event => event.status === 'DRAFT').length,
+    ALL: events.length + draftCount,
+    DRAFT: events.filter(event => event.status === 'DRAFT').length + draftCount,
     PUBLISHED: events.filter(event => event.status === 'PUBLISHED').length,
     PAST: events.filter(isPastEvent).length,
     CANCELLED: events.filter(event => event.status === 'CANCELLED').length,
@@ -775,6 +807,12 @@ export default function OrganizerDashboard() {
             </>
           )}
 
+          {isMyEventsPage && creationDraftError && (
+            <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              <span>{creationDraftError}</span>
+              <Button variant="secondary" size="sm" onClick={() => setCreationDraftRetry(key => key + 1)}>Try again</Button>
+            </div>
+          )}
           {isMyEventsPage && (
             <section className="organizer-events-card overflow-hidden rounded-xl border border-neutral-200 bg-white text-neutral-900 shadow-sm" aria-labelledby="my-events-heading">
               <div className="flex flex-col gap-3 border-b border-neutral-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -822,13 +860,13 @@ export default function OrganizerDashboard() {
 
               {loading ? (
                 <div role="status" className="flex justify-center py-12"><Spinner /></div>
-              ) : events.length === 0 ? (
+              ) : events.length === 0 && !creationDraft ? (
                 <div className="px-5 py-12 text-center">
                   <p className="font-semibold text-neutral-900">{error ? 'Events could not be displayed' : 'No events yet'}</p>
                   <p className="mt-1 text-sm text-neutral-600">{error ? 'Try again after the connection is restored.' : 'Create your first event to get started.'}</p>
                   {!error && <Link to="/organizer/events/new" className="mt-4 inline-flex"><Button size="sm">Create your first event</Button></Link>}
                 </div>
-              ) : matchingEvents.length === 0 ? (
+              ) : matchingEvents.length === 0 && !matchesCreationDraft ? (
                 <div className="px-5 py-12 text-center">
                   <p className="font-semibold text-neutral-900">No events match this search</p>
                   <p className="mt-1 text-sm text-neutral-600">Try another search or choose a different status.</p>
@@ -843,7 +881,7 @@ export default function OrganizerDashboard() {
               ) : (
                 <>
                   <p className="px-5 py-3 text-xs text-neutral-600" aria-live="polite">
-                    Showing {matchingEvents.length} of {events.length} events
+                    Showing {matchingEvents.length + (matchesCreationDraft ? 1 : 0)} of {events.length + draftCount} events
                   </p>
                   <div id="organizer-events-table" className="overflow-x-auto">
                     <table className="min-w-[850px] w-full text-left text-sm">
@@ -857,6 +895,24 @@ export default function OrganizerDashboard() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-neutral-100">
+                        {matchesCreationDraft && (
+                          <tr>
+                            <td className="px-5 py-3">
+                              <Link to="/organizer/events/new" className="block font-semibold text-neutral-900 hover:underline">
+                                {creationDraftTitle}
+                              </Link>
+                              <p className="mt-0.5 text-xs text-neutral-600">Unfinished draft · Complete the event details before publishing</p>
+                            </td>
+                            <td className="px-4 py-3"><StatusBadge status="DRAFT" context="event" /></td>
+                            <td className="px-4 py-3"><span className="text-xs text-neutral-600">Not open yet</span></td>
+                            <td className="px-4 py-3"><span className="text-neutral-600">—</span></td>
+                            <td className="px-5 py-3">
+                              <div className="flex justify-end">
+                                <Link to="/organizer/events/new"><Button variant="secondary" size="sm">Continue draft</Button></Link>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                         {matchingEvents.map(event => {
                           const booked = bookedPlaces(event);
                           const allocatedStands = Math.max(0, event.vendorStandsAvailable - event.availableVendorStands);

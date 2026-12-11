@@ -167,7 +167,7 @@ export default function CreateEvent() {
   const hasContent = JSON.stringify(form) !== JSON.stringify(EMPTY_FORM) || Boolean(bannerImageFile);
   const hasUnsavedProgress = JSON.stringify({ form, step }) !== savedProgress || Boolean(bannerImageFile);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    !isEditing && hasContent && !completed && !allowExitRef.current &&
+    !isEditing && (hasContent || hasUnsavedProgress) && !completed && !allowExitRef.current &&
     currentLocation.pathname !== nextLocation.pathname,
   );
 
@@ -230,7 +230,7 @@ export default function CreateEvent() {
           setStep(progress.step);
           setSavedProgress(JSON.stringify({ form: progress.form, step: progress.step }));
           setHasSavedProgress(true);
-          setProgressNotice('Your saved event creation progress has been restored.');
+          setProgressNotice('Your unfinished event draft has been restored.');
         }
         setProgressLoaded(true);
       })
@@ -266,7 +266,7 @@ export default function CreateEvent() {
       setBannerImageFile(null);
       setBannerPreviewUrl('');
       setHasSavedProgress(true);
-      setProgressNotice('Event creation progress saved to your account.');
+      setProgressNotice('Unfinished event draft saved to your account.');
       return true;
     } catch (saveError) {
       setProgressError(getApiError(saveError, 'Event progress could not be saved. Please try again.'));
@@ -305,7 +305,7 @@ export default function CreateEvent() {
       setError('Please wait for the event to finish saving before signing out.');
       return Promise.resolve(false);
     }
-    if (isEditing || !hasContent || completed) return Promise.resolve(true);
+    if (isEditing || (!hasContent && !hasUnsavedProgress) || completed) return Promise.resolve(true);
     return new Promise(resolve => {
       signOutResolver.current = resolve;
       setSignOutPending(true);
@@ -791,12 +791,12 @@ export default function CreateEvent() {
             <section aria-label="Event creation progress" className="mb-5 rounded-xl border border-neutral-200 bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-neutral-900">Save your progress</p>
-                  <p className="mt-1 text-xs text-neutral-600">Save incomplete details to your account and return to Create event to continue. Save before closing or refreshing this page.</p>
+                  <p className="text-sm font-semibold text-neutral-900">Save an unfinished draft</p>
+                  <p className="mt-1 text-xs text-neutral-600">Save incomplete details to your account and resume from My events or Create event. Save before closing or refreshing this page.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {hasSavedProgress && <Button type="button" variant="secondary" size="sm" disabled={saving || progressSaving} onClick={() => void discardProgress()}>Discard saved progress</Button>}
-                  <Button type="button" size="sm" loading={progressSaving} disabled={saving || !hasContent} onClick={() => void saveProgress()}>Save progress</Button>
+                  <Button type="button" size="sm" loading={progressSaving} disabled={saving || (!hasContent && !hasUnsavedProgress)} onClick={() => void saveProgress()}>Save draft</Button>
                 </div>
               </div>
               {progressNotice && <p role="status" className="mt-3 text-sm text-emerald-700">{progressNotice}</p>}
@@ -1396,12 +1396,12 @@ export default function CreateEvent() {
             <DialogContent showCloseButton={false} onEscapeKeyDown={event => { if (progressSaving || saving) event.preventDefault(); }} onPointerDownOutside={event => { if (progressSaving || saving) event.preventDefault(); }}>
               <DialogHeader>
                 <DialogTitle>Leave event creation?</DialogTitle>
-                <DialogDescription>Continue editing, or save your progress to your account and exit. You can resume from Create event later.</DialogDescription>
+                <DialogDescription>Continue editing, or save an unfinished draft to your account and exit. You can resume it from My events or Create event later.</DialogDescription>
               </DialogHeader>
               {progressError && <p role="alert" className="text-sm text-rose-700">{progressError}</p>}
               <DialogFooter>
                 <Button type="button" variant="secondary" disabled={progressSaving || saving} onClick={continueEditing}>Continue editing</Button>
-                <Button type="button" loading={progressSaving} disabled={saving} onClick={() => void saveAndExit()}>Save progress and exit</Button>
+                <Button type="button" loading={progressSaving} disabled={saving} onClick={() => void saveAndExit()}>Save draft and exit</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>

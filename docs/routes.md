@@ -83,9 +83,11 @@ Published events remain published when edited. Once an event has started, its
 original start time may be retained, but a changed start time must be in the future.
 
 Organizers with approved profiles can save one unfinished event-creation form to
-their account and restore it from `/organizer/events/new`. In-app navigation and
-sign-out offer **Continue editing** or **Save progress and exit**. Use **Save
-progress** before refreshing or closing the browser: a browser warning cannot
+their account and restore it from `/organizer/events/new` or the unfinished
+draft in My events. The incomplete form appears in the All and Draft filters,
+but cannot be published until event creation is completed. In-app navigation and
+sign-out offer **Continue editing** or **Save draft and exit**. Use **Save
+draft** before refreshing or closing the browser: a browser warning cannot
 save changes during unload. A selected banner is uploaded when progress is
 saved. **Discard saved progress** removes the saved form and resets the current
 form; creating an event clears that organizer's saved progress atomically.
