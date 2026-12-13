@@ -22,6 +22,7 @@ export default function MyApplications() {
   const [selectedTab, setSelectedTab] = useState<ApplicationTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
@@ -59,7 +60,7 @@ export default function MyApplications() {
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, []);
+  }, [loadAttempt]);
 
   const applicationGroups = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -120,7 +121,7 @@ export default function MyApplications() {
                   {([['Total', counts.all], ['Pending', counts.pending], ['Approved', counts.approved], ['Rejected', counts.rejected]] as const).map(([label, count]) => (
                     <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
                       <p className="text-xs text-slate-500">{label}</p>
-                      <p className="mt-1 text-xl font-bold text-slate-900">{loading ? '—' : count}</p>
+                      <p className="mt-1 text-xl font-bold text-slate-900">{loading || error ? '—' : count}</p>
                     </div>
                   ))}
                 </div>
@@ -162,7 +163,14 @@ export default function MyApplications() {
                   Loading applications…
                 </div>
               ) : error ? (
-                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</p>
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                  <p>{error}</p>
+                  <button type="button" onClick={() => {
+                    setLoading(true);
+                    setError('');
+                    setLoadAttempt(attempt => attempt + 1);
+                  }} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-2 font-semibold">Try again</button>
+                </div>
               ) : applications.length === 0 ? (
                 <EmptyApplications />
               ) : searchQuery.trim() && !Object.values(applicationGroups).some(group => group.length > 0) ? (

@@ -30,6 +30,13 @@ Copy the example environment file and configure it:
 cp .env.example .env
 ```
 
+After setting `DATABASE_URL`, apply the existing migrations before starting the
+backend, and repeat this after pulling changes that add migrations:
+
+```bash
+npx prisma migrate deploy
+```
+
 Start the development server:
 
 ```bash

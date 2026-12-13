@@ -7,7 +7,7 @@ import DashboardNavbar from '@/components/layout/DashboardNavbar';
 import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
-import { addStaffMember, getMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
+import { addStaffMember, getAllMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
 import type { VendorApplication, VendorStaffWithEvent } from '@/types/vendor';
 import { isValidEmailAddress } from '@/utils/formValidation';
 
@@ -17,16 +17,18 @@ export default function StaffManagement() {
   const [staffMembers, setStaffMembers] = useState<VendorStaffWithEvent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMyApplications(), getMyStaffMembers()])
-      .then(([applicationsResponse, staffResponse]) => {
+    Promise.all([getAllMyApplications(), getMyStaffMembers()])
+      .then(([loadedApplications, staffResponse]) => {
         if (!active) return;
-        setApplications(applicationsResponse.data.data);
+        setApplications(loadedApplications);
         setStaffMembers(staffResponse.data.data);
+        setHasLoaded(true);
       })
       .catch(() => {
         if (active) setError('Unable to load your staff passes. Please try again.');
@@ -42,9 +44,10 @@ export default function StaffManagement() {
     setRefreshing(true);
     setError('');
     try {
-      const [applicationsResponse, staffResponse] = await Promise.all([getMyApplications(), getMyStaffMembers()]);
-      setApplications(applicationsResponse.data.data);
+      const [loadedApplications, staffResponse] = await Promise.all([getAllMyApplications(), getMyStaffMembers()]);
+      setApplications(loadedApplications);
       setStaffMembers(staffResponse.data.data);
+      setHasLoaded(true);
     } catch {
       setError('Unable to refresh your staff passes. Please try again.');
     } finally {
@@ -132,6 +135,10 @@ export default function StaffManagement() {
                 <div role="status" className="rounded-lg border border-[#e5e5e5] bg-white p-8 text-center text-xs text-[#777]">
                   Loading staff passes…
                 </div>
+              ) : !hasLoaded ? (
+                <button type="button" disabled={refreshing} onClick={() => void refreshPasses()} className="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">
+                  {refreshing ? 'Loading…' : 'Try again'}
+                </button>
               ) : approvedApplications.length === 0 ? (
                 <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-700"><PassIcon /></div>

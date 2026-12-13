@@ -35,6 +35,7 @@ export default function VendorNotifications() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyNotificationIds, setBusyNotificationIds] = useState<Set<string>>(() => new Set());
@@ -55,9 +56,9 @@ export default function VendorNotifications() {
         setUnreadCount(response.data.unreadCount);
         setTotalCount(response.data.pagination.total);
         setTotalPages(nextTotalPages);
-        setError('');
+        setLoadError('');
       })
-      .catch(() => { if (active) setError('Unable to load your notifications. Please try again.'); })
+      .catch(() => { if (active) setLoadError('Unable to load your notifications. Please try again.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [page, status, revision]);
@@ -169,14 +170,14 @@ export default function VendorNotifications() {
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-700">Vendor updates</p>
                   <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Notifications</h1>
                   <p className="mt-1 text-sm text-slate-500">
-                    {unreadCount} unread notification{unreadCount === 1 ? '' : 's'}
+                    {loading || loadError ? 'Unread count unavailable' : `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`}
                   </p>
                 </div>
                 <NotificationActions
                   status={status}
                   unreadCount={unreadCount}
                   totalCount={totalCount}
-                  busy={saving || busyNotificationIds.size > 0}
+                  busy={loading || Boolean(loadError) || saving || busyNotificationIds.size > 0}
                   onMarkAllRead={() => void markAllRead()}
                   onClear={() => void clearCurrentFilter()}
                 />
@@ -187,6 +188,15 @@ export default function VendorNotifications() {
               {error && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
               {loading ? (
                 <div role="status" className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading notifications…</div>
+              ) : loadError ? (
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                  <p>{loadError}</p>
+                  <button type="button" onClick={() => {
+                    setLoading(true);
+                    setLoadError('');
+                    setRevision(value => value + 1);
+                  }} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-2 font-semibold">Try again</button>
+                </div>
               ) : visibleNotifications.length ? (
                 <section aria-label={`${status} notifications`} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
                   <ul className="divide-y divide-slate-100">
@@ -247,7 +257,7 @@ export default function VendorNotifications() {
                 <NotificationEmptyState status={status} search={search} description="Updates about your applications and events will appear here." />
               )}
 
-              {totalPages > 1 && (
+              {!loadError && totalPages > 1 && (
                 <div className="mt-4 flex items-center justify-between gap-3 text-sm text-slate-600">
                   <span>Page {page} of {totalPages}</span>
                   <div className="flex gap-2">
