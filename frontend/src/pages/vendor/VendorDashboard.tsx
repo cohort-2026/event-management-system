@@ -25,6 +25,7 @@ export default function VendorDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [applicationsError, setApplicationsError] = useState('');
   const [actionError, setActionError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState<number | null>(null);
@@ -32,9 +33,21 @@ export default function VendorDashboard() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getVendorProfile(), getAllMyApplications()])
-      .then(([profile, applications]) => {
-        if (active) setData({ profile: profile.data.data, applications, loadedAt: Date.now() });
+    Promise.allSettled([getVendorProfile(), getAllMyApplications()])
+      .then(([profileResult, applicationsResult]) => {
+        if (!active) return;
+        if (profileResult.status === 'rejected') {
+          setError('Unable to load your vendor dashboard. Please try again.');
+          return;
+        }
+        setData({
+          profile: profileResult.value.data.data,
+          applications: applicationsResult.status === 'fulfilled' ? applicationsResult.value : [],
+          loadedAt: Date.now(),
+        });
+        setApplicationsError(applicationsResult.status === 'rejected'
+          ? 'Unable to load your applications. Some dashboard details may be unavailable.'
+          : '');
       })
       .catch(() => {
         if (active) setError('Unable to load your vendor dashboard. Please try again.');
@@ -127,17 +140,29 @@ export default function VendorDashboard() {
                     <StatusBadge status={data.profile.status} context="user" label={data.profile.status === 'APPROVED' ? 'Approved vendor' : data.profile.status === 'PENDING_REVIEW' ? 'Under review' : data.profile.status === 'REJECTED' ? 'Profile needs attention' : 'Profile incomplete'} />
                   </section>
 
+                  {applicationsError && (
+                    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                      <p>{applicationsError}</p>
+                      <button type="button" onClick={() => {
+                        setLoading(true);
+                        setApplicationsError('');
+                        setError('');
+                        setAttempt(current => current + 1);
+                      }} className="rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold transition-colors hover:bg-amber-100">Retry loading dashboard</button>
+                    </div>
+                  )}
+
                   <section aria-labelledby="vendor-stats-heading">
                     <h2 id="vendor-stats-heading" className="vendor-dashboard-section-title mb-4 font-heading text-xl font-bold text-neutral-950">Your activity</h2>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatTile icon="stands" label="Upcoming stands" value={String(upcomingStands.length)} />
-                    <StatTile icon="review" label="Under review" value={String(underReview.length)} />
-                    <StatTile icon="payments" label="Outstanding payments" value={totalDue} note={nextDue ? `Due ${formatDate(nextDue)}` : undefined} />
+                    <StatTile icon="stands" label="Upcoming stands" value={applicationsError ? '—' : String(upcomingStands.length)} />
+                    <StatTile icon="review" label="Under review" value={applicationsError ? '—' : String(underReview.length)} />
+                    <StatTile icon="payments" label="Outstanding payments" value={applicationsError ? '—' : totalDue} note={!applicationsError && nextDue ? `Due ${formatDate(nextDue)}` : undefined} />
                     <StatTile
                       icon="passes"
                       label="Staff passes"
-                      value={`${staffCount} / ${allocatedStaffPasses}`}
-                      note={`${remainingStaffPasses} remaining`}
+                      value={applicationsError ? '—' : `${staffCount} / ${allocatedStaffPasses}`}
+                      note={applicationsError ? undefined : `${remainingStaffPasses} remaining`}
                     />
                     </div>
                   </section>
@@ -161,6 +186,8 @@ export default function VendorDashboard() {
                           />
                         ))}
                       </div>
+                    ) : applicationsError ? (
+                      <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Upcoming stand details are unavailable until your applications load.</p>
                     ) : (
                       <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-6 text-center">
                         <CalendarIcon />
@@ -182,7 +209,9 @@ export default function VendorDashboard() {
                           </span>
                           <StatusBadge status={application.status} context="application" className="shrink-0" />
                         </Link>
-                      )) : <p className="mt-3 rounded-lg bg-neutral-50 p-4 text-sm text-neutral-500">No recent activity.</p>}
+                      )) : applicationsError
+                        ? <p className="mt-3 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Recent applications are unavailable until your applications load.</p>
+                        : <p className="mt-3 rounded-lg bg-neutral-50 p-4 text-sm text-neutral-500">No recent activity.</p>}
                     </section>
 
                     <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
