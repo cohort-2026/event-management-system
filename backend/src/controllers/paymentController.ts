@@ -26,6 +26,8 @@ type PaymentProcessResult =
   | { kind: 'event_unavailable'; data: PaymentView; repeated: boolean }
   | { kind: 'success'; data: PaymentView; repeated: boolean };
 
+class InventoryClaimConflictError extends Error {}
+
 interface PaymentView {
   booking: {
     reference: string;
@@ -35,6 +37,7 @@ interface PaymentView {
     totalAmount: number;
     event: { title: string; startTime: Date };
     ticketType: { name: string } | null;
+    items: Array<{ ticketTypeName: string; quantity: number; unitPrice: number; total: number }>;
   };
   payment: {
     status: PaymentStatus;
@@ -49,6 +52,7 @@ interface PaymentView {
     type: TypeOfTickets;
     status: string;
     issuedAt: Date;
+    ticketTypeName: string | null;
   }>;
 }
 
@@ -65,7 +69,15 @@ const paymentView = async (
       quantity: true,
       totalAmount: true,
       event: { select: { title: true, startTime: true } },
-      eventTicketType: { select: { name: true } },
+      eventTicketType: { select: { id: true, name: true, price: true } },
+      bookingItems: {
+        select: {
+          ticketTypeName: true,
+          quantity: true,
+          unitPrice: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      },
       payment: {
         select: { status: true, amount: true, currency: true, provider: true, createdAt: true },
       },
@@ -76,6 +88,7 @@ const paymentView = async (
           type: true,
           status: true,
           issuedAt: true,
+          bookingItem: { select: { ticketTypeName: true } },
         },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       },
@@ -90,7 +103,22 @@ const paymentView = async (
       quantity: booking.quantity,
       totalAmount: Number(booking.totalAmount),
       event: booking.event,
-      ticketType: booking.eventTicketType,
+      ticketType: booking.eventTicketType ? { name: booking.eventTicketType.name } : null,
+      items: booking.bookingItems.length > 0
+        ? booking.bookingItems.map(item => ({
+          ticketTypeName: item.ticketTypeName,
+          quantity: item.quantity,
+          unitPrice: Number(item.unitPrice),
+          total: Number(item.unitPrice) * item.quantity,
+        }))
+        : booking.eventTicketType
+          ? [{
+            ticketTypeName: booking.eventTicketType.name,
+            quantity: booking.quantity,
+            unitPrice: Number(booking.eventTicketType.price),
+            total: Number(booking.eventTicketType.price) * booking.quantity,
+          }]
+          : [],
     },
     payment: booking.payment
       ? {
@@ -107,7 +135,10 @@ const paymentView = async (
         simulated: false,
         createdAt: null,
       },
-    tickets: booking.tickets,
+    tickets: booking.tickets.map(({ bookingItem, ...ticket }) => ({
+      ...ticket,
+      ticketTypeName: bookingItem?.ticketTypeName ?? booking.eventTicketType?.name ?? null,
+    })),
   };
 };
 
@@ -153,6 +184,17 @@ const processPaymentTransaction = async (
       reference: true,
       eventId: true,
       eventTicketTypeId: true,
+      eventTicketType: { select: { id: true, name: true, price: true } },
+      bookingItems: {
+        select: {
+          id: true,
+          ticketTypeId: true,
+          ticketTypeName: true,
+          quantity: true,
+          unitPrice: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      },
       waitlistEntryId: true,
       attendeeId: true,
       quantity: true,
@@ -225,7 +267,7 @@ const processPaymentTransaction = async (
   `;
   const event = await transaction.event.findUnique({
     where: { id: booking.eventId },
-      select: { title: true, status: true, startTime: true, availableCapacity: true },
+    select: { title: true, status: true, startTime: true, availableCapacity: true },
   });
   if (!event || event.status !== EventStatus.PUBLISHED || event.startTime <= new Date()) {
     await setFailed(transaction, bookingId, payment.id, `SIMULATED-${outcome}-EVENT-UNAVAILABLE`);
@@ -236,24 +278,47 @@ const processPaymentTransaction = async (
     };
   }
 
-  let ticketType: {
-    id: string;
-    eventId: string;
-    price: Prisma.Decimal;
-    availableQuantity: number;
-  } | null = null;
-  if (booking.eventTicketTypeId) {
-    await transaction.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "event_ticket_types"
-      WHERE "id" = ${booking.eventTicketTypeId}
-      FOR UPDATE
-    `;
-    ticketType = await transaction.eventTicketType.findUnique({
-      where: { id: booking.eventTicketTypeId },
-      select: { id: true, eventId: true, price: true, availableQuantity: true },
-    });
+  const requestedItems = booking.bookingItems.length > 0
+    ? booking.bookingItems
+    : booking.eventTicketType
+      ? [{
+        id: null,
+        ticketTypeId: booking.eventTicketTypeId,
+        ticketTypeName: booking.eventTicketType.name,
+        quantity: booking.quantity,
+        unitPrice: booking.eventTicketType.price,
+      }]
+      : [];
+  const ticketTypeIds = requestedItems
+    .map(item => item.ticketTypeId)
+    .filter((id): id is string => Boolean(id));
+  if (requestedItems.length === 0 || ticketTypeIds.length !== requestedItems.length) {
+    await setFailed(transaction, bookingId, payment.id, `SIMULATED-${outcome}-TICKET-TYPE-UNAVAILABLE`);
+    return {
+      kind: 'payment_failed',
+      data: await paymentView(transaction, bookingId),
+      repeated: false,
+    };
   }
-  if (!ticketType || ticketType.eventId !== booking.eventId || Number(ticketType.price) <= 0) {
+  await transaction.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "event_ticket_types"
+    WHERE "id" IN (${Prisma.join(ticketTypeIds)})
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+  const currentTicketTypes = await transaction.eventTicketType.findMany({
+    where: { id: { in: ticketTypeIds } },
+    select: { id: true, eventId: true, price: true, availableQuantity: true },
+  });
+  const currentTicketTypesById = new Map(currentTicketTypes.map(ticketType => [ticketType.id, ticketType]));
+  const lineItems = requestedItems.map(item => ({
+    ...item,
+    ticketType: item.ticketTypeId ? currentTicketTypesById.get(item.ticketTypeId) : undefined,
+  }));
+  if (lineItems.some(item => !item.ticketType ||
+    item.ticketType.eventId !== booking.eventId ||
+    Number(item.ticketType.price) < 0 ||
+    !item.ticketType.price.equals(item.unitPrice))) {
     await setFailed(transaction, bookingId, payment.id, `SIMULATED-${outcome}-TICKET-TYPE-UNAVAILABLE`);
     return {
       kind: 'payment_failed',
@@ -263,7 +328,10 @@ const processPaymentTransaction = async (
   }
 
   const storedAmount = new Prisma.Decimal(booking.totalAmount);
-  const expectedAmount = new Prisma.Decimal(ticketType.price).mul(booking.quantity);
+  const expectedAmount = lineItems.reduce(
+    (sum, item) => sum.add(new Prisma.Decimal(item.unitPrice).mul(item.quantity)),
+    new Prisma.Decimal(0),
+  );
   if (
     storedAmount.lte(0) ||
     !payment.amount.equals(storedAmount) ||
@@ -283,7 +351,7 @@ const processPaymentTransaction = async (
   }
 
   if (!booking.waitlistEntryId && (event.availableCapacity < booking.quantity ||
-    ticketType.availableQuantity < booking.quantity)) {
+    lineItems.some(item => item.ticketType!.availableQuantity < item.quantity))) {
     await setFailed(transaction, bookingId, payment.id, 'SIMULATED-SUCCESS-CAPACITY-UNAVAILABLE');
     return {
       kind: 'capacity_unavailable',
@@ -301,14 +369,17 @@ const processPaymentTransaction = async (
       await setFailed(transaction, bookingId, payment.id, 'SIMULATED-SUCCESS-CAPACITY-UNAVAILABLE');
       return { kind: 'capacity_unavailable', data: await paymentView(transaction, bookingId), repeated: false };
     }
-    const ticketTypeClaim = await transaction.eventTicketType.updateMany({
-      where: { id: ticketType.id, eventId: booking.eventId, price: ticketType.price, availableQuantity: { gte: booking.quantity } },
-      data: { availableQuantity: { decrement: booking.quantity } },
-    });
-    if (ticketTypeClaim.count !== 1) {
-      await transaction.event.update({ where: { id: booking.eventId }, data: { availableCapacity: { increment: booking.quantity } } });
-      await setFailed(transaction, bookingId, payment.id, 'SIMULATED-SUCCESS-CAPACITY-UNAVAILABLE');
-      return { kind: 'capacity_unavailable', data: await paymentView(transaction, bookingId), repeated: false };
+    for (const item of lineItems) {
+      const ticketTypeClaim = await transaction.eventTicketType.updateMany({
+        where: {
+          id: item.ticketType!.id,
+          eventId: booking.eventId,
+          price: item.unitPrice,
+          availableQuantity: { gte: item.quantity },
+        },
+        data: { availableQuantity: { decrement: item.quantity } },
+      });
+      if (ticketTypeClaim.count !== 1) throw new InventoryClaimConflictError();
     }
   }
 
@@ -349,6 +420,9 @@ const processPaymentTransaction = async (
     holderId: attendeeId,
     quantity: booking.quantity,
     type: TypeOfTickets.PAID,
+    ...(booking.bookingItems.length > 0
+      ? { items: booking.bookingItems.map(item => ({ id: item.id, quantity: item.quantity })) }
+      : {}),
   });
   await notifyAttendeeBookingConfirmed(
     transaction,
@@ -460,6 +534,10 @@ export const processSimulatedPayment = async (
   } catch (error) {
     if (error instanceof TicketsAlreadyIssuedError) {
       res.status(409).json({ success: false, message: 'Tickets have already been issued for this booking' });
+      return;
+    }
+    if (error instanceof InventoryClaimConflictError) {
+      res.status(409).json({ success: false, message: 'Availability changed while processing; retry to complete payment' });
       return;
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {

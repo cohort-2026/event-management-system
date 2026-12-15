@@ -128,6 +128,11 @@ Authenticates a user and sets an `auth_token` httpOnly cookie.
 | 400    | Missing fields     | `{ success: false, message: "email and password are required" }`     |
 | 401    | Wrong credentials  | `{ success: false, message: "Invalid email or password" }`           |
 | 403    | Email not verified | `{ success: false, message: "Please verify your email before signing in" }` |
+| 429    | Too many attempts  | `{ success: false, message: "...", retryAfter: 900 }` |
+
+Login allows 10 unsuccessful attempts per IP in 15 minutes. Successful logins
+do not consume this quota. When limited, `retryAfter` and the `Retry-After`
+header indicate how many seconds remain before another attempt.
 
 On success, the server sets:
 ```

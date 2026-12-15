@@ -5,7 +5,8 @@ import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type C
 import PageWrapper from '@/components/layout/PageWrapper';
 import Button from '@/components/legacy/Button';
 import NotificationBell from '@/components/layout/NotificationBell';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import { useAuth } from '@/context/useAuth';
 import {
@@ -67,8 +68,12 @@ export default function VendorProfilePage() {
   const [businessCategory, setBusinessCategory] = useState<string>('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [documentLoadAttempt, setDocumentLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [documentLoadError, setDocumentLoadError] = useState('');
+  const [documentsLoading, setDocumentsLoading] = useState(true);
   const [saveMessage, setSaveMessage] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -107,12 +112,21 @@ export default function VendorProfilePage() {
         if (active) setLoading(false);
       });
 
-    getVendorDocuments()
-      .then(response => { if (active) setDocuments(response.data.data); })
-      .catch(() => { if (active) setDocumentError('Unable to load your uploaded documents.'); });
-
     return () => { active = false; };
-  }, []);
+  }, [loadAttempt]);
+
+  useEffect(() => {
+    let active = true;
+    getVendorDocuments()
+      .then(response => {
+        if (!active) return;
+        setDocuments(response.data.data);
+        setDocumentLoadError('');
+      })
+      .catch(() => { if (active) setDocumentLoadError('Unable to load your uploaded documents.'); })
+      .finally(() => { if (active) setDocumentsLoading(false); });
+    return () => { active = false; };
+  }, [documentLoadAttempt]);
 
   const updateField = <K extends keyof UpdateVendorProfileDto>(key: K, value: UpdateVendorProfileDto[K]) => {
     setProfile(current => ({ ...current, [key]: value }));
@@ -272,22 +286,23 @@ export default function VendorProfilePage() {
           <VendorSidebar accountSubtitle={profile.businessName || user?.email} />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <VendorMenuButton />
-                <span className="vendor-profile-page-title truncate text-[12px] font-extrabold text-[#333]">Business profile</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <VendorSearchField />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+            <DashboardNavbar
+              title={<span className="vendor-profile-page-title truncate text-[12px] font-extrabold text-[#333]">Business profile</span>}
+              actions={<><VendorSearchField /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="bg-white px-4 pb-8 pt-6 sm:px-6 lg:px-8">
               {loading ? (
                 <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500" role="status">Loading business profile…</div>
               ) : loadError ? (
-                <p role="alert" className="text-sm font-medium text-rose-700">{loadError}</p>
+                <div role="alert" className="text-sm font-medium text-rose-700">
+                  <p>{loadError}</p>
+                  <button type="button" onClick={() => {
+                    setLoading(true);
+                    setLoadError('');
+                    setLoadAttempt(attempt => attempt + 1);
+                  }} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-2 font-semibold">Try again</button>
+                </div>
               ) : (
                 <>
               <div className="mx-auto mb-5 max-w-6xl border-b border-slate-200 pb-4">
@@ -425,14 +440,24 @@ export default function VendorProfilePage() {
                     </div>
                   
                   <h3 className="mb-2 text-sm font-semibold text-slate-800">Business documents</h3>
+                  {documentLoadError && (
+                    <div role="alert" className="mb-2 text-[12px] text-rose-700">
+                      <p>{documentLoadError}</p>
+                      <button type="button" onClick={() => {
+                        setDocumentsLoading(true);
+                        setDocumentLoadError('');
+                        setDocumentLoadAttempt(attempt => attempt + 1);
+                      }} className="mt-1 font-semibold underline">Try again</button>
+                    </div>
+                  )}
                   {documentError && <p role="alert" className="mb-2 text-[12px] text-rose-700">{documentError}</p>}
                   {documentMessage && <p role="status" className="mb-2 text-[12px] text-emerald-700">{documentMessage}</p>}
-                  {documents.length > 0 ? (
+                  {documentsLoading ? <p role="status" className="text-[12px] text-slate-500">Loading documents…</p> : documents.length > 0 ? (
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
                       {documents.map(document => (
                         <li key={document.id} className="flex min-h-[32px] items-center justify-between gap-2 px-1.5 py-1">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-rose-50 text-[10px] font-black text-rose-600">PDF</span>
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-rose-50 text-xs font-black text-rose-600">PDF</span>
                             <div className="min-w-0">
                               <p className="truncate text-[12px] font-semibold text-slate-900">{document.originalName}</p>
                               <p className="text-[11px] text-slate-500">
@@ -449,9 +474,9 @@ export default function VendorProfilePage() {
                         </li>
                       ))}
                     </ul>
-                  ) : (
+                  ) : !documentLoadError ? (
                     <p className="rounded border border-dashed border-slate-300 bg-white px-2 py-3 text-center text-[12px] text-slate-500">No documents uploaded yet.</p>
-                  )}
+                  ) : null}
                   {isEditable && <label className="mt-1.5 flex min-h-10 cursor-pointer flex-wrap items-center justify-center rounded-md border border-dashed border-slate-300 bg-transparent px-2 py-2 text-center text-[12px] text-slate-500 hover:bg-white">
                     {uploading ? 'Uploading…' : <>Drop PDFs here or <span className="ml-1 font-semibold text-rose-600">browse</span> · max 10 files, 10 MB each</>}
                     <input type="file" accept="application/pdf" className="hidden" onChange={uploadDocument} disabled={uploading} />

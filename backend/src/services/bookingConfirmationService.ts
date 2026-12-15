@@ -1,6 +1,5 @@
 import { BookingStatus, PaymentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { config } from '../config';
 import { sendBookingConfirmationEmail } from './emailService';
 
 export const sendBookingConfirmationOnce = async (bookingId: string): Promise<void> => {
@@ -9,14 +8,29 @@ export const sendBookingConfirmationOnce = async (bookingId: string): Promise<vo
     select: {
       id: true,
       reference: true,
-      ticketAccessToken: true,
       status: true,
       paymentStatus: true,
       confirmationEmailAttemptedAt: true,
       attendee: { select: { firstname: true, lastname: true, email: true } },
-      event: { select: { title: true, startTime: true, endTime: true, venue: true } },
+      event: {
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          startTime: true,
+          endTime: true,
+          venue: true,
+          meetingDetails: true,
+        },
+      },
       tickets: {
-        select: { referenceNumber: true, qrPayload: true },
+        select: {
+          referenceNumber: true,
+          qrPayload: true,
+          type: true,
+          bookingItem: { select: { ticketTypeName: true } },
+          booking: { select: { eventTicketType: { select: { name: true } } } },
+        },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       },
     },
@@ -46,12 +60,18 @@ export const sendBookingConfirmationOnce = async (bookingId: string): Promise<vo
       email: booking.attendee.email,
       attendeeName: `${booking.attendee.firstname} ${booking.attendee.lastname}`.trim(),
       bookingReference: booking.reference,
+      eventId: booking.event.id,
       eventTitle: booking.event.title,
+      eventDescription: booking.event.description,
       startTime: booking.event.startTime,
       endTime: booking.event.endTime,
       venue: booking.event.venue,
-      ticketAccessUrl: `${config.clientUrl}/ticket-access/${booking.ticketAccessToken}`,
-      tickets: booking.tickets,
+      meetingDetails: booking.event.meetingDetails,
+      tickets: booking.tickets.map(ticket => ({
+        referenceNumber: ticket.referenceNumber,
+        qrPayload: ticket.qrPayload,
+        ticketTypeName: ticket.bookingItem?.ticketTypeName ?? ticket.booking.eventTicketType?.name ?? ticket.type,
+      })),
     });
     await prisma.booking.update({
       where: { id: booking.id },

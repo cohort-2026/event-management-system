@@ -134,10 +134,10 @@ export default function AdminDashboard() {
 
   const firstName = user?.firstname || 'Administrator';
   const userCards = [
-    { label: 'Registered users', value: stats?.totalUsers, hint: 'All account roles', tone: 'rose' },
-    { label: 'Attendees', value: stats?.attendees, hint: 'Event participants', tone: 'blue' },
-    { label: 'Organizers', value: stats?.organizers, hint: `${stats?.pendingOrganizers ?? '—'} awaiting review`, tone: 'violet' },
-    { label: 'Vendors', value: stats?.vendors, hint: `${stats?.pendingVendors ?? '—'} awaiting review`, tone: 'teal' },
+    { label: 'Registered users', value: stats?.totalUsers, hint: 'All account roles' },
+    { label: 'Attendees', value: stats?.attendees, hint: 'Event participants' },
+    { label: 'Organizers', value: stats?.organizers, hint: `${stats?.pendingOrganizers ?? '—'} awaiting review` },
+    { label: 'Vendors', value: stats?.vendors, hint: `${stats?.pendingVendors ?? '—'} awaiting review` },
   ];
   const eventCards = [
     { label: 'Total events', value: stats?.totalEvents },
@@ -149,22 +149,22 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="min-h-full space-y-5 text-[#1f2937] antialiased sm:space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e5e7eb] bg-white px-4 py-3 shadow-sm sm:px-5">
+    <div className="min-h-full space-y-7 font-sans text-neutral-900 antialiased sm:space-y-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200 bg-white px-4 py-3 shadow-sm sm:px-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#a63f61]">EventMS administration</p>
-          <p className="mt-1 text-sm font-medium text-[#5a6470]">Overview</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">EventMS administration</p>
+          <p className="mt-1 text-sm font-medium text-neutral-500">Overview</p>
         </div>
         <div className="flex items-center gap-3">
           <form onSubmit={handleSearch} className="relative">
             <label className="sr-only" htmlFor="admin-global-search">Search events and people</label>
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9aa3af]"><SearchIcon /></span>
-            <input id="admin-global-search" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchError(''); }} placeholder="Search events, people..." className="h-10 w-[min(230px,52vw)] rounded-lg border border-[#dfe3ea] bg-white pl-9 pr-3 text-[13px] outline-none focus:border-[#d14d74] focus:ring-2 focus:ring-[#f7dfe4]" />
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"><SearchIcon /></span>
+            <input id="admin-global-search" value={search} onChange={event => { setSearch(event.target.value); setSearchResults([]); setSearchError(''); }} placeholder="Search events, people..." className="h-10 w-[min(230px,52vw)] rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-[13px] outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
             {(searchResults.length > 0 || searchError || searching) && (
-              <div className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-3rem))] overflow-hidden rounded-xl border border-[#dfe3ea] bg-white shadow-xl">
-                {searching ? <p className="px-4 py-3 text-sm text-[#6b7280]">Searching...</p> : searchError ? <p className="px-4 py-3 text-sm text-[#6b7280]">{searchError}</p> : (
-                  <ul className="max-h-80 divide-y divide-[#eef0f3] overflow-y-auto">
-                    {searchResults.map(result => <li key={`${result.kind}-${result.id}`}><button type="button" onClick={() => navigate(result.to)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#f7f8fa]"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{result.title}</span><span className="block truncate text-xs text-[#6b7280]">{result.detail}</span></span><span className="text-[10px] font-bold uppercase text-[#8c93a0]">{result.kind}</span></button></li>)}
+              <div className="absolute right-0 top-full z-30 mt-2 w-[min(24rem,calc(100vw-3rem))] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xl">
+                {searching ? <p className="px-4 py-3 text-sm text-neutral-500">Searching...</p> : searchError ? <p className="px-4 py-3 text-sm text-neutral-500">{searchError}</p> : (
+                  <ul className="max-h-80 divide-y divide-neutral-100 overflow-y-auto">
+                    {searchResults.map(result => <li key={`${result.kind}-${result.id}`}><button type="button" onClick={() => navigate(result.to)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-neutral-50"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{result.title}</span><span className="block truncate text-xs text-neutral-500">{result.detail}</span></span><span className="text-[10px] font-bold uppercase text-neutral-400">{result.kind}</span></button></li>)}
                   </ul>
                 )}
               </div>
@@ -175,56 +175,55 @@ export default function AdminDashboard() {
 
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-[#a63f61]">Platform overview</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-[-0.05em] sm:text-4xl">Welcome back, {firstName}</h1>
-          <p className="mt-2 text-sm text-[#667085]">A current view of accounts, event activity, and profile reviews.</p>
+          <p className="text-sm font-semibold text-brand-700">Platform overview</p>
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight sm:text-4xl">Welcome back, {firstName}</h1>
+          <p className="mt-2 text-sm text-neutral-500">A current view of accounts, event activity, and profile reviews.</p>
         </div>
-        <button type="button" onClick={() => void loadDashboard()} disabled={loading} className="rounded-lg border border-[#dfe3ea] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] shadow-sm hover:bg-[#f8f8f7] disabled:opacity-50">Refresh data</button>
+        <button type="button" onClick={() => void loadDashboard()} disabled={loading} className="rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50 disabled:opacity-50">Refresh data</button>
       </section>
 
       {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"><span>{error}</span><button type="button" onClick={() => void loadDashboard()} className="font-semibold underline">Try again</button></div>}
 
       <section aria-labelledby="user-metrics-title">
-        <div className="mb-3 flex items-center justify-between gap-3"><h2 id="user-metrics-title" className="text-sm font-bold text-[#364152]">Accounts</h2><Link to="/admin/user-accounts" className="text-xs font-semibold text-[#a63f61] hover:text-[#81344f]">Manage users →</Link></div>
+        <div className="mb-4 flex items-center justify-between gap-3"><h2 id="user-metrics-title" className="font-heading text-lg font-bold text-neutral-900">Accounts</h2><Link to="/admin/user-accounts" className="text-xs font-semibold text-brand-700 hover:text-brand-800">Manage users →</Link></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {userCards.map(card => <MetricCard key={card.label} {...card} loading={loading} />)}
         </div>
       </section>
 
       <section aria-labelledby="review-queue-title">
-        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 id="review-queue-title" className="text-sm font-bold text-[#364152]">Profile review queue</h2><p className="mt-0.5 text-xs text-[#7b8491]">Review organizer and vendor profiles. Events are managed by organizers.</p></div></div>
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="review-queue-title" className="font-heading text-lg font-bold text-neutral-900">Profile review queue</h2><p className="mt-1 text-sm text-neutral-500">Review organizer and vendor profiles. Events are managed by organizers.</p></div></div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <ReviewCard title="Organizer profiles" description="Verify organizer identity and organization details." count={stats?.pendingOrganizers} loading={loading} to="/admin/users/organizers/pending" tone="violet" />
-          <ReviewCard title="Vendor profiles" description="Review business information and submitted documents." count={stats?.pendingVendors} loading={loading} to="/admin/users/vendors/pending" tone="teal" />
+          <ReviewCard title="Organizer profiles" description="Verify organizer identity and organization details." count={stats?.pendingOrganizers} loading={loading} to="/admin/users/organizers/pending" />
+          <ReviewCard title="Vendor profiles" description="Review business information and submitted documents." count={stats?.pendingVendors} loading={loading} to="/admin/users/vendors/pending" />
         </div>
       </section>
 
       <section aria-labelledby="event-metrics-title">
-        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 id="event-metrics-title" className="text-sm font-bold text-[#364152]">Events and activity</h2><p className="mt-0.5 text-xs text-[#7b8491]">Live counts from event and booking reports.</p></div><Link to="/admin/reports" className="text-xs font-semibold text-[#a63f61] hover:text-[#81344f]">Open reports →</Link></div>
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="event-metrics-title" className="font-heading text-lg font-bold text-neutral-900">Events and activity</h2><p className="mt-1 text-sm text-neutral-500">Live counts from event and booking reports.</p></div><Link to="/admin/reports" className="text-xs font-semibold text-brand-700 hover:text-brand-800">Open reports →</Link></div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-          {eventCards.map(card => <div key={card.label} className="rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-sm"><p className="text-xs font-medium text-[#697482]">{card.label}</p><p className="mt-2 text-2xl font-extrabold tracking-tight">{loading ? <span className="text-[#c2c7ce]">···</span> : formatValue(card.value)}</p></div>)}
+          {eventCards.map(card => <div key={card.label} className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium text-neutral-500">{card.label}</p><p className="mt-2 font-heading text-2xl font-bold tracking-tight text-neutral-950">{loading ? <span className="text-neutral-300">···</span> : formatValue(card.value)}</p></div>)}
         </div>
       </section>
 
-      <section aria-labelledby="admin-recent-activity-title" className="rounded-2xl border border-[#e5e7eb] bg-white p-4 shadow-sm sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-3"><div><h2 id="admin-recent-activity-title" className="text-sm font-bold">Recent administrative activity</h2><p className="mt-0.5 text-xs text-[#7b8491]">Recorded decisions and account changes.</p></div><Link to="/admin/audit" className="text-xs font-semibold text-[#a63f61] hover:text-[#81344f]">Audit history →</Link></div>
+      <section aria-labelledby="admin-recent-activity-title" className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="admin-recent-activity-title" className="font-heading text-lg font-bold">Recent administrative activity</h2><p className="mt-1 text-sm text-neutral-500">Recorded decisions and account changes.</p></div><Link to="/admin/audit" className="text-xs font-semibold text-brand-700 hover:text-brand-800">Audit history →</Link></div>
         {loading && !recentActivity.length ? <div className="flex justify-center py-8"><Spinner /></div> : recentActivity.length ? (
-          <ul className="divide-y divide-[#eef0f3]">
-            {recentActivity.map(activity => <li key={activity.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-1"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f5e8ed] text-xs font-bold text-[#923b58]">{`${activity.actor.firstname[0] ?? ''}${activity.actor.lastname[0] ?? ''}`.toUpperCase() || 'A'}</span><div className="min-w-0 flex-1"><p className="text-sm text-[#273142]"><span className="font-semibold">{activity.actor.firstname} {activity.actor.lastname}</span> {formatAuditAction(activity.action)}</p><p className="mt-0.5 text-xs capitalize text-[#7b8491]">{activity.outcome.replaceAll('_', ' ')}</p></div><time dateTime={activity.createdAt} className="shrink-0 text-xs text-[#7b8491]">{new Date(activity.createdAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}</time></li>)}
+          <ul className="divide-y divide-neutral-100">
+            {recentActivity.map(activity => <li key={activity.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-1"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-800">{`${activity.actor.firstname[0] ?? ''}${activity.actor.lastname[0] ?? ''}`.toUpperCase() || 'A'}</span><div className="min-w-0 flex-1"><p className="text-sm text-neutral-800"><span className="font-semibold">{activity.actor.firstname} {activity.actor.lastname}</span> {formatAuditAction(activity.action)}</p><p className="mt-0.5 text-xs capitalize text-neutral-500">{activity.outcome.replaceAll('_', ' ')}</p></div><time dateTime={activity.createdAt} className="shrink-0 text-xs text-neutral-500">{new Date(activity.createdAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}</time></li>)}
           </ul>
-        ) : <p className="py-6 text-center text-sm text-[#6b7280]">No recent administrative activity.</p>}
+        ) : <p className="py-6 text-center text-sm text-neutral-500">No recent administrative activity.</p>}
       </section>
     </div>
   );
 }
 
-function MetricCard({ label, value, hint, loading }: { label: string; value?: number; hint: string; tone: string; loading: boolean }) {
+function MetricCard({ label, value, hint, loading }: { label: string; value?: number; hint: string; loading: boolean }) {
   return <StatCard label={label} value={loading ? '…' : formatValue(value)} sub={hint} icon={<Users size={20} aria-hidden="true" />} />;
 }
 
-function ReviewCard({ title, description, count, loading, to, tone }: { title: string; description: string; count?: number; loading: boolean; to: string; tone: 'violet' | 'teal' }) {
-  const accent = tone === 'violet' ? 'bg-[#f0eafa] text-[#7050a0]' : 'bg-[#e6f5f2] text-[#287d70]';
-  return <Link to={to} className="group flex items-center gap-4 rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#d8ccd1] hover:shadow-md"><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent}`}><ClipboardIcon /></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#273142]">{title}</span><span className="mt-1 block text-xs text-[#7b8491]">{description}</span></span><span className="flex shrink-0 flex-col items-end"><span className="text-2xl font-extrabold">{loading ? '···' : formatValue(count)}</span><span className="text-[10px] font-semibold text-[#7b8491]">pending</span></span><span className="text-[#a63f61] transition group-hover:translate-x-0.5">→</span></Link>;
+function ReviewCard({ title, description, count, loading, to }: { title: string; description: string; count?: number; loading: boolean; to: string }) {
+  return <Link to={to} className="group flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><ClipboardIcon /></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-neutral-900">{title}</span><span className="mt-1 block text-xs text-neutral-500">{description}</span></span><span className="flex shrink-0 flex-col items-end"><span className="font-heading text-2xl font-bold">{loading ? '···' : formatValue(count)}</span><span className="text-[10px] font-semibold text-neutral-500">pending</span></span><span className="text-brand-700 transition group-hover:translate-x-0.5">→</span></Link>;
 }
 
 function formatValue(value: number | string | undefined) { return value === undefined ? '—' : typeof value === 'number' ? value.toLocaleString('en-ZA') : value; }

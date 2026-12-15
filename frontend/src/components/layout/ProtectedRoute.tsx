@@ -49,6 +49,7 @@ export default function ProtectedRoute({ roles, redirectGuest = '/login' }: Prop
     user.vendorProfileStatus !== 'APPROVED' &&
     location.pathname !== '/vendor/profile' &&
     location.pathname !== '/vendor/events' &&
+    location.pathname !== '/vendor/notifications' &&
     location.pathname !== '/change-password'
   ) {
     return <Navigate to="/vendor/profile" replace />;

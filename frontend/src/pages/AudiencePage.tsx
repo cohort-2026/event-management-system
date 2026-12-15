@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import {
-  ArrowRight, BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Check,
-  ChevronLeft, ChevronRight, ClipboardCheck, Compass, CreditCard,
-  LayoutDashboard, Search, Store, Ticket, Users, type LucideIcon,
+  ArrowRight, BadgeCheck, BarChart3, CalendarCheck, CalendarDays, Check, ChevronLeft, ChevronRight,
+  ClipboardCheck, Compass, CreditCard, LayoutDashboard, Search, Store, Ticket, Users, type LucideIcon,
 } from "lucide-react";
 
 type AudienceContent = {
@@ -105,30 +104,45 @@ const themeClasses = {
 export default function AudiencePage() {
   const { audience } = useParams();
   const content = audience ? audiences[audience] : undefined;
+  const benefitsCount = content?.benefits.length ?? 0;
+  const [activeSlide, setActiveSlide] = useState<{ audience?: string; index: number }>({ index: 0 });
+  const activeBenefit = activeSlide.audience === audience ? activeSlide.index : 0;
+
+  useEffect(() => {
+    if (!audience || benefitsCount < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const timer = window.setInterval(() => {
+      setActiveSlide(current => {
+        const currentIndex = current.audience === audience ? current.index : 0;
+        return { audience, index: (currentIndex + 1) % benefitsCount };
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [audience, benefitsCount]);
+
   if (!content) return <Navigate to="/missing-page" replace />;
 
   const colors = themeClasses[content.theme];
   const ImageIcon = content.imageIcon;
-  const [activeBenefit, setActiveBenefit] = useState(0);
-  useEffect(() => {
-    setActiveBenefit(0);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const showPreviousBenefit = () => setActiveSlide({
+    audience,
+    index: (activeBenefit - 1 + benefitsCount) % benefitsCount,
+  });
+  const showNextBenefit = () => setActiveSlide({
+    audience,
+    index: (activeBenefit + 1) % benefitsCount,
+  });
+  const selectBenefit = (index: number) => setActiveSlide({ audience, index });
 
-    const timer = window.setInterval(() => {
-      setActiveBenefit(index => (index + 1) % content.benefits.length);
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [audience, content.benefits.length]);
-  const showPreviousBenefit = () => setActiveBenefit(index => (index - 1 + content.benefits.length) % content.benefits.length);
-  const showNextBenefit = () => setActiveBenefit(index => (index + 1) % content.benefits.length);
   return (
     <div className="min-h-screen overflow-hidden bg-white text-neutral-950">
       <main>
-        <section className={`relative isolate overflow-hidden bg-gradient-to-br ${colors.panel}`}>
+        <section className={`page-container relative isolate overflow-hidden bg-gradient-to-br ${colors.panel}`}>
           <div aria-hidden="true" className={`absolute -right-24 -top-28 -z-10 size-96 rounded-full ${colors.glow} opacity-50 blur-3xl`} />
-          <div className="page-container grid min-h-[610px] items-center gap-10 py-12 sm:py-16 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12 lg:py-20">
+          <div className="grid min-h-[610px] items-center gap-10 py-12 sm:py-16 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12 lg:py-20">
             <div className="relative z-10 max-w-2xl">
-              <h1 className="mt-6 text-4xl font-black leading-[1.06] tracking-[-0.045em] text-neutral-950 sm:text-5xl lg:text-[3.75rem]">{content.title}</h1>
+              <p className={`text-xs font-bold uppercase tracking-[0.16em] ${colors.eyebrow}`}>{content.eyebrow}</p>
+              <h1 className="font-heading mt-6 text-4xl font-black leading-[1.06] tracking-[-0.045em] text-neutral-950 sm:text-5xl lg:text-[3.75rem]">{content.title}</h1>
               <p className="mt-6 max-w-xl text-base leading-7 text-neutral-600 sm:text-lg sm:leading-8">{content.description}</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link to={content.actionTo} className={`group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r px-6 text-sm font-bold text-white shadow-lg shadow-neutral-900/10 transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${colors.button}`}>
@@ -136,7 +150,12 @@ export default function AudiencePage() {
                 </Link>
               </div>
               <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2.5 text-sm font-medium text-neutral-600">
-                {content.benefits.slice(0, 3).map((benefit) => <li key={benefit.title} className="inline-flex items-center gap-1.5"><Check aria-hidden="true" className={`size-4 ${colors.bullet}`} />{benefit.title}</li>)}
+                {content.benefits.slice(0, 3).map(benefit => (
+                  <li key={benefit.title} className="inline-flex items-center gap-1.5">
+                    <Check aria-hidden="true" className={`size-4 ${colors.bullet}`} />
+                    {benefit.title}
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -153,14 +172,20 @@ export default function AudiencePage() {
                   <p className="text-xs font-bold uppercase tracking-[0.12em] text-neutral-500">{content.imageLabel}</p>
                   <p className="mt-1 text-lg font-extrabold tracking-tight text-neutral-900 sm:text-xl">{content.imageNote}</p>
                   <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500"><CalendarDays aria-hidden="true" className={`size-4 ${colors.bullet}`} />Everything connected</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+                      <CalendarDays aria-hidden="true" className={`size-4 ${colors.bullet}`} />
+                      Everything connected
+                    </span>
                     <span className={`flex size-8 items-center justify-center rounded-full ${colors.icon}`}><ArrowRight aria-hidden="true" className="size-4" /></span>
                   </div>
                 </div>
               </div>
               <div className="absolute -bottom-4 -right-2 hidden items-center gap-3 rounded-2xl border border-neutral-100 bg-white p-3.5 shadow-xl sm:flex sm:-right-5">
                 <span className={`flex size-10 items-center justify-center rounded-xl ${colors.icon}`}><Check aria-hidden="true" className="size-5" /></span>
-                <span><span className="block text-sm font-bold text-neutral-900">One connected platform</span><span className="block text-xs text-neutral-500">Tools for every event role</span></span>
+                <span>
+                  <span className="block text-sm font-bold text-neutral-900">One connected platform</span>
+                  <span className="block text-xs text-neutral-500">Tools for every event role</span>
+                </span>
               </div>
             </div>
           </div>
@@ -172,6 +197,7 @@ export default function AudiencePage() {
             <h2 id="benefits-heading" className="mt-3 text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl">Everything you need to move forward</h2>
             <p className="mt-4 text-base leading-7 text-neutral-600">EventMS brings the next steps for your events into one clear place.</p>
           </div>
+
           <div className="relative mt-10" role="region" aria-roledescription="carousel" aria-label={`${content.eyebrow} benefits`}>
             <div className="relative h-[330px] overflow-hidden rounded-[1.75rem] bg-neutral-950 shadow-xl sm:h-[390px] lg:h-[430px]">
               <img
@@ -218,7 +244,7 @@ export default function AudiencePage() {
                   <button
                     key={benefit.title}
                     type="button"
-                    onClick={() => setActiveBenefit(index)}
+                    onClick={() => selectBenefit(index)}
                     aria-label={`Show benefit ${index + 1}: ${benefit.title}`}
                     aria-current={index === activeBenefit ? "true" : undefined}
                     className={`h-2.5 rounded-full transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${index === activeBenefit ? "w-8 bg-white" : "w-2.5 bg-white/55 hover:bg-white/80"}`}
@@ -226,10 +252,11 @@ export default function AudiencePage() {
                 ))}
               </div>
             </div>
-            <p className="sr-only" aria-live="polite">{content.benefits[activeBenefit].title}: {content.benefits[activeBenefit].description}</p>
+            <p className="sr-only" aria-live="polite">
+              {content.benefits[activeBenefit].title}: {content.benefits[activeBenefit].description}
+            </p>
           </div>
         </section>
-
       </main>
     </div>
   );

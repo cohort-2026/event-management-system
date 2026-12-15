@@ -71,7 +71,6 @@ export const getStaffPassAllocations = () =>
 export const getEventApplications = (eventId: string)                             => api.get<ApiResponse<VendorApplication[]>>(`/events/${eventId}/vendors`);
 export const approveApplication = (id: string, assignedStand: string, standRatePerSqm: number) =>
 	api.patch<{ success: boolean; message: string; invoiceEmailSent?: boolean; invoiceNumber: string; dueAt: string }>(`/vendors/${id}/approve`, { assignedStand, standRatePerSqm });
-export const markVendorInvoicePaid = (applicationId: string) => api.patch<ApiResponse<null>>(`/vendors/${encodeURIComponent(applicationId)}/invoice/paid`);
 export const rejectApplication  = (id: string, reason: string)                    => api.patch(`/vendors/${id}/reject`, { reason });
 export const addStaffMember     = (applicationId: string, data: AddStaffMemberDto) =>
 	api.post<ApiResponse<VendorStaffMember>>(`/vendors/${encodeURIComponent(applicationId)}/staff`, data);

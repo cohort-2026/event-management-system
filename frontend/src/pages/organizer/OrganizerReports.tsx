@@ -72,7 +72,7 @@ function EventCalendar({ events }: { events: Event[] }) {
   }
 
   return (
-    <section aria-labelledby="report-event-calendar" className="min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+    <section aria-labelledby="report-event-calendar" className="mx-auto w-full max-w-md min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
       <h2 id="report-event-calendar" className="sr-only">Event calendar</h2>
       <div className="relative flex min-h-20 items-center justify-between gap-2 overflow-hidden bg-white px-3 py-2 sm:min-h-24 sm:px-4">
         <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)} className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg text-neutral-700 hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">‹</button>
@@ -101,6 +101,10 @@ function EventCalendar({ events }: { events: Event[] }) {
                 <span className="block text-xs font-semibold text-neutral-900">{day}</span>
                 <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">1 event</span>
                 <img src={calendarEventImage} alt="" className="mt-1 h-4 max-w-full object-contain sm:h-6" />
+              <Link key={day} to={`/organizer/events/${event.id}`} aria-label={`${label}. View ${event.title}`} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-green-50 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-16 sm:p-1.5">
+                <span className="block text-xs font-semibold text-neutral-900">{day}</span>
+                <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">1 event</span>
+                <img src={calendarEventImage} alt="" className="mt-1 h-4 max-w-full object-contain sm:h-5" />
               </Link>
             );
           }
@@ -491,9 +495,9 @@ export default function OrganizerReports() {
           ) : !events ? (
             <div role="status" className="flex items-center gap-3 py-12 text-neutral-700"><Spinner /> Loading reports…</div>
           ) : (
-            <section aria-labelledby="reports-visualization-title" className="rounded-3xl bg-white p-3 sm:p-5">
+            <section aria-labelledby="reports-visualization-title" className="rounded-2xl bg-rose-50 p-3 sm:p-5">
               <div className="overflow-hidden rounded-2xl bg-white p-3 shadow-sm sm:p-5">
-                <h2 id="reports-visualization-title" className="organizer-visualization-header rounded-t-xl px-4 py-3 text-center text-sm font-bold text-white" style={{ color: '#fff', fontSize: '0.875rem', lineHeight: 1.25 }}>
+                <h2 id="reports-visualization-title" className="rounded-lg bg-neutral-950 px-4 py-3 text-center text-sm font-bold text-white">
                   Data Visualization
                 </h2>
                 <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">

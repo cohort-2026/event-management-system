@@ -90,14 +90,13 @@ export default function AttendeeTicket() {
 
         <div className="min-w-0 flex-1">
         {checkedIn && (
-          <div className="bg-violet-600 px-6 py-5 text-center text-white">
-            <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-xl font-bold text-violet-600">✓</span>
+          <div className="bg-emerald-600 px-6 py-5 text-center text-white">
+            <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-xl font-bold text-emerald-600">✓</span>
             <p className="mt-2 text-lg font-bold">You&apos;re checked in</p>
-            <p className="text-xs text-violet-100">
+            <p className="text-xs text-emerald-100">
               {ticket.checkedInAt
                 ? new Date(ticket.checkedInAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })
                 : 'Entry confirmed'}
-              {' · Main entrance'}
             </p>
           </div>
         )}
@@ -128,7 +127,7 @@ export default function AttendeeTicket() {
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-neutral-950 sm:text-3xl">{event.title}</h1>
             </div>
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              cancelled || unavailable ? 'bg-neutral-100 text-neutral-600' : checkedIn ? 'bg-violet-100 text-violet-800' : 'bg-emerald-50 text-emerald-700'
+              cancelled || unavailable ? 'bg-neutral-100 text-neutral-600' : checkedIn ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-50 text-emerald-700'
             }`}>
               {cancelled ? 'Cancelled' : checkedIn ? 'Checked in' : unavailable ? 'Unavailable' : 'Confirmed'}
             </span>
@@ -165,9 +164,9 @@ export default function AttendeeTicket() {
           )}
 
           {checkedIn && (
-            <div className="mt-5 rounded-lg bg-violet-50 p-4">
-              <p className="text-sm font-semibold text-violet-950">Enjoy the event</p>
-              <p className="mt-1 text-xs text-violet-800">
+            <div className="mt-5 rounded-lg bg-emerald-50 p-4">
+              <p className="text-sm font-semibold text-emerald-950">Enjoy the event</p>
+              <p className="mt-1 text-xs text-emerald-800">
                 Your ticket was checked in at {ticket.checkedInAt
                   ? new Date(ticket.checkedInAt).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })
                   : 'the entrance'}.

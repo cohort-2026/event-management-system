@@ -34,7 +34,7 @@ HTTP 404 for unknown client routes. Unknown backend API routes return JSON 404.
 | `/register` | `pages/auth/Register.tsx` | |
 | `/forgot-password` | `pages/auth/ForgotPassword.tsx` | |
 | `/events` | `pages/events/EventList.tsx` | Browse & search published events |
-| `/events/:id` | `pages/events/EventDetail.tsx` | View event details; book from here |
+| `/events/:id` | `pages/events/EventDetail.tsx` | Public guest details and ticket information; attendee sign-in is required to book |
 
 ---
 
@@ -49,11 +49,23 @@ Required role: `ORGANIZER`
 | `/organizer/events/new` | `pages/organizer/CreateEvent.tsx` | Create event details and ticket tiers; save a draft or submit for approval |
 | `/organizer/events/:id` | `pages/organizer/OrganizerEventHub.tsx` | Event overview, guest list, stand requests, and final report |
 | `/organizer/events/:id/edit` | `pages/organizer/EditEvent.tsx` | Edit an existing draft or published event |
+| `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | View attendee registrations |
+| `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Review stand requests, assign stands, and approve/reject with feedback |
+| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Scan attendee tickets or paid, approved vendor staff passes, or search for either by name or reference. Full-screen results are green for check-in, red for duplicates, and grey for invalid codes. Staff check-in opens 30 minutes before the event and closes at its end. |
+| `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Reports including links to completed events |
+| `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Final report for an organizer's completed event |
 | `/organizer/events/:id/registrations` | `pages/organizer/EventRegistrations.tsx` | Redirects to the guest list in the event hub |
 | `/organizer/events/:id/vendors` | `pages/organizer/VendorApplications.tsx` | Redirects to stand requests in the event hub |
-| `/organizer/events/:id/check-in` | `pages/organizer/CheckIn.tsx` | Look up attendee ticket references using a camera or guest search; check-in is not implemented |
 | `/organizer/reports` | `pages/organizer/OrganizerReports.tsx` | Organizer-wide reports |
 | `/organizer/reports/events/:id` | `pages/organizer/OrganizerEventFinalReportDashboard.tsx` | Redirects to the final report in the event hub |
+
+The organizer's `POST /api/tickets/scan` accepts a ticket or staff pass QR
+payload and optional `eventId`. Its result statuses are `checked_in`,
+`already_checked_in`, and `invalid`; other eligibility and server errors are
+reported separately. Successful and duplicate staff scans include the original
+`checkedInAt` timestamp and a `data.passType` of `staff`.
+Organizers can search their event's eligible staff passes using
+`GET /api/events/:id/staff-passes?q=...`; selecting a result does not check it in.
 
 Final reports are generated from current data when opened, not stored as fixed
 snapshots. Published events are completed after their end time by the server
@@ -70,6 +82,17 @@ After an event is created, continuing to edit it uses its existing event ID.
 Published events remain published when edited. Once an event has started, its
 original start time may be retained, but a changed start time must be in the future.
 
+Organizers with approved profiles can save one unfinished event-creation form to
+their account and restore it from `/organizer/events/new` or the unfinished
+draft in My events. The incomplete form appears in the All and Draft filters,
+but cannot be published until event creation is completed. In-app navigation and
+sign-out offer **Continue editing** or **Save draft and exit**. Use **Save
+draft** before refreshing or closing the browser: a browser warning cannot
+save changes during unload. A selected banner is uploaded when progress is
+saved. **Discard saved progress** removes the saved form and resets the current
+form; creating an event clears that organizer's saved progress atomically.
+Apply the event creation progress database migration before using this feature.
+
 Camera lookup requires browser camera permission and a secure context (HTTPS or
 localhost). The scanner prefers the rear camera and falls back to the default
 camera if that camera is unavailable. Scanning does not admit a guest or change
@@ -79,8 +102,8 @@ reference in the event's guest list matches a guest.
 Organizer event creation uses `POST /api/events` and requires title,
 description, category, event format, start/end date and time, capacity, venue
 or meeting information, and ticket types whose quantities sum to the event
-capacity. An optional HTTPS/HTTP banner image URL is supported. Drafts are
-editable, and organizers can also edit pending events. Admin rejection returns
+capacity. An optional HTTPS/HTTP banner image URL is supported. Draft and
+published events can be edited from the event hub. Admin rejection returns
 the event to `DRAFT`, records required feedback, and emails that feedback to the
 organizer; the organizer can correct the draft and resubmit it through
 `PATCH /api/events/:id/submit`. `PUBLISHED` is the project status for an
@@ -94,11 +117,26 @@ approved vendors. Admins review events through
 `GET /api/events/admin/approval-queue`, then use the approve/reject endpoints.
 Approval and rejection decisions trigger organizer email notifications.
 
-The organizer inbox records profile approvals and vendor stand submissions.
-Notifications are scoped to their recipient, can be marked read individually or
-all at once, and the inbox shows the 30 most recent entries. The unread count
-refreshes every 30 seconds. Attendee booking notifications remain pending until
-the booking workflow is implemented.
+The organizer inbox records event publications, profile approvals, and vendor stand submissions.
+Notifications are scoped to their recipient and can be marked read individually
+or all at once. The organizer inbox supports All, Read, and Unread filters with
+pagination. The bell shows the five latest notifications and a link to the inbox;
+the unread count refreshes every 30 seconds and immediately after publishing.
+
+---
+
+## Attendee Routes
+
+Required role: `ATTENDEE`
+
+| Path | Page file | Notes |
+|---|---|---|
+| `/attendee/events` | `pages/events/EventList.tsx` | Browse published events from the attendee dashboard |
+| `/attendee/events/:id` | `pages/events/EventDetail.tsx` | Attendee event view with booking, waitlist, and personal booking status |
+
+The public and attendee event detail routes share event data, but render separate
+views. Guest pages do not expose online meeting details or personal booking data;
+attendees can view their booking and attendee-only event information.
 
 ---
 
@@ -124,9 +162,9 @@ resubmitted from the vendor's applications list.
 
 Approving a stand creates an invoice and sends its details to the vendor.
 Organizers and vendors can download the invoice from their application views.
-After receiving payment, the event organizer can mark the invoice paid using
-`PATCH /api/vendors/:id/invoice/paid`. This notifies the vendor and unlocks
-staff passes in the vendor dashboard; use the refresh button if it is already open.
+Vendors complete invoice payment from the Pay Now flow on their dashboard or
+applications page. Successful simulated payment updates the invoice and unlocks
+staff passes; organizers can review transaction activity in stand payment history.
 Vendors may add up to 20 staff members to an approved stand before the event starts.
 
 ---

@@ -51,6 +51,9 @@ const organizerController = read('backend', 'src', 'controllers', 'organizerCont
 const reportRoutes = read('backend', 'src', 'routes', 'reportRoutes.ts');
 const reportController = read('backend', 'src', 'controllers', 'reportController.ts');
 const notificationRoutes = read('backend', 'src', 'routes', 'notificationRoutes.ts');
+const notificationBell = read('frontend', 'src', 'components', 'layout', 'NotificationBell.tsx');
+const organizerNotificationsLink = read('frontend', 'src', 'components', 'layout', 'OrganizerNotificationsLink.tsx');
+const adminNotificationsPage = read('frontend', 'src', 'pages', 'admin', 'AdminNotifications.tsx');
 const vendorRoutes = read('backend', 'src', 'routes', 'vendorRoutes.ts');
 const frontendRoles = read('frontend', 'src', 'types', 'user.ts');
 const frontendRegistration = read('frontend', 'src', 'pages', 'auth', 'Register.tsx');
@@ -205,9 +208,24 @@ test('notifications are authenticated and always scoped to the recipient', () =>
   assert.match(notificationRoutes, /router\.get\('\/',\s*requireAuth,\s*async/);
   assert.match(notificationRoutes, /router\.patch\('\/read-all',\s*requireAuth,\s*async/);
   assert.match(notificationRoutes, /router\.patch\('\/:id\/read',\s*requireAuth,\s*async/);
-  assert.match(notificationRoutes, /where: \{ recipientId \}/);
+  assert.match(notificationRoutes, /const where = \{\s*recipientId,/);
   assert.match(notificationRoutes, /where: \{ id, recipientId: req\.user!\.id/);
   assert.match(notificationRoutes, /pagination:/);
+});
+
+test('notification bell shows recent notifications and links to every role inbox', () => {
+  assert.match(notificationBell, /useNotifications\('all',\s*recentNotificationLimit\)/);
+  assert.match(notificationBell, /const recentNotificationLimit = 5/);
+  assert.match(notificationBell, /View all notifications/);
+  assert.match(notificationBell, /ADMIN:\s*'\/admin\/notifications'/);
+  assert.match(notificationBell, /ORGANIZER:\s*'\/organizer\/notifications'/);
+  assert.match(notificationBell, /VENDOR:\s*'\/vendor\/notifications'/);
+  assert.match(notificationBell, /ATTENDEE:\s*'\/attendee\/notifications'/);
+  assert.match(organizerNotificationsLink, /<NotificationBell/);
+  assert.match(frontendApp, /path="\/admin\/notifications"\s+element={<AdminNotifications \/>}/);
+  assert.match(adminLayout, /to: '\/admin\/notifications'/);
+  assert.match(adminNotificationsPage, /getNotifications\(page,\s*pageSize,\s*status\)/);
+  assert.match(adminNotificationsPage, /markAllNotificationsRead/);
 });
 
 test('organizer event write routes require approved organizer role and ownership', () => {
@@ -265,6 +283,15 @@ test('ticket access, QR check-in and attendance routes enforce ownership and boo
   assert.match(ticketCheckInService, /PaymentStatus\.NOT_REQUIRED/);
   assert.match(ticketCheckInService, /PaymentStatus\.PAID/);
   assert.match(ticketCheckInService, /TicketStatus\.ACTIVE/);
+  assert.match(ticketCheckInService, /checkedInById:\s*organizerId/);
+  assert.match(ticketCheckInService, /checkedInAt:\s*ticket\.checkedInAt/);
+  assert.match(ticketCheckInService, /"reference_number"\s*=\s*\$\{lookup\.qrPayload\}/);
+  assert.match(ticketController, /body\.qrPayload\.trim\(\)/);
+  assert.match(ticketController, /status:\s*'already_checked_in'/);
+  assert.match(ticketController, /status:\s*'invalid'/);
+  assert.match(ticketController, /getCheckInEventId\(req,\s*res\)/);
+  assert.match(ticketCheckInService, /identity\.eventId !== expectedEventId/);
+  assert.match(ticketController, /res\.status\(201\)\.json/);
   assert.match(eventRoutes, /router\.get\('\/:id\/attendance',\s*requireAuth,\s*requireRole\('ORGANIZER'\),\s*requireApprovedOrganizerProfile,\s*getEventAttendance\)/);
   assert.match(eventController, /totalConfirmedTickets[\s\S]*totalCheckedInTickets[\s\S]*totalNotYetCheckedInTickets/);
   assert.match(eventController, /payment:\s*\{\s*is:\s*\{\s*status:\s*PaymentStatus\.PAID\s*\}\s*\}/);
@@ -272,13 +299,22 @@ test('ticket access, QR check-in and attendance routes enforce ownership and boo
 
 test('organizer QR scanner delegates validation and check-in to the backend', () => {
   assert.match(frontendTicketService, /api\.post[\s\S]*'\/tickets\/scan',[\s\S]*qrPayload/);
-  assert.match(organizerCheckInPage, /scanTicketQr\(decodedText\)/);
+  assert.match(organizerCheckInPage, /scanTicketQr\(decodedText\.trim\(\),\s*id\)/);
+  assert.match(organizerCheckInPage, /title:\s*'Invalid code or ticket'/);
+  assert.match(organizerCheckInPage, /status === 409 && message\.includes\('event'\)[\s\S]*kind: 'invalid'/);
   assert.doesNotMatch(organizerCheckInPage, /registration\.ticket\?\.referenceNumber\.toLowerCase\(\)\s*===/);
-  assert.match(organizerCheckInPage, /checkInTicket\(ticket\.id\)/);
+  assert.match(organizerCheckInPage, /checkInTicket\(ticket\.id,\s*id\)/);
   assert.match(organizerCheckInPage, /getEventAttendance/);
   assert.match(frontendEventService, /\/attendance/);
-  assert.match(organizerCheckInPage, /Check-in successful/);
+  assert.match(organizerCheckInPage, /title:\s*'Checked in'/);
   assert.match(organizerCheckInPage, /Already checked in/);
+  assert.match(organizerCheckInPage, /bg-emerald-600/);
+  assert.match(organizerCheckInPage, /bg-rose-600/);
+  assert.match(organizerCheckInPage, /if \(status === 400\) \{\s*return \{ kind: 'invalid'/);
+  assert.match(organizerCheckInPage, /feedback\.title\}/);
+  assert.match(organizerCheckInPage, /text-4xl font-black leading-tight text-white/);
+  assert.doesNotMatch(organizerCheckInPage, /window\.setTimeout/);
+  assert.match(organizerCheckInPage, /Tap to scan next/);
   assert.match(organizerCheckInPage, /ticketsFor\(selected\)\.map/);
 });
 

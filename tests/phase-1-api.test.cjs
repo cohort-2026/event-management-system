@@ -679,16 +679,18 @@ if (!testDatabaseUrl) {
     })).response.status, 404, 'vendors cannot view another vendor invoice');
     assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
       method: 'PATCH',
-      cookie: accounts.otherOrganizer.cookie,
-    })).response.status, 404, 'other organizers cannot mark the invoice paid');
-    assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
-      method: 'PATCH',
-      cookie: accounts.vendor.cookie,
-    })).response.status, 403, 'vendors cannot mark their own invoice paid');
-    assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
-      method: 'PATCH',
       cookie: accounts.organizer.cookie,
-    })).response.status, 200, 'the event organizer can mark the invoice paid');
+    })).response.status, 404, 'organizers cannot manually mark vendor invoices paid');
+    const simulatedPayment = await request(
+      `/api/payments/vendor/invoices/${vendorInvoices.data.data[0].id}/process`,
+      {
+        method: 'POST',
+        cookie: accounts.vendor.cookie,
+        body: { confirmed: true, outcome: 'SUCCESS' },
+      },
+    );
+    assert.equal(simulatedPayment.response.status, 200, 'the vendor completes the simulated invoice payment');
+    assert.equal(simulatedPayment.data.data.invoice.status, 'PAID');
     const paidApplications = await request('/api/vendors/applications/me', { cookie: accounts.vendor.cookie });
     assert.equal(paidApplications.data.data.find(application => application.id === vendorApplicationId).invoice.status, 'PAID');
     const staffPasses = await request('/api/vendors/staff', { cookie: accounts.vendor.cookie });
@@ -696,7 +698,7 @@ if (!testDatabaseUrl) {
     assert.equal((await request(`/api/vendors/${vendorApplicationId}/invoice/paid`, {
       method: 'PATCH',
       cookie: accounts.organizer.cookie,
-    })).response.status, 409, 'an invoice cannot be marked paid twice');
+    })).response.status, 404, 'the manual invoice payment endpoint stays unavailable after payment');
     const simultaneousStaff = await Promise.all(['Second Staff', 'Third Staff'].map(name =>
       request(`/api/vendors/${vendorApplicationId}/staff`, {
         method: 'POST',
@@ -1057,6 +1059,38 @@ if (!testDatabaseUrl) {
       cookie: accounts.otherOrganizer.cookie,
     })).response.status, 404, 'an organizer cannot check in another organizer event ticket');
 
+    const differentEvent = await request('/api/events', {
+      method: 'POST',
+      cookie: accounts.organizer.cookie,
+      body: eventInput('Phase 1 Different Check-in Event'),
+    });
+    assert.equal(differentEvent.response.status, 201);
+    const differentEventId = differentEvent.data.data.id;
+    const differentEventTicketTypeId = differentEvent.data.data.ticketTypes[0].id;
+    assert.equal((await request(`/api/events/${differentEventId}/publish`, {
+      method: 'PATCH',
+      cookie: accounts.organizer.cookie,
+    })).response.status, 200);
+    const differentEventBooking = await request('/api/bookings', {
+      method: 'POST',
+      cookie: accounts.attendee.cookie,
+      body: { eventId: differentEventId, ticketTypeId: differentEventTicketTypeId, quantity: 1 },
+    });
+    assert.equal(differentEventBooking.response.status, 201);
+    const differentEventTicketId = differentEventBooking.data.data.tickets[0].id;
+    const differentEventTicket = await request(`/api/tickets/${differentEventTicketId}`, {
+      cookie: accounts.attendee.cookie,
+    });
+    assert.equal(differentEventTicket.response.status, 200);
+    const wrongEventScan = await request(`/api/tickets/scan?eventId=${checkInEventId}`, {
+      method: 'POST',
+      cookie: accounts.organizer.cookie,
+      body: { qrPayload: differentEventTicket.data.data.qrPayload },
+    });
+    assert.equal(wrongEventScan.response.status, 404, 'a ticket cannot be scanned in under another event');
+    const unscannedDifferentEventTicket = await prisma.ticket.findUnique({ where: { id: differentEventTicketId } });
+    assert.equal(unscannedDifferentEventTicket.status, 'ACTIVE', 'wrong-event scans do not consume tickets');
+
     const qrCheckIn = await request('/api/tickets/scan', {
       method: 'POST',
       cookie: accounts.organizer.cookie,
@@ -1119,6 +1153,15 @@ if (!testDatabaseUrl) {
     assert.equal(storedCheckedInTicket.status, 'USED');
     assert.ok(storedCheckedInTicket.checkedInAt, 'check-in timestamp is persisted');
     assert.equal(storedCheckedInTicket.qrPayload, checkInTickets[0].qrPayload, 'check-in preserves the existing QR payload');
+    await prisma.event.update({
+      where: { id: checkInEventId },
+      data: { endTime: new Date(Date.now() - 60 * 60 * 1000) },
+    });
+    assert.equal((await request('/api/tickets/scan', {
+      method: 'POST',
+      cookie: accounts.organizer.cookie,
+      body: { qrPayload: checkInTickets[3].qrPayload },
+    })).response.status, 409, 'tickets for an ended event are rejected');
     assert.equal((await request(`/api/events/${checkInEventId}/cancel`, {
       method: 'PATCH',
       cookie: accounts.organizer.cookie,

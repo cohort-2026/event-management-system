@@ -11,11 +11,13 @@ import reportRoutes       from './reportRoutes';
 import platformAdminRoutes from './platformAdminRoutes';
 import notificationRoutes from './notificationRoutes';
 import waitlistRoutes from './waitlistRoutes';
+import eventCreationProgressRoutes from './eventCreationProgressRoutes';
 
 const router = Router();
 
 router.use('/auth',      authRoutes);
 router.use('/events',    eventRoutes);
+router.use('/event-creation-progress', eventCreationProgressRoutes);
 router.use('/bookings',  bookingRoutes);
 router.use('/payments',  paymentRoutes);
 router.use('/vendors',   vendorRoutes);

@@ -20,6 +20,11 @@ const userIds = {
 let state;
 let failNotification;
 
+function matchesNotification(item, where) {
+  return item.recipientId === where.recipientId &&
+    (where.readAt === undefined || (where.readAt === null ? item.readAt === null : item.readAt !== null));
+}
+
 function client(getState) {
   return {
     user: {
@@ -51,8 +56,8 @@ function client(getState) {
         getState().notifications.push(notification);
         return notification;
       },
-      findMany: async ({ where }) => getState().notifications.filter(item => item.recipientId === where.recipientId),
-      count: async ({ where }) => getState().notifications.filter(item => item.recipientId === where.recipientId && item.readAt === null).length,
+      findMany: async ({ where, skip, take }) => getState().notifications.filter(item => matchesNotification(item, where)).slice(skip, skip + take),
+      count: async ({ where }) => getState().notifications.filter(item => matchesNotification(item, where)).length,
       updateMany: async ({ where, data }) => {
         const matches = getState().notifications.filter(item => item.recipientId === where.recipientId && item.readAt === null && (!where.id || item.id === where.id));
         matches.forEach(item => Object.assign(item, data));
@@ -167,6 +172,31 @@ test('profile approval notifies its organizer once and read operations are recip
   assert.equal((await request('/notifications', 'organizer')).body.unreadCount, 1);
   assert.equal((await request('/notifications/read-all', 'organizer', 'PATCH')).status, 200);
   assert.equal((await request('/notifications', 'organizer')).body.unreadCount, 0);
+});
+
+test('notification status filters paginate within the recipient and retain the overall unread count', async () => {
+  state.notifications = [
+    { id: '1', recipientId: userIds.organizer, readAt: null },
+    { id: '2', recipientId: userIds.organizer, readAt: '2026-01-01T00:00:00.000Z' },
+    { id: '3', recipientId: userIds.organizer, readAt: null },
+    { id: '4', recipientId: userIds.other, readAt: null },
+  ];
+
+  const all = await request('/notifications?status=all&limit=1&page=2', 'organizer');
+  assert.equal(all.body.pagination.total, 3);
+  assert.equal(all.body.pagination.totalPages, 3);
+  assert.deepEqual(all.body.data.map(item => item.id), ['2']);
+
+  const read = await request('/notifications?status=read', 'organizer');
+  assert.deepEqual(read.body.data.map(item => item.id), ['2']);
+  assert.equal(read.body.pagination.total, 1);
+  assert.equal(read.body.unreadCount, 2);
+
+  const unread = await request('/notifications?status=unread&limit=1&page=2', 'organizer');
+  assert.deepEqual(unread.body.data.map(item => item.id), ['3']);
+  assert.equal(unread.body.pagination.total, 2);
+  assert.equal(unread.body.unreadCount, 2);
+  assert.equal((await request('/notifications?status=invalid', 'organizer')).status, 400);
 });
 
 test('notification failures roll back submissions and approvals', async () => {

@@ -7,21 +7,29 @@ const router = Router();
 router.param('id', validateUuidParam);
 
 router.get('/', requireAuth, async (req, res) => {
-  if (Object.keys(req.query).some(key => key !== 'page' && key !== 'limit')) {
+  if (Object.keys(req.query).some(key => key !== 'page' && key !== 'limit' && key !== 'status')) {
     return res.status(400).json({ success: false, message: 'Unsupported notification filter' });
+  }
+  const status = req.query.status ?? 'all';
+  if (status !== 'all' && status !== 'read' && status !== 'unread') {
+    return res.status(400).json({ success: false, message: 'Invalid notification status' });
   }
   const recipientId = req.user!.id;
   const page = Number(req.query.page ?? 1);
   const limit = Number(req.query.limit ?? 20);
+  const where = {
+    recipientId,
+    ...(status === 'read' ? { readAt: { not: null } } : status === 'unread' ? { readAt: null } : {}),
+  };
   const [notifications, unreadCount, total] = await Promise.all([
     prisma.notification.findMany({
-      where: { recipientId },
+      where,
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit,
     }),
     prisma.notification.count({ where: { recipientId, readAt: null } }),
-    prisma.notification.count({ where: { recipientId } }),
+    prisma.notification.count({ where }),
   ]);
   return res.json({
     success: true,
@@ -29,6 +37,21 @@ router.get('/', requireAuth, async (req, res) => {
     unreadCount,
     pagination: { page, limit, pageSize: limit, total, totalPages: Math.ceil(total / limit) },
   });
+});
+
+router.delete('/', requireAuth, async (req, res) => {
+  if (Object.keys(req.query).some(key => key !== 'status')) {
+    return res.status(400).json({ success: false, message: 'Unsupported notification filter' });
+  }
+  const status = req.query.status ?? 'all';
+  if (status !== 'all' && status !== 'read' && status !== 'unread') {
+    return res.status(400).json({ success: false, message: 'Invalid notification status filter' });
+  }
+  const statusWhere = status === 'all' ? {} : { readAt: status === 'unread' ? null : { not: null } };
+  const result = await prisma.notification.deleteMany({
+    where: { recipientId: req.user!.id, ...statusWhere },
+  });
+  return res.json({ success: true, deletedCount: result.count, message: 'Notifications cleared.' });
 });
 
 router.patch('/read-all', requireAuth, async (req, res) => {
@@ -63,6 +86,22 @@ router.patch('/:id/read', requireAuth, async (req, res) => {
   }
 
   return res.json({ success: true, message: 'Notification marked as read.' });
+});
+
+router.delete('/:id', requireAuth, async (req, res) => {
+  const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+  if (!id) {
+    return res.status(400).json({ success: false, message: 'A valid notification ID is required.' });
+  }
+
+  const result = await prisma.notification.deleteMany({
+    where: { id, recipientId: req.user!.id },
+  });
+  if (result.count === 0) {
+    return res.status(404).json({ success: false, message: 'Notification not found.' });
+  }
+
+  return res.json({ success: true, message: 'Notification deleted.' });
 });
 
 export default router;

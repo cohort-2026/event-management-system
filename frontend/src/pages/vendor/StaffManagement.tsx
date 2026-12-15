@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import axios from 'axios';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
-import { addStaffMember, getMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
+import { addStaffMember, getAllMyApplications, getMyStaffMembers, removeStaffMember } from '@/services/vendorService';
 import type { VendorApplication, VendorStaffWithEvent } from '@/types/vendor';
 import { isValidEmailAddress } from '@/utils/formValidation';
 
@@ -16,16 +17,18 @@ export default function StaffManagement() {
   const [staffMembers, setStaffMembers] = useState<VendorStaffWithEvent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMyApplications(), getMyStaffMembers()])
-      .then(([applicationsResponse, staffResponse]) => {
+    Promise.all([getAllMyApplications(), getMyStaffMembers()])
+      .then(([loadedApplications, staffResponse]) => {
         if (!active) return;
-        setApplications(applicationsResponse.data.data);
+        setApplications(loadedApplications);
         setStaffMembers(staffResponse.data.data);
+        setHasLoaded(true);
       })
       .catch(() => {
         if (active) setError('Unable to load your staff passes. Please try again.');
@@ -41,9 +44,10 @@ export default function StaffManagement() {
     setRefreshing(true);
     setError('');
     try {
-      const [applicationsResponse, staffResponse] = await Promise.all([getMyApplications(), getMyStaffMembers()]);
-      setApplications(applicationsResponse.data.data);
+      const [loadedApplications, staffResponse] = await Promise.all([getAllMyApplications(), getMyStaffMembers()]);
+      setApplications(loadedApplications);
       setStaffMembers(staffResponse.data.data);
+      setHasLoaded(true);
     } catch {
       setError('Unable to refresh your staff passes. Please try again.');
     } finally {
@@ -112,9 +116,8 @@ export default function StaffManagement() {
           <VendorSidebar />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-1 text-[11px] text-[#555]">
-                <VendorMenuButton />
+            <DashboardNavbar
+              title={<nav className="flex min-w-0 items-center gap-1 text-[11px] text-[#555]" aria-label="Breadcrumb">
                 <Link to="/vendor/staff" className="vendor-staff-page-title shrink-0 font-bold text-[#333] hover:text-[#171717]">Staff passes</Link>
                 {selectedApplication?.event?.title && (
                   <>
@@ -122,12 +125,9 @@ export default function StaffManagement() {
                     <span className="truncate font-semibold text-[#222]">{selectedApplication.event.title}</span>
                   </>
                 )}
-              </div>
-              <div className="flex items-center gap-2">
-                <VendorSearchField value={searchQuery} onChange={setSearchQuery} />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+              </nav>}
+              actions={<><VendorSearchField value={searchQuery} onChange={setSearchQuery} /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="px-4 pb-8 pt-5 sm:px-6 lg:px-8">
               {error && <p role="alert" className="mb-2 rounded-md border border-rose-200 bg-rose-50 p-2 text-[12px] text-rose-700">{error}</p>}
@@ -135,6 +135,10 @@ export default function StaffManagement() {
                 <div role="status" className="rounded-lg border border-[#e5e5e5] bg-white p-8 text-center text-xs text-[#777]">
                   Loading staff passes…
                 </div>
+              ) : !hasLoaded ? (
+                <button type="button" disabled={refreshing} onClick={() => void refreshPasses()} className="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">
+                  {refreshing ? 'Loading…' : 'Try again'}
+                </button>
               ) : approvedApplications.length === 0 ? (
                 <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-orange-50 text-orange-700"><PassIcon /></div>
@@ -191,7 +195,7 @@ export default function StaffManagement() {
                       ) : (
                         <div className="mt-2 flex min-h-[110px] items-center justify-center rounded-lg border border-dashed border-[#dedede] bg-white px-4 text-center">
                           <p className="max-w-[260px] text-[12px] leading-relaxed text-[#777]">
-                            Staff passes unlock after the invoice is marked paid by the event organizer.
+                            Staff passes unlock after the vendor completes payment for the invoice.
                           </p>
                         </div>
                       )}
@@ -308,7 +312,7 @@ function InvoiceSummary({ application, staffCount }: { application: VendorApplic
       paid ? 'border-[#e5e5e5] bg-white' : 'border-[#f2dfb6] bg-white'
     }`}>
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className={`shrink-0 rounded-full border px-1 py-0.5 text-[10px] font-bold leading-none ${
+        <span className={`shrink-0 rounded-full border px-1 py-0.5 text-xs font-bold leading-none ${
           paid ? 'border-[#8bd9ba] bg-[#e8fff5] text-[#138a61]' : 'border-[#ffc66d] bg-white text-[#bf6a00]'
         }`}>
           {paid ? 'Paid' : application.invoice ? 'Unpaid' : 'Pending'}
@@ -344,12 +348,12 @@ function StaffPassCard({
   return (
     <article className="min-w-0 rounded-lg border border-[#e5e5e5] bg-white p-2">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="flex h-6 w-[18px] shrink-0 items-center justify-center rounded-full bg-[#f58a00] text-[10px] font-bold text-white">
+        <span className="flex h-6 w-[18px] shrink-0 items-center justify-center rounded-full bg-[#f58a00] text-xs font-bold text-white">
           {initials || 'S'}
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-[11px] font-bold leading-tight text-[#222]">{member.name}</h2>
-          <a href={`mailto:${member.email}`} className="block truncate text-[10px] leading-tight text-[#777] hover:text-[#d15d2d]">
+          <a href={`mailto:${member.email}`} className="block truncate text-xs leading-tight text-[#777] hover:text-[#d15d2d]">
             {member.email}
           </a>
         </div>
@@ -358,12 +362,17 @@ function StaffPassCard({
       <div className="my-1 flex justify-center">
         <QRCodeSVG value={member.entryPassId} size={76} level="M" title={`Staff entry pass ${member.entryPassId}`} />
       </div>
-      <p className="text-center font-mono text-[10px] leading-tight text-[#333]">{member.entryPassId}</p>
+      <p className="text-center font-mono text-xs leading-tight text-[#333]">{member.entryPassId}</p>
+      {member.checkedInAt && (
+        <p className="mt-1 text-center text-xs text-[#555]">
+          Checked in: {new Date(member.checkedInAt).toLocaleString('en-ZA')}
+        </p>
+      )}
 
       <div className="mt-1 grid grid-cols-2 gap-1">
         <a
           href={emailHref}
-          className="vendor-button rounded border border-[#d8d8d8] bg-white px-1 py-1 text-center text-[10px] font-medium text-[#444] hover:bg-slate-50"
+          className="vendor-button rounded border border-[#d8d8d8] bg-white px-1 py-1 text-center text-xs font-medium text-[#444] hover:bg-slate-50"
         >
           Email pass
         </a>
@@ -375,7 +384,7 @@ function StaffPassCard({
             await onRemove();
             setRemoving(false);
           }}
-          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-[10px] font-medium text-[#444] disabled:opacity-50"
+          className="rounded border border-[#d8d8d8] bg-white px-1 py-1 text-xs font-medium text-[#444] disabled:opacity-50"
         >
           {removing ? 'Removing…' : 'Remove'}
         </button>
@@ -398,16 +407,16 @@ function OtherApplication({ application }: { application: VendorApplication }) {
             {application.event?.title ?? 'Event'}
             {application.assignedStand ? ` · Stand ${application.assignedStand}` : ''}
           </h2>
-          <p className="truncate text-[10px] leading-tight text-[#777]">
+          <p className="truncate text-xs leading-tight text-[#777]">
             {paid
               ? 'Staff passes are available for this paid application.'
-              : `Staff passes unlock when ${application.invoice?.invoiceNumber ?? 'the invoice'} (${formatCurrency(application.invoice?.amount ?? application.quotedAmount)}) is marked paid by the organizer.`}
+              : `Staff passes unlock after payment for ${application.invoice?.invoiceNumber ?? 'the invoice'} (${formatCurrency(application.invoice?.amount ?? application.quotedAmount)}).`}
           </p>
         </div>
       </div>
       <Link
         to={paid ? `/vendor/applications/${application.id}/staff` : '/vendor/applications'}
-        className="vendor-button shrink-0 rounded border border-[#d8d8d8] bg-white px-1.5 py-1 text-[10px] font-medium text-[#444] hover:bg-slate-50"
+        className="vendor-button shrink-0 rounded border border-[#d8d8d8] bg-white px-1.5 py-1 text-xs font-medium text-[#444] hover:bg-slate-50"
       >
         {paid ? 'View passes' : 'View invoice'}
       </Link>

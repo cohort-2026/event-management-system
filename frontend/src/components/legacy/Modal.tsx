@@ -22,12 +22,17 @@ export default function Modal({ open, onClose, title, children, size = 'md' }: M
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
-      <div className={`relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col rounded-lg bg-white shadow-xl sm:max-h-[90vh] ${sizes[size]}`} role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-neutral-950/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
+      <div
+        className={`relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col rounded-2xl border border-neutral-200 bg-white shadow-2xl sm:max-h-[90vh] ${sizes[size]}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title ? undefined : 'Dialog'}
+      >
         {title && (
           <div className="flex items-center justify-between gap-3 border-b border-neutral-100 px-4 py-4 sm:px-6">
-            <h2 className="min-w-0 text-lg font-semibold text-neutral-900">{title}</h2>
-            <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 transition-colors" aria-label="Close">
+            <h2 className="min-w-0 font-heading text-lg font-bold text-neutral-950">{title}</h2>
+            <button type="button" onClick={onClose} className="rounded-lg p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600" aria-label="Close">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>

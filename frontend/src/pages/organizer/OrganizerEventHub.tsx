@@ -7,7 +7,7 @@ import OrganizerSidebar from '@/components/layout/OrganizerSidebar';
 import Badge, { type BadgeVariant } from '@/components/legacy/Badge';
 import Button from '@/components/legacy/Button';
 import Spinner from '@/components/legacy/Spinner';
-import { getEventRegistrations, getManagedEvent, type EventRegistration } from '@/services/eventService';
+import { cancelEvent, getEventRegistrations, getManagedEvent, type EventRegistration } from '@/services/eventService';
 import { getEventApplications } from '@/services/vendorService';
 import type { Event } from '@/types/event';
 import type { VendorApplication } from '@/types/vendor';
@@ -161,6 +161,11 @@ export default function OrganizerEventHub() {
   const [eventError, setEventError] = useState('');
   const [registrationsError, setRegistrationsError] = useState('');
   const [applicationsError, setApplicationsError] = useState('');
+  const [showCancellation, setShowCancellation] = useState(false);
+  const [cancellationReason, setCancellationReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [cancellationError, setCancellationError] = useState('');
+  const [cancellationNotice, setCancellationNotice] = useState<{ message: string; notificationSent: boolean } | null>(null);
   const markEventCompleted = useCallback((eventId: string) => {
     setEvent(current => current?.id === eventId && current.status !== 'COMPLETED'
       ? { ...current, status: 'COMPLETED' }
@@ -178,6 +183,10 @@ export default function OrganizerEventHub() {
     setEventError('');
     setRegistrationsError('');
     setApplicationsError('');
+    setShowCancellation(false);
+    setCancellationReason('');
+    setCancellationError('');
+    setCancellationNotice(null);
 
     if (!id) {
       setEventError('A valid event is required.');
@@ -213,10 +222,33 @@ export default function OrganizerEventHub() {
     return () => { active = false; };
   }, [id, activeTab]);
 
+  const cancel = async () => {
+    const reason = cancellationReason.trim();
+    if (!reason) {
+      setCancellationError('Enter a reason before cancelling the event.');
+      return;
+    }
+
+    setCancelling(true);
+    setCancellationError('');
+    setCancellationNotice(null);
+    try {
+      const response = await cancelEvent(id, reason);
+      setEvent(current => current?.id === id ? { ...current, status: 'CANCELLED' } : current);
+      setCancellationNotice({ message: response.data.message, notificationSent: response.data.notificationSent });
+      setShowCancellation(false);
+      setCancellationReason('');
+    } catch (error) {
+      setCancellationError(responseMessage(error, 'Event could not be cancelled.'));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const booked = event ? Math.max(0, event.capacity - event.availableCapacity) : 0;
   const checkedIn = registrations?.filter(registration =>
     registration.status !== 'CANCELLED' && registration.ticket?.status === 'USED').length ?? 0;
-  const canEdit = event ? event.status === 'DRAFT' || event.status === 'PUBLISHED' : false;
+  const canEdit = event?.status === 'DRAFT';
   const pendingStandRequests = applications?.filter(application => application.status === 'PENDING_REVIEW').length ?? 0;
   const approvedStands = applications?.filter(application => application.status === 'APPROVED').length ?? 0;
   const daysUntilEvent = event
@@ -235,8 +267,9 @@ export default function OrganizerEventHub() {
         <section className="min-w-0 flex-1 p-4 sm:p-6">
           <DashboardHeader
             title={event?.title ?? 'Event hub'}
-            subtitle="Event information and the actions available to you."
-            breadcrumbs={[{ label: 'My events', to: '/organizer/events' }, { label: event?.title ?? 'Event' }]}
+            topBarPageTitle
+            organizerTitleSize="large"
+            showNavigation={false}
           />
 
           {eventLoading ? (
@@ -262,7 +295,7 @@ export default function OrganizerEventHub() {
                         My events <span aria-hidden="true">/</span> {event.title}
                       </p>
                       <div className="mt-3 flex flex-wrap items-center gap-3">
-                        <h1 className="text-2xl font-black tracking-tight sm:text-3xl">{event.title}</h1>
+                        <p className="text-2xl font-black tracking-tight sm:text-3xl">{event.title}</p>
                         <Badge variant={eventStatusVariant[event.status]}>{event.status.replace('_', ' ')}</Badge>
                       </div>
                       <p className="mt-2 text-sm text-white/90">
@@ -270,15 +303,15 @@ export default function OrganizerEventHub() {
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      {canEdit && (
+                      {(canEdit || event.status === 'PUBLISHED') && (
                         <Link to={`/organizer/events/${event.id}/edit`}>
                           <Button type="button" variant="secondary" size="sm">Edit event</Button>
                         </Link>
                       )}
                       {event.status === 'PUBLISHED' && (
-                        <Link to={`/events/${event.id}`}>
-                          <Button type="button" size="sm">View public page</Button>
-                        </Link>
+                        <Button type="button" variant="danger" size="sm" disabled={cancelling} onClick={() => { setShowCancellation(true); setCancellationError(''); }}>
+                          Cancel event
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -292,6 +325,37 @@ export default function OrganizerEventHub() {
                   <Link to={`/organizer/events/${event.id}?tab=final-report`} aria-current={activeTab === 'final-report' ? 'page' : undefined} className={`whitespace-nowrap px-4 py-3 text-sm ${activeTab === 'final-report' ? 'border-b-2 border-rose-600 font-bold text-rose-700' : 'font-medium text-neutral-600 hover:text-brand-700'}`}>View final report</Link>
                 </nav>
               </section>
+
+              {cancellationNotice && (
+                <p role="status" className={`mt-5 rounded-lg p-4 text-sm ${cancellationNotice.notificationSent ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+                  {cancellationNotice.message}
+                </p>
+              )}
+              {showCancellation && (
+                <form className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-4" onSubmit={submitEvent => { submitEvent.preventDefault(); void cancel(); }}>
+                  <label htmlFor="cancellation-reason" className="block text-sm font-semibold text-neutral-900">Reason for cancellation</label>
+                  <p id="cancellation-reason-help" className="mt-1 text-xs text-neutral-600">This reason will be included in the cancellation email to registered attendees and approved vendors.</p>
+                  <textarea
+                    id="cancellation-reason"
+                    aria-describedby="cancellation-reason-help"
+                    required
+                    maxLength={500}
+                    rows={3}
+                    value={cancellationReason}
+                    onChange={changeEvent => setCancellationReason(changeEvent.target.value)}
+                    placeholder="Explain why this event is being cancelled"
+                    className="mt-3 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                  />
+                  {cancellationError && <p role="alert" className="mt-2 text-sm text-rose-700">{cancellationError}</p>}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs text-neutral-500">{cancellationReason.length}/500</span>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="secondary" size="sm" disabled={cancelling} onClick={() => { setShowCancellation(false); setCancellationReason(''); setCancellationError(''); }}>Keep event</Button>
+                      <Button type="submit" variant="danger" size="sm" loading={cancelling} disabled={!cancellationReason.trim()}>Confirm cancellation</Button>
+                    </div>
+                  </div>
+                </form>
+              )}
 
               {activeTab === 'final-report' ? (
                 <OrganizerEventFinalReport id={event.id} onCompleted={markEventCompleted} />

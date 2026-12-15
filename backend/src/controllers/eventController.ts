@@ -347,38 +347,42 @@ export const createEvent = async (req: Request, res: Response, next: NextFunctio
     }
 
     const data = parsed.value;
-    const event = await prisma.event.create({
-      data: {
-        title: data.title,
-        description: data.description,
-        category: data.category,
-        venue: data.venue,
-        date: data.startTime,
-        startTime: data.startTime,
-        endTime: data.endTime,
-        registrationOpensAt: data.registrationOpensAt,
-        registrationClosesAt: data.registrationClosesAt,
-        eventType: data.eventType,
-        meetingDetails: data.meetingDetails,
-        directions: data.directions,
-        parkingInformation: data.parkingInformation,
-        bannerImageUrl: data.bannerImageUrl,
-        vendorStandsAvailable: data.vendorStandsAvailable,
-        capacity: data.capacity,
-        availableCapacity: data.capacity,
-        isFree: data.isFree,
-        price: data.price,
-        vendorStandRatePerSqm: data.vendorStandRatePerSqm,
-        status: EventStatus.DRAFT,
-        organizerId: req.user!.id,
-        ticketTypes: {
-          create: data.ticketTypes.map(ticket => ({
-            ...ticket,
-            availableQuantity: ticket.quantity,
-          })),
+    const event = await prisma.$transaction(async transaction => {
+      const created = await transaction.event.create({
+        data: {
+          title: data.title,
+          description: data.description,
+          category: data.category,
+          venue: data.venue,
+          date: data.startTime,
+          startTime: data.startTime,
+          endTime: data.endTime,
+          registrationOpensAt: data.registrationOpensAt,
+          registrationClosesAt: data.registrationClosesAt,
+          eventType: data.eventType,
+          meetingDetails: data.meetingDetails,
+          directions: data.directions,
+          parkingInformation: data.parkingInformation,
+          bannerImageUrl: data.bannerImageUrl,
+          vendorStandsAvailable: data.vendorStandsAvailable,
+          capacity: data.capacity,
+          availableCapacity: data.capacity,
+          isFree: data.isFree,
+          price: data.price,
+          vendorStandRatePerSqm: data.vendorStandRatePerSqm,
+          status: EventStatus.DRAFT,
+          organizerId: req.user!.id,
+          ticketTypes: {
+            create: data.ticketTypes.map(ticket => ({
+              ...ticket,
+              availableQuantity: ticket.quantity,
+            })),
+          },
         },
-      },
-      include: eventInclude,
+        include: eventInclude,
+      });
+      await transaction.eventCreationProgress.deleteMany({ where: { userId: req.user!.id } });
+      return created;
     });
 
     res.status(201).json({ success: true, data: serializeEvent(event), message: 'Event saved as a draft.' });
@@ -411,7 +415,7 @@ const updateEventRecord = async (
           ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
         },
         include: {
-          ticketTypes: { include: { _count: { select: { bookings: true } } } },
+          ticketTypes: { include: { _count: { select: { bookings: true, bookingItems: true } } } },
         },
       });
       if (!event) return { error: expectedUpdatedAt ? 'concurrent_change' : 'not_found' };
@@ -425,9 +429,11 @@ const updateEventRecord = async (
       const previousTicketTypes = new Map(
         event.ticketTypes.map(ticket => [ticket.name.toLocaleLowerCase(), ticket]),
       );
+      const hasBookingHistory = (ticket: typeof event.ticketTypes[number]): boolean =>
+        ticket._count.bookings > 0 || ticket._count.bookingItems > 0;
       const requestedNames = new Set(data.ticketTypes.map(ticket => ticket.name.toLocaleLowerCase()));
       const removedTypes = event.ticketTypes.filter(ticket => !requestedNames.has(ticket.name.toLocaleLowerCase()));
-      if (removedTypes.some(ticket => ticket._count.bookings > 0)) {
+      if (removedTypes.some(hasBookingHistory)) {
         return { error: 'ticket_type_has_history' };
       }
 
@@ -438,7 +444,7 @@ const updateEventRecord = async (
         const issuedQuantity = previous.quantity - previous.availableQuantity;
         if (ticket.quantity < issuedQuantity) return { error: 'capacity_too_low' };
         if (
-          previous._count.bookings > 0 &&
+          hasBookingHistory(previous) &&
           (
             previous.name !== ticket.name ||
             Number(previous.price) !== ticket.price ||
@@ -451,7 +457,12 @@ const updateEventRecord = async (
 
       for (const ticket of removedTypes) {
         const deleted = await transaction.eventTicketType.deleteMany({
-          where: { id: ticket.id, eventId, bookings: { none: {} } },
+          where: {
+            id: ticket.id,
+            eventId,
+            bookings: { none: {} },
+            bookingItems: { none: {} },
+          },
         });
         if (deleted.count !== 1) throw new EventUpdateConflictError();
       }
@@ -785,7 +796,16 @@ export const publishEvent = async (req: Request, res: Response, next: NextFuncti
         },
         data: { status: EventStatus.PUBLISHED },
       });
-      return updated.count === 1 ? 'published' as const : 'changed' as const;
+      if (updated.count !== 1) return 'changed' as const;
+      await transaction.notification.create({
+        data: {
+          recipientId: event.organizerId,
+          title: 'Event published',
+          message: `${event.title} has been published and is now available.`,
+          link: `/organizer/events/${eventId}`,
+        },
+      });
+      return 'published' as const;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     if (outcome !== 'published') {
@@ -1240,6 +1260,7 @@ export const getEventAttendance = async (req: Request, res: Response, next: Next
           issuedAt: true,
           checkedInAt: true,
           holder: { select: { firstname: true, lastname: true } },
+          bookingItem: { select: { ticketTypeName: true } },
           booking: {
             select: {
               reference: true,
@@ -1267,7 +1288,7 @@ export const getEventAttendance = async (req: Request, res: Response, next: Next
           id: ticket.id,
           referenceNumber: ticket.referenceNumber,
           type: ticket.type,
-          ticketType: ticket.booking.eventTicketType?.name ?? ticket.type,
+          ticketType: ticket.bookingItem?.ticketTypeName ?? ticket.booking.eventTicketType?.name ?? ticket.type,
           status: ticket.status,
           issuedAt: ticket.issuedAt,
           checkedInAt: ticket.checkedInAt,

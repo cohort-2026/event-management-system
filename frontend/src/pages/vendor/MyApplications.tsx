@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import PageWrapper from '@/components/layout/PageWrapper';
-import VendorSidebar, { VendorMenuButton } from '@/components/layout/VendorSidebar';
+import DashboardNavbar from '@/components/layout/DashboardNavbar';
+import VendorSidebar from '@/components/layout/VendorSidebar';
 import NotificationBell from '@/components/layout/NotificationBell';
 import VendorSearchField from '@/components/layout/VendorSearchField';
 import Modal from '@/components/legacy/Modal';
@@ -11,7 +12,7 @@ import { downloadInvoicePdf } from '@/services/vendorInvoicePdf';
 import VendorPayment from '@/pages/vendor/VendorPayment';
 import type { VendorApplication } from '@/types/vendor';
 
-type ApplicationTab = 'all' | 'pending' | 'approved' | 'rejected' | 'past';
+type ApplicationTab = 'all' | 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'past';
 
 const pageLoadTime = Date.now();
 
@@ -21,6 +22,7 @@ export default function MyApplications() {
   const [selectedTab, setSelectedTab] = useState<ApplicationTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
@@ -58,7 +60,7 @@ export default function MyApplications() {
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, []);
+  }, [loadAttempt]);
 
   const applicationGroups = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -81,6 +83,7 @@ export default function MyApplications() {
       pending: matchingApplications.filter(application => application.status === 'PENDING_REVIEW'),
       approved: matchingApplications.filter(application => application.status === 'APPROVED'),
       rejected: matchingApplications.filter(application => application.status === 'REJECTED'),
+      withdrawn: matchingApplications.filter(application => application.status === 'WITHDRAWN'),
       past: matchingApplications.filter(application => isEventInPast(application, pageLoadTime)),
     };
   }, [applications, searchQuery]);
@@ -100,16 +103,10 @@ export default function MyApplications() {
           <VendorSidebar />
 
           <div className="min-w-0 flex-1">
-            <header className="vendor-topbar sticky top-0 z-20 flex h-11 items-center justify-between border-b border-[#e7e7e7] bg-white px-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <VendorMenuButton />
-                <span className="vendor-applications-page-title truncate text-[12px] font-extrabold text-[#333]">My applications</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <VendorSearchField value={searchQuery} onChange={setSearchQuery} />
-                <NotificationBell appearance="header" />
-              </div>
-            </header>
+            <DashboardNavbar
+              title={<span className="vendor-applications-page-title truncate text-[12px] font-extrabold text-[#333]">My applications</span>}
+              actions={<><VendorSearchField value={searchQuery} onChange={setSearchQuery} /><NotificationBell appearance="header" /></>}
+            />
 
             <main className="px-4 pb-8 pt-5 sm:px-6 lg:px-8">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -117,24 +114,14 @@ export default function MyApplications() {
                   <h1 className="text-xl font-bold text-slate-900">My Applications</h1>
                   <p className="mt-1 text-sm text-slate-500">Manage and track your event applications.</p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Vendor</span>
               </div>
-              <div className="mb-5 flex justify-end">
-                <Link
-                  to="/vendor/events"
-                  className="vendor-applications-action vendor-button inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-                >
-                  + Find Events
-                </Link>
-              </div>
-
               <section className="mb-5" aria-labelledby="application-stats-heading">
                 <h2 id="application-stats-heading" className="mb-2 text-sm font-bold text-slate-800">Application statistics</h2>
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                   {([['Total', counts.all], ['Pending', counts.pending], ['Approved', counts.approved], ['Rejected', counts.rejected]] as const).map(([label, count]) => (
                     <div key={label} className="rounded-lg border border-slate-200 bg-white p-3">
                       <p className="text-xs text-slate-500">{label}</p>
-                      <p className="mt-1 text-xl font-bold text-slate-900">{loading ? '—' : count}</p>
+                      <p className="mt-1 text-xl font-bold text-slate-900">{loading || error ? '—' : count}</p>
                     </div>
                   ))}
                 </div>
@@ -147,6 +134,7 @@ export default function MyApplications() {
                   ['pending', 'Pending'],
                   ['approved', 'Approved'],
                   ['rejected', 'Rejected'],
+                  ['withdrawn', 'Withdrawn'],
                   ['past', 'Past'],
                 ] as const).map(([tab, label]) => (
                   <button
@@ -175,7 +163,14 @@ export default function MyApplications() {
                   Loading applications…
                 </div>
               ) : error ? (
-                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</p>
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                  <p>{error}</p>
+                  <button type="button" onClick={() => {
+                    setLoading(true);
+                    setError('');
+                    setLoadAttempt(attempt => attempt + 1);
+                  }} className="mt-2 rounded-lg border border-rose-200 bg-white px-3 py-2 font-semibold">Try again</button>
+                </div>
               ) : applications.length === 0 ? (
                 <EmptyApplications />
               ) : searchQuery.trim() && !Object.values(applicationGroups).some(group => group.length > 0) ? (
@@ -192,7 +187,8 @@ export default function MyApplications() {
                       : selectedTab === 'past'
                         ? 'Applications for completed events will appear here.'
                         : selectedTab === 'pending' ? 'Applications awaiting review will appear here.'
-                          : selectedTab === 'approved' ? 'Approved applications will appear here.' : 'Rejected applications will appear here.'}
+                          : selectedTab === 'approved' ? 'Approved applications will appear here.'
+                            : selectedTab === 'withdrawn' ? 'Withdrawn applications will appear here.' : 'Rejected applications will appear here.'}
                   </p>
                 </div>
               ) : (
@@ -294,7 +290,12 @@ export default function MyApplications() {
             </Modal>
             <VendorPayment
               invoiceId={paymentInvoiceId}
-              onClose={() => setPaymentInvoiceId(null)}
+              onClose={() => {
+                setPaymentInvoiceId(null);
+                void getAllMyApplications()
+                  .then(setApplications)
+                  .catch(() => setActionError('Payment status could not be refreshed. Reload your applications to see the latest invoice status.'));
+              }}
             />
           </div>
         </div>
@@ -315,7 +316,7 @@ function ApplicationsTable({
   return (
     <section className="overflow-x-auto rounded-lg border border-[#e5e5e5] bg-white" aria-label="Applications">
       <div className="min-w-[900px]">
-        <div className="grid grid-cols-[minmax(200px,2fr)_minmax(90px,0.7fr)_minmax(100px,0.8fr)_minmax(100px,0.8fr)_minmax(180px,1.3fr)_minmax(110px,0.8fr)] items-center gap-2 border-b border-[#ededed] bg-white px-3 py-2 text-[10px] font-bold text-[#777]">
+        <div className="grid grid-cols-[minmax(200px,2fr)_minmax(90px,0.7fr)_minmax(100px,0.8fr)_minmax(100px,0.8fr)_minmax(180px,1.3fr)_minmax(110px,0.8fr)] items-center gap-2 border-b border-[#ededed] bg-white px-3 py-2 text-xs font-bold text-[#777]">
           <span>Event</span>
           <span>Stand</span>
           <span>Quote (excl. tax)</span>
@@ -509,7 +510,7 @@ function ApplicationRow({
             <span className="block truncate text-[11px] font-bold leading-tight text-[#222]">
               {application.event?.title ?? 'Event'}
             </span>
-            <span className="mt-0.5 block truncate text-[10px] leading-tight text-[#888]">
+            <span className="mt-0.5 block truncate text-xs leading-tight text-[#888]">
               {[application.event?.date && formatShortDate(application.event.date), application.requestedStandSize]
                 .filter(Boolean)
                 .join(' · ')}
@@ -523,7 +524,7 @@ function ApplicationRow({
         <span className="truncate text-[12px] font-bold text-slate-700">
           {formatCurrency(application.quotedAmount)}
         </span>
-        <span className={`w-fit rounded-full px-1.5 py-0.5 text-[10px] font-bold ${getStatusClass(application, paid)}`}>
+        <span className={`w-fit rounded-full px-1.5 py-0.5 text-xs font-bold ${getStatusClass(application, paid)}`}>
           {getStatusLabel(application, paid)}
         </span>
 
@@ -533,7 +534,7 @@ function ApplicationRow({
               <span className="max-w-full truncate text-[11px] font-bold text-slate-700">
                 {application.invoice.invoiceNumber}
               </span>
-              <span className={`max-w-full truncate text-[10px] ${paid ? 'text-emerald-700' : 'text-[#d97706]'}`}>
+              <span className={`max-w-full truncate text-xs ${paid ? 'text-emerald-700' : 'text-[#d97706]'}`}>
                 {paid
                   ? 'Paid'
                   : application.invoice.status === 'VOID'
@@ -553,7 +554,7 @@ function ApplicationRow({
           {paid ? (
             <Link
               to={`/vendor/applications/${application.id}/staff`}
-              className="vendor-button whitespace-nowrap rounded border border-[#d8d8d8] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#444] hover:bg-slate-50"
+              className="vendor-button whitespace-nowrap rounded border border-[#d8d8d8] bg-white px-1.5 py-0.5 text-xs font-medium text-[#444] hover:bg-slate-50"
             >
               Staff passes
             </Link>
@@ -561,7 +562,7 @@ function ApplicationRow({
             <button
               type="button"
               onClick={() => downloadInvoicePdf(application)}
-              className="whitespace-nowrap rounded border border-[#d8d8d8] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#444] hover:bg-slate-50"
+              className="whitespace-nowrap rounded border border-[#d8d8d8] bg-white px-1.5 py-0.5 text-xs font-medium text-[#444] hover:bg-slate-50"
             >
               Download
             </button>
@@ -612,10 +613,10 @@ function RejectedApplication({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-x-1.5 gap-y-0.5">
           <h3 className="truncate text-[12px] font-bold text-slate-800">{application.event?.title ?? 'Event'}</h3>
-          {!compact && <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Rejected</span>}
+          {!compact && <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-xs font-bold text-rose-700">Rejected</span>}
         </div>
         {compact ? (
-          <p className="mt-0.5 truncate text-[10px] leading-tight text-rose-700">
+          <p className="mt-0.5 truncate text-xs leading-tight text-rose-700">
             {application.rejectionReason ?? [
               application.event?.date && formatShortDate(application.event.date),
               application.requestedStandSize,
@@ -635,7 +636,7 @@ function RejectedApplication({
         )}
       </div>
       {compact ? (
-        <span className="shrink-0 rounded-full border border-rose-200 px-1 py-0.5 text-[10px] font-bold leading-none text-rose-600">
+        <span className="shrink-0 rounded-full border border-rose-200 px-1 py-0.5 text-xs font-bold leading-none text-rose-600">
           Rejected
         </span>
       ) : application.event && (
@@ -656,7 +657,7 @@ function TimelineItem({ title, detail, completed }: { title: string; detail: str
       <span className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${completed ? 'bg-emerald-500' : 'bg-slate-300'}`} aria-hidden="true" />
       <div className="min-w-0">
         <p className="text-[11px] font-bold leading-tight text-slate-700">{title}</p>
-        <p className="mt-0.5 truncate text-[10px] leading-tight text-slate-400">{detail}</p>
+        <p className="mt-0.5 truncate text-xs leading-tight text-slate-400">{detail}</p>
       </div>
     </div>
   );
@@ -689,10 +690,7 @@ function EmptyApplications() {
       <p className="mx-auto mt-2 max-w-lg text-sm text-slate-500">
         Once you apply for an event stand, its review status and invoice details will appear here.
       </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link to="/vendor/events" className="vendor-applications-action vendor-button rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Find events</Link>
-        <Link to="/vendor/profile" className="vendor-applications-action vendor-button rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Business profile</Link>
-      </div>
+      <Link to="/vendor/profile" className="vendor-applications-action vendor-button mt-6 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Business profile</Link>
     </div>
   );
 }

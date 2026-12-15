@@ -203,8 +203,11 @@ CREATE TABLE "vendor_staff_members" (
   "name"           TEXT NOT NULL,
   "email"          TEXT NOT NULL,
   "entry_pass_id"  TEXT NOT NULL,
+  "checked_in_at"  TIMESTAMP(3),
   "application_id" UUID NOT NULL,
 
   CONSTRAINT "vendor_staff_members_pkey"               PRIMARY KEY ("id"),
   CONSTRAINT "vendor_staff_members_application_id_fkey" FOREIGN KEY ("application_id") REFERENCES "vendor_applications"("id")
 );
+
+CREATE INDEX "vendor_staff_members_entry_pass_id_idx" ON "vendor_staff_members"("entry_pass_id");

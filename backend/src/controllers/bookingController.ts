@@ -19,6 +19,16 @@ const MAX_BOOKING_AMOUNT = new Prisma.Decimal('99999999.99');
 const bookingInclude = {
   event: { select: { id: true, title: true, category: true, bannerImageUrl: true, startTime: true, endTime: true, venue: true } },
   eventTicketType: { select: { id: true, name: true, price: true } },
+  bookingItems: {
+    select: {
+      id: true,
+      ticketTypeId: true,
+      ticketTypeName: true,
+      quantity: true,
+      unitPrice: true,
+    },
+    orderBy: { createdAt: 'asc' as const },
+  },
   tickets: {
     select: {
       id: true,
@@ -26,6 +36,7 @@ const bookingInclude = {
       type: true,
       status: true,
       issuedAt: true,
+      bookingItem: { select: { ticketTypeName: true } },
     },
   },
   payment: { select: { amount: true, currency: true, status: true, provider: true, providerReference: true, createdAt: true } },
@@ -42,28 +53,109 @@ const ticketTypeEnum = (name: string): TicketTypes => {
   return normalized === 'VIP' || normalized === 'STAFF' ? normalized : 'GENERAL';
 };
 
-const serializeBooking = (booking: Prisma.BookingGetPayload<{ include: typeof bookingInclude }>) => ({
-  ...booking,
-  totalAmount: Number(booking.totalAmount),
-  eventTicketType: booking.eventTicketType
-    ? { ...booking.eventTicketType, price: Number(booking.eventTicketType.price) }
-    : null,
-  ticket: booking.tickets[0] ?? null,
-});
+const serializeBooking = (booking: Prisma.BookingGetPayload<{ include: typeof bookingInclude }>) => {
+  const tickets = booking.tickets.map(({ bookingItem, ...ticket }) => ({
+    ...ticket,
+    ticketTypeName: bookingItem?.ticketTypeName ?? booking.eventTicketType?.name ?? null,
+  }));
+  const { bookingItems, ...bookingData } = booking;
+  return {
+    ...bookingData,
+    totalAmount: Number(booking.totalAmount),
+    eventTicketType: booking.eventTicketType
+      ? { ...booking.eventTicketType, price: Number(booking.eventTicketType.price) }
+      : null,
+    items: bookingItems.length > 0
+      ? bookingItems.map(item => ({
+        ticketTypeId: item.ticketTypeId,
+        ticketTypeName: item.ticketTypeName,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice),
+      }))
+      : booking.eventTicketType
+        ? [{
+          ticketTypeId: booking.eventTicketType.id,
+          ticketTypeName: booking.eventTicketType.name,
+          quantity: booking.quantity,
+          unitPrice: Number(booking.eventTicketType.price),
+        }]
+        : [],
+    tickets,
+    ticket: tickets[0] ?? null,
+  };
+};
 
 const bookingReference = (): string => `BKG-${randomUUID().replace(/-/g, '').toUpperCase()}`;
 
 export const createBooking = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const eventId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim() : '';
-    const explicitTicketTypeId = typeof req.body?.ticketTypeId === 'string'
-      ? req.body.ticketTypeId.trim()
-      : '';
-    const legacyTicketChoice = typeof req.body?.ticketType === 'string'
-      ? req.body.ticketType.trim()
-      : '';
-    const ticketChoice = explicitTicketTypeId || legacyTicketChoice;
-    const quantity = req.body?.quantity === undefined ? 1 : req.body.quantity;
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      res.status(400).json({ success: false, message: 'A booking request object is required' });
+      return;
+    }
+    const body = req.body as Record<string, unknown>;
+    const unsupportedField = Object.keys(body).find(field =>
+      !['eventId', 'items', 'ticketTypeId', 'ticketType', 'quantity'].includes(field),
+    );
+    if (unsupportedField) {
+      res.status(400).json({
+        success: false,
+        message: 'The booking request contains unsupported fields',
+        errors: [{ field: unsupportedField, message: 'This field cannot be submitted' }],
+      });
+      return;
+    }
+    const eventId = typeof body.eventId === 'string' ? body.eventId.trim() : '';
+    const hasItems = body.items !== undefined;
+    const hasLegacySelection = body.ticketTypeId !== undefined || body.ticketType !== undefined || body.quantity !== undefined;
+    const eventItems: Array<{ ticketTypeId?: string; ticketChoice?: string; quantity: number }> = [];
+    if (hasItems && hasLegacySelection) {
+      res.status(400).json({ success: false, message: 'Use either items or a single ticket selection, not both' });
+      return;
+    }
+    if (hasItems) {
+      if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > MAX_TICKETS_PER_BOOKING) {
+        res.status(400).json({
+          success: false,
+          message: `Choose between 1 and ${MAX_TICKETS_PER_BOOKING} ticket types`,
+          errors: [{ field: 'items', message: 'Must contain at least one valid ticket type' }],
+        });
+        return;
+      }
+      for (const rawItem of body.items) {
+        if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
+          res.status(400).json({ success: false, message: 'Each item must include a ticket type and quantity' });
+          return;
+        }
+        const item = rawItem as Record<string, unknown>;
+        if (Object.keys(item).some(key => key !== 'ticketTypeId' && key !== 'quantity') ||
+          typeof item.ticketTypeId !== 'string' ||
+          !isUuid(item.ticketTypeId.trim()) ||
+          !Number.isSafeInteger(item.quantity) ||
+          (item.quantity as number) <= 0) {
+          res.status(400).json({
+            success: false,
+            message: 'Each item must include a valid ticket type ID and positive integer quantity',
+          });
+          return;
+        }
+        eventItems.push({ ticketTypeId: item.ticketTypeId.trim(), quantity: item.quantity as number });
+      }
+      if (new Set(eventItems.map(item => item.ticketTypeId)).size !== eventItems.length) {
+        res.status(400).json({ success: false, message: 'Each ticket type can only appear once in the order' });
+        return;
+      }
+    } else {
+      const explicitTicketTypeId = typeof body.ticketTypeId === 'string' ? body.ticketTypeId.trim() : '';
+      const legacyTicketChoice = typeof body.ticketType === 'string' ? body.ticketType.trim() : '';
+      const ticketChoice = explicitTicketTypeId || legacyTicketChoice;
+      const quantity = body.quantity === undefined ? 1 : body.quantity;
+      if (ticketChoice) eventItems.push({
+        ...(explicitTicketTypeId ? { ticketTypeId: explicitTicketTypeId } : { ticketChoice }),
+        quantity: quantity as number,
+      });
+    }
+
     if (!isUuid(eventId)) {
       res.status(400).json({
         success: false,
@@ -72,29 +164,23 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
       });
       return;
     }
-    if (explicitTicketTypeId && !isUuid(explicitTicketTypeId)) {
-      res.status(400).json({
-        success: false,
-        message: 'A valid ticket type ID is required',
-        errors: [{ field: 'ticketTypeId', message: 'Must be a valid UUID' }],
-      });
-      return;
-    }
-    if (!ticketChoice) {
+    if (eventItems.length === 0 || eventItems.some(item => item.ticketTypeId && !isUuid(item.ticketTypeId))) {
       res.status(400).json({
         success: false,
         message: 'A ticket type is required',
-        errors: [{ field: 'ticketTypeId', message: 'Required' }],
+        errors: [{ field: 'items', message: 'Include a valid ticket type' }],
       });
       return;
     }
-    if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > MAX_TICKETS_PER_BOOKING) {
+    const totalQuantity = eventItems.reduce((sum, item) => sum + item.quantity, 0);
+    if (eventItems.some(item => !Number.isSafeInteger(item.quantity) || item.quantity <= 0) ||
+      totalQuantity > MAX_TICKETS_PER_BOOKING) {
       res.status(400).json({
         success: false,
         message: 'Invalid ticket quantity',
         errors: [{
-          field: 'quantity',
-          message: `Must be a positive integer no greater than ${MAX_TICKETS_PER_BOOKING}`,
+          field: 'items',
+          message: `Quantities must total no more than ${MAX_TICKETS_PER_BOOKING} tickets`,
         }],
       });
       return;
@@ -116,24 +202,36 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
       });
       if (!event) throw new EventUnavailableError();
 
-      const ticketType = await transaction.eventTicketType.findFirst({
-        where: explicitTicketTypeId
-          ? { id: explicitTicketTypeId, eventId }
+      const ticketTypes = await Promise.all(eventItems.map(item => transaction.eventTicketType.findFirst({
+        where: item.ticketTypeId
+          ? { id: item.ticketTypeId, eventId }
           : {
             eventId,
             OR: [
-              { id: ticketChoice },
-              { name: { equals: ticketChoice, mode: 'insensitive' } },
+              { id: item.ticketChoice },
+              { name: { equals: item.ticketChoice, mode: 'insensitive' } },
             ],
           },
         select: { id: true, name: true, price: true, availableQuantity: true },
+      })));
+      if (ticketTypes.some(ticket => !ticket || Number(ticket.price) < 0)) throw new TicketTypeUnavailableError();
+      const ticketItems = eventItems.map((item, index) => {
+        const ticketType = ticketTypes[index]!;
+        return {
+          ticketType,
+          quantity: item.quantity,
+          lineTotal: new Prisma.Decimal(ticketType.price).mul(item.quantity),
+        };
       });
-      if (!ticketType || Number(ticketType.price) < 0) throw new TicketTypeUnavailableError();
-      if (event.availableCapacity < quantity || ticketType.availableQuantity < quantity) {
+      if (event.availableCapacity < totalQuantity ||
+        ticketItems.some(item => item.ticketType.availableQuantity < item.quantity)) {
         throw new CapacityUnavailableError();
       }
 
-      const totalAmount = new Prisma.Decimal(ticketType.price).mul(quantity);
+      const totalAmount = ticketItems.reduce(
+        (sum, item) => sum.add(item.lineTotal),
+        new Prisma.Decimal(0),
+      );
       if (totalAmount.greaterThan(MAX_BOOKING_AMOUNT)) {
         throw new BookingAmountLimitError();
       }
@@ -143,36 +241,46 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
           where: {
             id: eventId,
             status: EventStatus.PUBLISHED,
-            availableCapacity: { gte: quantity },
+            availableCapacity: { gte: totalQuantity },
           },
-          data: { availableCapacity: { decrement: quantity } },
+          data: { availableCapacity: { decrement: totalQuantity } },
         });
         if (eventCapacity.count !== 1) throw new CapacityUnavailableError();
 
-        const ticketCapacity = await transaction.eventTicketType.updateMany({
-          where: {
-            id: ticketType.id,
-            eventId,
-            price: ticketType.price,
-            availableQuantity: { gte: quantity },
-          },
-          data: { availableQuantity: { decrement: quantity } },
-        });
-        if (ticketCapacity.count !== 1) throw new CapacityUnavailableError();
+        for (const item of ticketItems) {
+          const ticketCapacity = await transaction.eventTicketType.updateMany({
+            where: {
+              id: item.ticketType.id,
+              eventId,
+              price: item.ticketType.price,
+              availableQuantity: { gte: item.quantity },
+            },
+            data: { availableQuantity: { decrement: item.quantity } },
+          });
+          if (ticketCapacity.count !== 1) throw new CapacityUnavailableError();
+        }
       }
 
       const createdBooking = await transaction.booking.create({
         data: {
           reference: bookingReference(),
           ticketAccessToken: randomUUID(),
-          quantity,
+          quantity: totalQuantity,
           totalAmount,
           eventId,
-          eventTicketTypeId: ticketType.id,
+          eventTicketTypeId: ticketItems.length === 1 ? ticketItems[0].ticketType.id : null,
           attendeeId: req.user!.id,
-          ticketType: ticketTypeEnum(ticketType.name),
+          ticketType: ticketTypeEnum(ticketItems[0].ticketType.name),
           status: isFree ? BookingStatus.CONFIRMED : BookingStatus.PENDING,
           paymentStatus: isFree ? PaymentStatus.NOT_REQUIRED : PaymentStatus.PENDING,
+          bookingItems: {
+            create: ticketItems.map(item => ({
+              ticketTypeId: item.ticketType.id,
+              ticketTypeName: item.ticketType.name,
+              quantity: item.quantity,
+              unitPrice: item.ticketType.price,
+            })),
+          },
           ...(!isFree
             ? {
               payment: {
@@ -185,14 +293,16 @@ export const createBooking = async (req: Request, res: Response, next: NextFunct
             }
             : {}),
         },
+        include: { bookingItems: true },
       });
       if (isFree) {
         await issueTicketsForBooking(transaction, {
           id: createdBooking.id,
           eventId,
           holderId: req.user!.id,
-          quantity,
+          quantity: totalQuantity,
           type: TypeOfTickets.FREE,
+          items: createdBooking.bookingItems.map(item => ({ id: item.id, quantity: item.quantity })),
         });
         await notifyAttendeeBookingConfirmed(
           transaction,
@@ -309,6 +419,7 @@ export const cancelBooking = async (req: Request, res: Response, next: NextFunct
           eventId: true,
           eventTicketTypeId: true,
           quantity: true,
+          bookingItems: { select: { ticketTypeId: true, quantity: true } },
           status: true,
           paymentStatus: true,
           cancelledAt: true,
@@ -353,16 +464,22 @@ export const cancelBooking = async (req: Request, res: Response, next: NextFunct
         where: { bookingId: id, status: TicketStatus.ACTIVE },
         data: { status: TicketStatus.CANCELLED },
       });
-      const releasedQuantity = booking.status === BookingStatus.CONFIRMED ? booking.quantity : 0;
+      const inventoryRelease = booking.status !== BookingStatus.CONFIRMED
+        ? []
+        : booking.bookingItems.length > 0
+          ? booking.bookingItems.map(item => ({ ticketTypeId: item.ticketTypeId, quantity: item.quantity }))
+          : [{ ticketTypeId: booking.eventTicketTypeId, quantity: booking.quantity }];
+      const releasedQuantity = inventoryRelease.reduce((sum, item) => sum + item.quantity, 0);
       if (releasedQuantity > 0) {
         await transaction.event.updateMany({
           where: { id: booking.eventId },
           data: { availableCapacity: { increment: releasedQuantity } },
         });
-        if (booking.eventTicketTypeId) {
+        for (const item of inventoryRelease) {
+          if (!item.ticketTypeId) continue;
           await transaction.eventTicketType.updateMany({
-            where: { id: booking.eventTicketTypeId },
-            data: { availableQuantity: { increment: releasedQuantity } },
+            where: { id: item.ticketTypeId },
+            data: { availableQuantity: { increment: item.quantity } },
           });
         }
       }
@@ -397,16 +514,20 @@ export const cancelBooking = async (req: Request, res: Response, next: NextFunct
       return {
         kind: 'cancelled' as const,
         booking: await transaction.booking.findUniqueOrThrow({ where: { id }, include: bookingInclude }),
-        inventoryRelease: {
+        inventoryRelease: inventoryRelease.map(item => ({
           eventId: booking.eventId,
-          ticketTypeId: booking.eventTicketTypeId,
-          quantity: releasedQuantity,
-        },
+          ticketTypeId: item.ticketTypeId,
+          quantity: item.quantity,
+        })),
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-    if (typeof result !== 'string' && result.kind === 'cancelled' && result.inventoryRelease.quantity > 0 && result.inventoryRelease.ticketTypeId) {
-      await offerNextWaitlist(result.inventoryRelease.eventId, result.inventoryRelease.ticketTypeId, result.inventoryRelease.quantity);
+    if (typeof result !== 'string' && result.kind === 'cancelled') {
+      for (const release of result.inventoryRelease) {
+        if (release.ticketTypeId && release.quantity > 0) {
+          await offerNextWaitlist(release.eventId, release.ticketTypeId, release.quantity);
+        }
+      }
     }
 
     if (result === 'not_found') {

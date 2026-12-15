@@ -24,9 +24,9 @@ The revised plan in [`event-management-planning-v2 (1).md`](./event-management-p
 | Accounts, authentication, and session | All users | **Implemented, with scope limits** | Registration, email verification/resend, login/logout, session restore, password reset, hashed credentials/OTP, and httpOnly-cookie authentication are wired. Self-registration is limited to attendee/vendor; organizer and administrative account provisioning still needs an agreed flow. |
 | Role-based access | All roles | **Partial** | Frontend route guards and backend authentication/role middleware exist. Most protected endpoints are placeholders. Resource-ownership checks are described in authorization docs but are not wired to the route handlers. |
 | Browse, search, and view events | Public / attendees | **Partial** | Public listing and detail API endpoints return persisted published events; category/date/location filters are not available. |
-| Create, edit, submit, approve, and cancel events | Organizers / admins | **Implemented core lifecycle** | Organizer create/edit/list, draft submission, admin approval/rejection, critical published-event re-approval, cancellation, and audience notifications are wired to the API. Event deletion and organizer registration/vendor-list endpoints remain placeholders; check-in and related vendor workflows are not implemented. |
+| Create, edit, submit, approve, and cancel events | Organizers / admins | **Implemented core lifecycle** | Organizer create/edit/list, draft submission, admin approval/rejection, critical published-event re-approval, cancellation, and audience notifications are wired to the API. Event deletion and organizer registration/vendor-list endpoints remain placeholders; related vendor workflows are not implemented. |
 | Attendee booking and cancellation | Attendees | **Not implemented** | Booking schema and frontend service/types exist, but booking endpoints return `501`; there is no working booking flow, capacity enforcement, or cancellation workflow. |
-| Tickets and check-in | Attendees / organizers | **Not implemented** | Ticket data model and API client exist. Ticket endpoints return `501`, and the organizer check-in page is a placeholder. |
+| Tickets and check-in | Attendees / organizers | **Implemented for attendee tickets** | Authenticated organizers can scan QR codes or check in tickets from guest search. Check-in is atomic, records the original timestamp and organizer, and returns distinct success, duplicate, and invalid statuses. The mobile scanner uses full-screen feedback and remains active for the next scan. Vendor staff-pass check-in remains out of scope. |
 | Vendor stand applications | Vendors / organizers | **Partial / prototype** | Schema, API clients, routes, and sample dashboard UI exist. Application endpoints return `501`; application screens and staff management are placeholders. |
 | Payments, invoices, and refunds | Attendees / vendors | **Planned** | Data-model fields anticipate payments, but no gateway integration, checkout, invoices, payment reconciliation, or refund workflow is implemented. |
 | User administration and account recovery | Admin / platform admin | **Partial / prototype** | User API clients exist, but all user endpoints return `501`. The user-management screen uses sample data; platform account recovery is not connected. |
@@ -142,6 +142,7 @@ These are proposed issue records, not issues already opened in GitHub. “Owner�
 
 #### EMS-09 — Implement manual ticket check-in
 
+- **Status:** Attendee-ticket QR and search check-in are implemented; vendor staff passes remain out of scope.
 - **Priority:** P1 — Phase 2
 - **Suggested owner:** Full-stack developer
 - **Dependencies:** EMS-04; EMS-08 for vendor staff passes
