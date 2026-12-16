@@ -97,10 +97,6 @@ function EventCalendar({ events }: { events: Event[] }) {
           if (dayEvents.length === 1) {
             const event = dayEvents[0].event;
             return (
-              <Link key={day} to={`/organizer/events/${event.id}`} aria-label={`${label}. View ${event.title}`} className="min-h-11 min-w-0 border-b border-r border-neutral-300 bg-green-50 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-16 sm:p-1">
-                <span className="block text-xs font-semibold text-neutral-900">{day}</span>
-                <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">1 event</span>
-                <img src={calendarEventImage} alt="" className="mt-1 h-4 max-w-full object-contain sm:h-6" />
               <Link key={day} to={`/organizer/events/${event.id}`} aria-label={`${label}. View ${event.title}`} className="min-h-14 min-w-0 border-b border-r border-neutral-300 bg-green-50 p-1 text-left hover:bg-green-200 focus-visible:relative focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:min-h-16 sm:p-1.5">
                 <span className="block text-xs font-semibold text-neutral-900">{day}</span>
                 <span aria-hidden="true" className="mt-1 inline-block max-w-full rounded bg-green-100 px-1 py-0.5 text-[10px] font-semibold leading-tight text-green-900">1 event</span>
