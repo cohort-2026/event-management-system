@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
 import { register } from '@/services/authService';
 import Input from '@/components/legacy/Input';
 import Button from '@/components/legacy/Button';
@@ -19,9 +18,15 @@ interface FieldErrors {
 
 const ROLES: { value: RegistrationRole; label: string; desc: string }[] = [
   { value: 'ATTENDEE',  label: 'Attendee',  desc: 'Book events and get QR tickets. Ready after you verify your email.' },
-  { value: 'ORGANIZER', label: 'Organiser', desc: 'Host events. An admin approves your organisation profile first.' },
+  { value: 'ORGANIZER', label: 'Organizer', desc: 'Host events. An admin approves your organisation profile first.' },
   { value: 'VENDOR',    label: 'Vendor',    desc: 'Apply for stands. Submit your business profile for approval.' },
 ];
+
+const ROLE_IMAGES: Record<RegistrationRole, string> = {
+  ATTENDEE: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1400&q=85',
+  ORGANIZER: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1400&q=85',
+  VENDOR: 'https://media.timeout.com/images/106287344/image.jpg',
+};
 
 export default function Register() {
   const navigate = useNavigate();
@@ -36,6 +41,7 @@ export default function Register() {
   const [errors, setErrors]           = useState<FieldErrors>({});
   const [serverError, setServerError] = useState('');
   const [loading, setLoading]         = useState(false);
+  const selectedRole = ROLES.find(role => role.value === form.role);
 
   const set = (field: keyof typeof form) =>
     (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -110,69 +116,102 @@ export default function Register() {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="min-h-screen bg-white lg:grid lg:h-screen lg:min-h-0 lg:grid-cols-[0.9fr_1.1fr] lg:overflow-hidden">
-      <aside className="relative isolate flex flex-col overflow-hidden border-b border-rose-200 bg-gradient-to-br from-rose-200 via-rose-100 to-orange-200 p-5 sm:p-8 lg:min-h-0 lg:border-b-0 lg:border-r lg:px-10 lg:py-8">
-        <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-28 -z-10 size-72 rounded-full bg-rose-300/60 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-0 -z-10 size-80 rounded-full bg-orange-300/60 blur-3xl" />
-        <Link to="/" className="flex items-center gap-2 !text-neutral-950" aria-label="EventMS home">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white"><CalendarDays aria-hidden="true" className="size-4" /></span>
-          <span className="text-sm font-extrabold tracking-tight">EventMS</span>
+    <form onSubmit={handleSubmit} noValidate className="flex min-h-screen items-center justify-center bg-neutral-50 p-5">
+      <div className="grid w-full max-w-[1000px] gap-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_12px_40px_rgba(12,10,9,0.12)] max-lg:mx-auto lg:h-[calc(100vh-2.5rem)] lg:grid-cols-[minmax(280px,0.72fr)_minmax(360px,1.28fr)]">
+      <aside className="relative isolate flex flex-col overflow-hidden rounded-2xl bg-black p-5 text-white sm:p-8 lg:min-h-0 lg:px-10 lg:py-8">
+        <Link to="/" className="flex items-center gap-3 !text-white" aria-label="EventMS home">
+          <img src="/iii.png" alt="" className="size-12 rounded-xl border border-white/20 bg-white object-contain shadow-md" />
+          <span className="text-base font-extrabold tracking-tight">EventMS</span>
         </Link>
-        <h1 className="mb-4 mt-6 text-xl font-extrabold tracking-tight text-neutral-950 lg:mt-8">Choose how you&apos;ll use EventMS.</h1>
-
-        <fieldset className="flex flex-col gap-2.5">
-          <legend className="sr-only">Account type</legend>
-          {ROLES.map(role => (
-            <label key={role.value} className={`relative cursor-pointer rounded-xl border p-3.5 shadow-sm transition-all sm:p-4 ${form.role === role.value ? 'border-rose-400 bg-white ring-2 ring-rose-200 shadow-md shadow-rose-900/10' : 'border-white/80 bg-white/80 hover:border-rose-200 hover:bg-white hover:shadow-md'}`}>
-              <input type="radio" name="role" value={role.value} checked={form.role === role.value} required={role.value === ROLES[0].value} onChange={() => {
-                setForm(current => ({ ...current, role: role.value }));
-                setErrors(current => ({ ...current, role: undefined }));
-                setServerError('');
-              }} className="peer sr-only" />
-              <span className="block pr-6 text-sm font-bold text-neutral-950">{role.label}</span>
-              <span className="mt-1 block max-w-xl text-xs leading-relaxed text-neutral-600">{role.desc}</span>
-              <span aria-hidden="true" className={`absolute right-3 top-3 flex size-4 items-center justify-center rounded-full border ${form.role === role.value ? 'border-rose-600 bg-rose-600 text-white' : 'border-neutral-300 bg-white'} peer-focus-visible:ring-2 peer-focus-visible:ring-rose-500 peer-focus-visible:ring-offset-2`}>{form.role === role.value ? '✓' : ''}</span>
-            </label>
-          ))}
-          {errors.role && <p id="registration-role-error" role="alert" className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 shadow-sm">{errors.role}</p>}
-        </fieldset>
-
-        <p className="mt-5 text-xs leading-relaxed text-neutral-600 lg:mt-auto lg:pt-8">Your role determines which event tools are available after your email is verified.</p>
+        {selectedRole ? (
+          <div className="mt-10 max-w-md lg:mt-auto lg:mb-auto">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-neutral-400">Selected role</p>
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">{selectedRole.label}</h1>
+            <p className="mt-5 max-w-sm text-sm leading-7 text-neutral-300 sm:text-base">{selectedRole.desc}</p>
+            <div className="mt-5 overflow-hidden rounded-xl border border-white/15 bg-neutral-900 shadow-lg">
+              <img
+                src={ROLE_IMAGES[selectedRole.value]}
+                alt={`${selectedRole.label} event experience`}
+                className="h-[180px] w-full object-cover sm:h-[210px]"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="mt-10 max-w-md lg:mt-auto lg:mb-auto">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.24em] text-neutral-400">Choose your role</p>
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">How will you use EventMS?</h1>
+            <p className="mt-5 max-w-sm text-sm leading-7 text-neutral-300 sm:text-base">Select attendee, organizer or vendor on the registration card to see what this account can do.</p>
+          </div>
+        )}
+        <p className="mt-8 text-xs leading-relaxed text-neutral-500 lg:mt-auto lg:pt-8">Your role determines which event tools are available after your email is verified.</p>
       </aside>
 
-      <section className="flex items-center justify-center bg-white px-5 py-8 sm:px-8 lg:min-h-0 lg:px-10 lg:py-4">
-        <div className="w-full max-w-[500px]">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-extrabold tracking-tight text-neutral-950">Create your account</h2>
-              <p className="mt-1 text-sm text-neutral-600">Choose how you&apos;ll use EventMS.</p>
-            </div>
-            <p className="hidden shrink-0 text-xs text-neutral-600 sm:block">Already registered? <Link to="/login" className="font-semibold !text-rose-600 hover:underline">Sign in</Link></p>
+      <section className="flex items-center justify-center px-5 py-8 sm:px-8 lg:min-h-0 lg:px-10 lg:py-4">
+        <div className="w-full max-w-[340px] rounded-2xl bg-white px-4 py-3 sm:px-5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto lg:p-4">
+          <div className="flex items-center justify-center gap-2.5 text-center">
+            <img
+              src="/iii.png"
+              alt="EventMS"
+              className="size-9 rounded-xl border border-neutral-200 object-contain shadow-sm"
+            />
+            <span className="text-lg font-extrabold tracking-tight text-neutral-950">EventMS</span>
           </div>
+          <h2 className="mt-2 text-center text-lg font-extrabold tracking-tight text-neutral-950">Create your account</h2>
+          <p className="mt-0.5 text-center text-[11px] text-neutral-600">Choose how you&apos;ll use EventMS.</p>
+          <p className="mt-1.5 text-center text-[11px] text-neutral-600">Already registered? <Link to="/login" className="font-semibold !text-rose-600 hover:underline">Sign in</Link></p>
 
           {serverError && <div role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">{serverError}</div>}
 
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Input label="First name" autoComplete="given-name" maxLength={80} required value={form.firstname} onChange={set('firstname')} error={errors.firstname} placeholder="e.g. Solomon" />
-              <Input label="Last name" autoComplete="family-name" maxLength={80} required value={form.lastname} onChange={set('lastname')} error={errors.lastname} placeholder="e.g. Khoza" />
+          <div className="mt-1.5 space-y-1">
+            <fieldset>
+              <legend className="mb-2 text-xs font-medium text-neutral-900">I am registering as</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {ROLES.map(role => (
+                  <button
+                    key={role.value}
+                    type="button"
+                    aria-pressed={form.role === role.value}
+                    onClick={() => {
+                      setForm(current => ({ ...current, role: role.value }));
+                      setErrors(current => ({ ...current, role: undefined }));
+                      setServerError('');
+                    }}
+                    className={`h-9 rounded-lg border px-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 focus-visible:ring-offset-2 ${
+                      form.role === role.value
+                        ? 'border-neutral-950 bg-neutral-950 text-white shadow-sm ring-2 ring-neutral-300'
+                        : 'border-neutral-950 bg-neutral-950 text-white hover:bg-neutral-800'
+                    }`}
+                  >
+                    {role.label}
+                  </button>
+                ))}
+              </div>
+              {errors.role && <p id="registration-role-error" role="alert" className="mt-2 text-xs font-bold text-rose-700">{errors.role}</p>}
+            </fieldset>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Input label="First name" className="h-10 py-2" autoComplete="given-name" maxLength={80} required value={form.firstname} onChange={set('firstname')} error={errors.firstname} placeholder="e.g. Solomon" />
+              <Input label="Last name" className="h-10 py-2" autoComplete="family-name" maxLength={80} required value={form.lastname} onChange={set('lastname')} error={errors.lastname} placeholder="e.g. Khoza" />
             </div>
-            <Input label="Email" type="email" autoComplete="email" maxLength={254} required value={form.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
-            <Input label="Password" type="password" autoComplete="new-password" showPasswordToggle required maxLength={128} value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="Create a password" />
+            <Input label="Email" className="h-10 py-2" type="email" autoComplete="email" maxLength={254} required value={form.email} onChange={set('email')} error={errors.email} placeholder="you@example.com" />
+            <Input label="Password" className="h-10 py-2" type="password" autoComplete="new-password" showPasswordToggle required maxLength={128} value={form.password} onChange={handlePasswordChange} error={errors.password} placeholder="Create a password" />
             <div className="-mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]" aria-live="polite">
               {PASSWORD_RULES.map(rule => {
                 const passed = rule.test(form.password);
                 return <span key={rule.label} className={passed ? 'font-medium text-emerald-700' : 'text-neutral-500'}>{passed ? '✓' : '○'} {rule.label}</span>;
               })}
             </div>
-            <Input label="Confirm password" type="password" autoComplete="new-password" showPasswordToggle required value={form.confirmPassword} onChange={handleConfirmPasswordChange} error={errors.confirmPassword} helperText={form.confirmPassword && form.password === form.confirmPassword ? 'Passwords match' : undefined} />
+            <Input label="Confirm password" className="h-10 py-2" type="password" autoComplete="new-password" showPasswordToggle required value={form.confirmPassword} onChange={handleConfirmPasswordChange} error={errors.confirmPassword} helperText={form.confirmPassword && form.password === form.confirmPassword ? 'Passwords match' : undefined} />
           </div>
 
-          <p className="mt-2 text-xs text-neutral-500">A verification code will be sent to your email.</p>
-          <Button type="submit" variant="brand" loading={loading} className="mt-3 h-10 w-full !bg-neutral-950 !text-white shadow-none hover:!bg-neutral-800" size="lg">Create account</Button>
-          <p className="mt-3 text-center text-sm text-neutral-600 sm:hidden">Already registered? <Link to="/login" className="font-semibold !text-rose-600 hover:underline">Sign in</Link></p>
+          <div className="sticky bottom-0 mt-1 bg-white pt-1">
+            <p className="mb-0.5 text-[10px] text-neutral-500">A verification code will be sent to your email.</p>
+            <Button type="submit" variant="brand" loading={loading} className="h-9 w-full !border-0 !bg-gradient-to-r !from-rose-600 !to-orange-500 !text-white shadow-sm hover:!from-rose-700 hover:!to-orange-600" size="lg">
+              {selectedRole ? `Create ${selectedRole.label} account` : 'Create account'}
+            </Button>
+          </div>
         </div>
       </section>
+      </div>
     </form>
   );
 }

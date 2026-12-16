@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/primitives/button";
 import { Input } from "@/components/ui/primitives/input";
 import { Label } from "@/components/ui/label";
-import { CalendarDays, Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import axios from "axios";
 import { isValidEmailAddress } from "@/utils/formValidation";
 import { getReturnPath } from "@/lib/returnPath";
@@ -108,12 +108,12 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-white lg:grid lg:grid-cols-2">
-      <aside className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-rose-600 via-red-500 to-orange-500 p-10 text-white lg:flex lg:flex-col lg:justify-between">
-        <div aria-hidden="true" className="absolute inset-0 opacity-80 [background-image:radial-gradient(circle_at_82%_16%,rgba(255,255,255,.32)_0_10%,transparent_10.2%),radial-gradient(circle_at_14%_82%,rgba(255,183,117,.9)_0_19%,transparent_19.2%),radial-gradient(ellipse_at_58%_116%,rgba(150,47,24,.75)_0_28%,transparent_28.2%)]" />
-        <Link to="/" className="relative flex items-center gap-2.5 !text-white" aria-label="EventMS home">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-white/20"><CalendarDays aria-hidden="true" className="size-4" /></span>
-          <span className="text-sm font-extrabold tracking-tight">EventMS</span>
+    <main className="min-h-screen bg-neutral-50 px-0 lg:grid lg:grid-cols-2 lg:p-5">
+      <aside className="relative hidden min-h-[calc(100vh-2.5rem)] overflow-hidden rounded-l-2xl bg-gradient-to-br from-rose-600 via-red-500 to-orange-500 p-10 text-white lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_82%_16%,rgba(255,255,255,.32)_0_10%,transparent_10.2%),radial-gradient(circle_at_14%_82%,rgba(255,183,117,.9)_0_19%,transparent_19.2%)]" />
+        <Link to="/" className="relative flex items-center gap-3 !text-white" aria-label="EventMS home">
+          <img src="/iii.png" alt="" className="size-12 rounded-xl border border-white/50 bg-white object-contain shadow-lg" />
+          <span className="text-lg font-extrabold tracking-tight">EventMS</span>
         </Link>
         <div className="relative max-w-md pb-8">
           <p className="mb-3 text-sm font-semibold text-white/80">Discover. Book. Show up.</p>
@@ -127,12 +127,16 @@ export default function Login() {
         <p className="relative text-xs text-white/65">© {new Date().getFullYear()} EventMS</p>
       </aside>
 
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
-        <div className="w-full max-w-[360px]">
-          <Link to="/" className="mb-8 flex items-center justify-center gap-2 lg:hidden" aria-label="EventMS home">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white"><CalendarDays aria-hidden="true" className="size-4" /></span>
-            <span className="text-sm font-extrabold text-neutral-950">EventMS</span>
-          </Link>
+      <section className="flex min-h-screen items-center justify-center bg-white px-5 py-10 sm:px-8 lg:min-h-[calc(100vh-2.5rem)] lg:rounded-r-2xl lg:border lg:border-l-0 lg:border-neutral-200 lg:shadow-[0_12px_40px_rgba(12,10,9,0.08)]">
+        <div className="w-full max-w-[390px] rounded-2xl border border-neutral-200 bg-white p-6 shadow-md sm:p-8">
+          <div className="flex items-center justify-center gap-2.5">
+            <img
+              src="/iii.png"
+              alt="EventMS"
+              className="size-14 rounded-xl border border-neutral-200 object-contain shadow-sm"
+            />
+            <span className="text-lg font-extrabold tracking-tight text-neutral-950">EventMS</span>
+          </div>
           <h1 className="text-xl font-extrabold tracking-tight text-neutral-950">Welcome back</h1>
           <p className="mt-1 text-sm text-neutral-600">Sign in to book your place.</p>
 
