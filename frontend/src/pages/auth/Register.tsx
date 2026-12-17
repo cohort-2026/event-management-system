@@ -116,9 +116,9 @@ export default function Register() {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex min-h-screen items-center justify-center bg-neutral-50 p-5">
-      <div className="grid w-full max-w-[1000px] gap-5 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_12px_40px_rgba(12,10,9,0.12)] max-lg:mx-auto lg:h-[calc(100vh-2.5rem)] lg:grid-cols-[minmax(280px,0.72fr)_minmax(360px,1.28fr)]">
-      <aside className="relative isolate flex flex-col overflow-hidden rounded-2xl bg-black p-5 text-white sm:p-8 lg:min-h-0 lg:px-10 lg:py-8">
+    <form onSubmit={handleSubmit} noValidate className="flex min-h-dvh w-full bg-neutral-50">
+      <div className="grid min-h-dvh w-full overflow-hidden bg-white lg:grid-cols-[minmax(280px,0.72fr)_minmax(360px,1.28fr)]">
+      <aside className="relative isolate flex flex-col overflow-hidden bg-black p-5 text-white sm:p-8 lg:min-h-0 lg:px-10 lg:py-8">
         <Link to="/" className="flex items-center gap-3 !text-white" aria-label="EventMS home">
           <img src="/iii.png" alt="" className="size-12 rounded-xl border border-white/20 bg-white object-contain shadow-md" />
           <span className="text-base font-extrabold tracking-tight">EventMS</span>
@@ -146,18 +146,17 @@ export default function Register() {
         <p className="mt-8 text-xs leading-relaxed text-neutral-500 lg:mt-auto lg:pt-8">Your role determines which event tools are available after your email is verified.</p>
       </aside>
 
-      <section className="flex items-center justify-center px-5 py-8 sm:px-8 lg:min-h-0 lg:px-10 lg:py-4">
-        <div className="w-full max-w-[340px] rounded-2xl bg-white px-4 py-3 sm:px-5 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto lg:p-4">
-          <div className="flex items-center justify-center gap-2.5 text-center">
+      <section className="flex items-center justify-center px-5 py-4 sm:px-8 lg:min-h-dvh lg:justify-start lg:py-3 lg:pl-8 lg:pr-16">
+        <div className="w-full max-w-[420px] rounded-2xl border border-neutral-200 bg-white px-4 py-2 shadow-[0_12px_40px_rgba(12,10,9,0.12)] sm:px-5 lg:p-3">
+          <Link to="/" className="flex items-center justify-center gap-2.5 text-center" aria-label="EventMS home">
             <img
               src="/iii.png"
               alt="EventMS"
-              className="size-9 rounded-xl border border-neutral-200 object-contain shadow-sm"
+              className="size-12 rounded-xl border border-neutral-200 object-contain shadow-sm"
             />
             <span className="text-lg font-extrabold tracking-tight text-neutral-950">EventMS</span>
-          </div>
+          </Link>
           <h2 className="mt-2 text-center text-lg font-extrabold tracking-tight text-neutral-950">Create your account</h2>
-          <p className="mt-0.5 text-center text-[11px] text-neutral-600">Choose how you&apos;ll use EventMS.</p>
           <p className="mt-1.5 text-center text-[11px] text-neutral-600">Already registered? <Link to="/login" className="font-semibold !text-rose-600 hover:underline">Sign in</Link></p>
 
           {serverError && <div role="alert" className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">{serverError}</div>}
@@ -203,9 +202,9 @@ export default function Register() {
             <Input label="Confirm password" className="h-10 py-2" type="password" autoComplete="new-password" showPasswordToggle required value={form.confirmPassword} onChange={handleConfirmPasswordChange} error={errors.confirmPassword} helperText={form.confirmPassword && form.password === form.confirmPassword ? 'Passwords match' : undefined} />
           </div>
 
-          <div className="sticky bottom-0 mt-1 bg-white pt-1">
+          <div className="mt-1 bg-white pt-1">
             <p className="mb-0.5 text-[10px] text-neutral-500">A verification code will be sent to your email.</p>
-            <Button type="submit" variant="brand" loading={loading} className="h-9 w-full !border-0 !bg-gradient-to-r !from-rose-600 !to-orange-500 !text-white shadow-sm hover:!from-rose-700 hover:!to-orange-600" size="lg">
+            <Button type="submit" variant="primary" loading={loading} className="h-9 w-full !bg-black !text-white shadow-sm hover:!bg-neutral-800" size="lg">
               {selectedRole ? `Create ${selectedRole.label} account` : 'Create account'}
             </Button>
           </div>

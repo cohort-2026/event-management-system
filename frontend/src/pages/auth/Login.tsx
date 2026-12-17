@@ -108,8 +108,8 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-neutral-50 px-0 lg:grid lg:grid-cols-2 lg:p-5">
-      <aside className="relative hidden min-h-[calc(100vh-2.5rem)] overflow-hidden rounded-l-2xl bg-gradient-to-br from-rose-600 via-red-500 to-orange-500 p-10 text-white lg:flex lg:flex-col lg:justify-between">
+    <main className="min-h-dvh w-full bg-neutral-50 lg:grid lg:grid-cols-2">
+      <aside className="relative hidden min-h-dvh overflow-hidden bg-gradient-to-br from-rose-600 via-red-500 to-orange-500 p-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_82%_16%,rgba(255,255,255,.32)_0_10%,transparent_10.2%),radial-gradient(circle_at_14%_82%,rgba(255,183,117,.9)_0_19%,transparent_19.2%)]" />
         <Link to="/" className="relative flex items-center gap-3 !text-white" aria-label="EventMS home">
           <img src="/iii.png" alt="" className="size-12 rounded-xl border border-white/50 bg-white object-contain shadow-lg" />
@@ -127,16 +127,16 @@ export default function Login() {
         <p className="relative text-xs text-white/65">© {new Date().getFullYear()} EventMS</p>
       </aside>
 
-      <section className="flex min-h-screen items-center justify-center bg-white px-5 py-10 sm:px-8 lg:min-h-[calc(100vh-2.5rem)] lg:rounded-r-2xl lg:border lg:border-l-0 lg:border-neutral-200 lg:shadow-[0_12px_40px_rgba(12,10,9,0.08)]">
-        <div className="w-full max-w-[390px] rounded-2xl border border-neutral-200 bg-white p-6 shadow-md sm:p-8">
-          <div className="flex items-center justify-center gap-2.5">
+      <section className="flex min-h-dvh items-center justify-center bg-white px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[390px] rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_12px_40px_rgba(12,10,9,0.12)] sm:p-6">
+          <Link to="/" className="flex items-center justify-center gap-2.5" aria-label="EventMS home">
             <img
               src="/iii.png"
               alt="EventMS"
               className="size-14 rounded-xl border border-neutral-200 object-contain shadow-sm"
             />
             <span className="text-lg font-extrabold tracking-tight text-neutral-950">EventMS</span>
-          </div>
+          </Link>
           <h1 className="text-xl font-extrabold tracking-tight text-neutral-950">Welcome back</h1>
           <p className="mt-1 text-sm text-neutral-600">Sign in to book your place.</p>
 
