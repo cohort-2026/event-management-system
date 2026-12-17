@@ -66,6 +66,7 @@ export const config = {
   adminInitialPassword: process.env.ADMIN_INITIAL_PASSWORD || undefined,
   vendorDocumentsDir: process.env.VENDOR_DOCUMENTS_DIR || path.resolve(__dirname, '../../private_uploads/vendor-documents'),
   eventBannersDir: process.env.EVENT_BANNERS_DIR || path.resolve(__dirname, '../../public_uploads/event-banners'),
+  profilePicturesDir: process.env.PROFILE_PICTURES_DIR || path.resolve(__dirname, '../../public_uploads/profile-pictures'),
   baseUrl: process.env.BASE_URL || '',
   emailTheme: {
     organizationName: process.env.EMAIL_ORG_NAME?.trim() || 'Event Management System',

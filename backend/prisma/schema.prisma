@@ -132,6 +132,7 @@ model User {
   firstname    String
   lastname     String
   email        String   @unique
+  profilePictureUrl String? @map("profile_picture_url")
   passwordHash String   @map("password_hash")
   role         Role     @default(ATTENDEE)
   isActive     Boolean  @default(true) @map("is_active")

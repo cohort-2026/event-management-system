@@ -81,6 +81,7 @@ CREATE TABLE "users" (
   "id"            UUID         NOT NULL DEFAULT gen_random_uuid(),
   "name"          TEXT         NOT NULL,
   "email"         TEXT         NOT NULL,
+  "profile_picture_url" TEXT,
   "password_hash" TEXT         NOT NULL,
   "role"          "Role"       NOT NULL DEFAULT 'ATTENDEE',
   "is_active"     BOOLEAN      NOT NULL DEFAULT TRUE,

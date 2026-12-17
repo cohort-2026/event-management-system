@@ -23,6 +23,11 @@ app.use('/uploads/event-banners', express.static(config.eventBannersDir, {
   maxAge: '1y',
   index: false,
 }));
+app.use('/uploads/profile-pictures', express.static(config.profilePicturesDir, {
+  immutable: true,
+  maxAge: '1y',
+  index: false,
+}));
 
 // ── Health check ──────────────────────────────────────────────────────────────
 // Pings the database so load balancers get an accurate signal.

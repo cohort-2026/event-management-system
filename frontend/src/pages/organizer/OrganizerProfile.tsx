@@ -9,6 +9,7 @@ import type { ApiError } from '@/types/api';
 import {
   getOrganizerProfile,
   updateOrganizerProfile,
+  uploadOrganizerProfilePicture,
   type OrganizerProfile as OrganizerProfileData,
   type UpdateOrganizerProfileDto,
 } from '@/services/organizerService';
@@ -88,6 +89,7 @@ function splitPhoneNumber(phone: string | null) {
 
 export default function OrganizerProfile() {
   const [profile, setProfile] = useState(emptyProfile);
+  const [profilePictureUrl, setProfilePictureUrl] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [organizationDescription, setOrganizationDescription] = useState('');
   const [profileApprovalStatus, setProfileApprovalStatus] = useState<OrganizerProfileData['profileApprovalStatus'] | null>(null);
@@ -97,6 +99,9 @@ export default function OrganizerProfile() {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [pictureError, setPictureError] = useState('');
+  const [pictureMessage, setPictureMessage] = useState('');
+  const [uploadingPicture, setUploadingPicture] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [phoneCountryCode, setPhoneCountryCode] = useState('+27');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -104,6 +109,7 @@ export default function OrganizerProfile() {
   const [isRequestingChange, setIsRequestingChange] = useState(false);
   const [savedRegistrationNumber, setSavedRegistrationNumber] = useState('');
   const savedProfile = useRef('');
+  const profilePictureInput = useRef<HTMLInputElement>(null);
   const isApproved = profileApprovalStatus === 'APPROVED';
   const canEdit = !isApproved || isRequestingChange;
   const registrationNumberChanged = profile.organizationRegistrationNumber !== savedRegistrationNumber;
@@ -121,6 +127,7 @@ export default function OrganizerProfile() {
       .then(response => {
         if (!active) return;
         setProfile(toFormValues(response.data.data));
+        setProfilePictureUrl(response.data.data.profilePictureUrl ?? null);
         setSavedRegistrationNumber(response.data.data.organizationRegistrationNumber ?? '');
         savedProfile.current = JSON.stringify({ profile: toFormValues(response.data.data), ...splitPhoneNumber(response.data.data.phone) });
         setPhoneFromProfile(response.data.data.phone);
@@ -203,6 +210,42 @@ export default function OrganizerProfile() {
     }
   };
 
+  const uploadProfilePicture = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setPictureError('');
+    setPictureMessage('');
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
+      !/\.(jpe?g|png|webp)$/i.test(file.name)
+    ) {
+      setPictureError('Choose a JPG, PNG, or WebP image.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPictureError('Profile pictures must be 5 MB or smaller.');
+      input.value = '';
+      return;
+    }
+
+    setUploadingPicture(true);
+    try {
+      const response = await uploadOrganizerProfilePicture(file);
+      setProfilePictureUrl(response.data.data.profilePictureUrl);
+      setPictureMessage('Profile picture updated.');
+    } catch (error) {
+      setPictureError(axios.isAxiosError<ApiError>(error)
+        ? error.response?.data.message ?? 'Your profile picture could not be uploaded.'
+        : 'Your profile picture could not be uploaded.');
+    } finally {
+      setUploadingPicture(false);
+      input.value = '';
+    }
+  };
+
   const confirmLeave = () => (
     !savedProfile.current ||
     savedProfile.current === JSON.stringify({ profile, countryCode: phoneCountryCode, number: phoneNumber }) ||
@@ -274,6 +317,48 @@ export default function OrganizerProfile() {
             <p role="alert" className="rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">{loadError}</p>
           ) : (
             <form onSubmit={saveProfile} className="organizer-profile-card rounded-xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
+              <section aria-labelledby="profile-picture-heading" className="grid gap-5 border-b border-neutral-200 pb-6 lg:grid-cols-[minmax(150px,0.55fr)_minmax(0,1.45fr)] lg:gap-8">
+                <div>
+                  <h2 id="profile-picture-heading" className="text-base font-bold text-neutral-900">Profile picture</h2>
+                  <p className="mt-1 text-sm text-neutral-500">Add a picture to your organizer profile.</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  {profilePictureUrl ? (
+                    <img
+                      src={profilePictureUrl}
+                      alt={`${profile.firstname} ${profile.lastname}`}
+                      className="size-20 rounded-full border border-neutral-200 object-cover"
+                    />
+                  ) : (
+                    <div aria-hidden="true" className="flex size-20 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-lg font-bold text-white">
+                      {`${profile.firstname[0] ?? ''}${profile.lastname[0] ?? ''}`.toUpperCase() || 'OR'}
+                    </div>
+                  )}
+                  <div>
+                    <input
+                      ref={profilePictureInput}
+                      id="organizer-profile-picture"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={uploadProfilePicture}
+                      className="sr-only"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      loading={uploadingPicture}
+                      onClick={() => profilePictureInput.current?.click()}
+                      aria-describedby="organizer-profile-picture-help"
+                    >
+                      {profilePictureUrl ? 'Change picture' : 'Upload picture'}
+                    </Button>
+                    <p id="organizer-profile-picture-help" className="mt-1 text-xs text-neutral-500">JPG, PNG, or WebP. Maximum 5 MB.</p>
+                    {pictureError && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{pictureError}</p>}
+                    {pictureMessage && <p role="status" className="mt-2 text-xs font-medium text-emerald-700">{pictureMessage}</p>}
+                  </div>
+                </div>
+              </section>
+
               <section aria-labelledby="organization-heading" className="grid gap-5 border-b border-neutral-200 pb-6 lg:grid-cols-[minmax(150px,0.55fr)_minmax(0,1.45fr)] lg:gap-8">
                 <div>
                   <h2 id="organization-heading" className="text-base font-bold text-neutral-900">Organization</h2>

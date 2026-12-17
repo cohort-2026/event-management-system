@@ -10,6 +10,7 @@ const ORGANIZER_PROFILE_SELECT = {
   firstname: true,
   lastname: true,
   email: true,
+  profilePictureUrl: true,
   organizationName: true,
   organizationEmail: true,
   organizationRegistrationNumber: true,

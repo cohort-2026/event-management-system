@@ -7,6 +7,7 @@ export interface OrganizerProfile {
   firstname: string;
   lastname: string;
   email: string;
+  profilePictureUrl: string | null;
   organizationName: string | null;
   organizationEmail: string | null;
   organizationRegistrationNumber: string | null;
@@ -82,6 +83,13 @@ export const getOrganizerProfile = () =>
   api.get<ApiResponse<OrganizerProfile>>('/organizer/profile');
 export const updateOrganizerProfile = (data: UpdateOrganizerProfileDto) =>
   api.put<ApiResponse<OrganizerProfile>>('/organizer/profile', data);
+export const uploadOrganizerProfilePicture = (file: File) => {
+  const formData = new FormData();
+  formData.append('picture', file);
+  return api.post<ApiResponse<{ profilePictureUrl: string }>>('/organizer/profile-picture', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+};
 export const approveOrganizerProfile = (id: string) =>
   api.patch<{ success: boolean; message: string }>(`/users/organizers/${encodeURIComponent(id)}/approve-profile`);
 export const rejectOrganizerProfile = (id: string, reason: string) =>
