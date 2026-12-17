@@ -83,9 +83,8 @@ Verify your EventMS email address
 ```
 
 The email contains the six-digit OTP and states that it expires in ten minutes.
-Its design uses a black header and footer, a burgundy heading, and a dashed
-burgundy-outlined OTP panel with the supplied celebration image as its
-background on a white content background, without a logo image.
+Its design uses a black header and footer with the company logo, black text,
+and a solid black OTP panel with white code text.
 
 ## Registration Flow
 

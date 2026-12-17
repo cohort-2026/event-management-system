@@ -1,6 +1,5 @@
 import { config } from '../config/index';
 import { logoPng } from '../assets/email/emailAssets';
-import { verificationBackgroundJpg } from '../assets/email/verificationBackground';
 
 export interface EmailTheme {
   organizationName: string;
@@ -20,7 +19,6 @@ export interface RenderedEmail {
 export const defaultTheme: EmailTheme = config.emailTheme;
 
 const LOGO_CID = 'eventms-logo@eventms';
-const VERIFICATION_BACKGROUND_CID = 'eventms-verification-background@eventms';
 const BLACK = '#0a0a0a';
 const BURGUNDY = '#7b1e3a';
 const FONT = 'font-family:Arial,Helvetica,sans-serif';
@@ -69,7 +67,7 @@ export const otpBox = (code: string, theme: EmailTheme = defaultTheme): string =
 const verificationOtpBox = (code: string): string => `
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:24px 0">
   <tr>
-    <td align="center" valign="middle" height="260" bgcolor="${BLACK}" background="cid:${VERIFICATION_BACKGROUND_CID}" style="height:260px;padding:24px;background-color:${BLACK};background-image:url('cid:${VERIFICATION_BACKGROUND_CID}');background-position:center;background-size:cover;background-repeat:no-repeat;border:2px dashed ${BURGUNDY};border-radius:12px;font-family:'Courier New',monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:#ffffff;text-shadow:0 2px 4px #000000">${escapeHtml(code)}</td>
+    <td align="center" valign="middle" bgcolor="${BLACK}" style="padding:24px;background-color:${BLACK};border:1px solid #262626;border-radius:12px;font-family:'Courier New',monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:#ffffff">${escapeHtml(code)}</td>
   </tr>
 </table>`;
 
@@ -189,14 +187,8 @@ export const verificationCodeEmail = (code: string, theme: EmailTheme = defaultT
   {
     headerColor: BLACK,
     headerBorderColor: BLACK,
-    titleColor: BURGUNDY,
-    showLogo: false,
-    attachments: [{
-      filename: 'verification-background.jpg',
-      content: verificationBackgroundJpg,
-      cid: VERIFICATION_BACKGROUND_CID,
-      contentDisposition: 'inline',
-    }],
+    titleColor: BLACK,
+    showLogo: true,
   },
 );
 
