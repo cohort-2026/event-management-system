@@ -129,7 +129,7 @@ export default function Login() {
 
       <section className="flex min-h-dvh items-center justify-center bg-white px-5 py-10 sm:px-8">
         <div className="w-full max-w-[390px] rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_12px_40px_rgba(12,10,9,0.12)] sm:p-6">
-          <Link to="/" className="flex items-center justify-center gap-2.5" aria-label="EventMS home">
+          <Link to="/" className="flex flex-col items-center justify-center gap-1 text-center" aria-label="EventMS home">
             <img
               src="/iii.png"
               alt="EventMS"

@@ -148,7 +148,7 @@ export default function Register() {
 
       <section className="flex items-center justify-center px-5 py-4 sm:px-8 lg:min-h-dvh lg:justify-start lg:py-3 lg:pl-8 lg:pr-16">
         <div className="w-full max-w-[420px] rounded-2xl border border-neutral-200 bg-white px-4 py-2 shadow-[0_12px_40px_rgba(12,10,9,0.12)] sm:px-5 lg:p-3">
-          <Link to="/" className="flex items-center justify-center gap-2.5 text-center" aria-label="EventMS home">
+          <Link to="/" className="flex flex-col items-center justify-center gap-1 text-center" aria-label="EventMS home">
             <img
               src="/iii.png"
               alt="EventMS"
