@@ -133,13 +133,13 @@ export default function Login() {
             <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 text-white"><CalendarDays aria-hidden="true" className="size-4" /></span>
             <span className="text-sm font-extrabold text-neutral-950">EventMS</span>
           </Link>
-          <h1 className="text-xl font-extrabold tracking-tight text-neutral-950">Welcome back</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-neutral-950">Welcome back</h1>
           <p className="mt-1 text-sm text-neutral-600">Sign in to book your place.</p>
 
-          {location.state?.registrationSuccess && <div role="status" className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Registration successful. Please sign in to continue.</div>}
-          {location.state?.passwordResetSuccess && <div role="status" className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{location.state?.passwordSetupMessage ?? "Your password has been reset. Please sign in with your new password."}</div>}
+          {location.state?.registrationSuccess && <div role="status" className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">Registration successful. Please sign in to continue.</div>}
+          {location.state?.passwordResetSuccess && <div role="status" className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">{location.state?.passwordSetupMessage ?? "Your password has been reset. Please sign in with your new password."}</div>}
           {serverError && (
-            <Alert variant="destructive" className="mt-4 border-rose-200 bg-rose-50 text-rose-800">
+            <Alert variant="destructive" className="mt-5 border-rose-200 bg-rose-50 text-rose-800">
               <TriangleAlert aria-hidden="true" />
               <AlertDescription className="text-rose-800">
                 {serverError}
@@ -148,13 +148,13 @@ export default function Login() {
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3">
-            <div className="space-y-1">
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+            <div className="space-y-1.5">
               <Label htmlFor="login-email" className="text-xs font-medium text-neutral-900">Email</Label>
-              <Input id="login-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={event => { setEmail(event.target.value); setErrors(current => ({ ...current, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} placeholder="you@example.com" className="h-9 border-neutral-300 bg-white text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
+              <Input id="login-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={event => { setEmail(event.target.value); setErrors(current => ({ ...current, email: undefined })); }} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "login-email-error" : undefined} placeholder="you@example.com" className="h-10 border-neutral-300 bg-white text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
               {errors.email && <p id="login-email-error" role="alert" className="text-xs font-medium text-rose-600">{errors.email}</p>}
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <Label htmlFor="login-password" className="text-xs font-medium text-neutral-900">Password</Label>
               <div className="relative">
                 <Input id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={1024} value={password} onChange={event => { setPassword(event.target.value); setErrors(current => ({ ...current, password: undefined })); }} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "login-password-error" : undefined} placeholder="Enter your password" className="h-10 border-neutral-300 bg-white pr-11 text-sm focus-visible:border-neutral-500 focus-visible:ring-neutral-900/10" />
@@ -171,7 +171,7 @@ export default function Login() {
                 <Link to="/forgot-password" className="text-xs font-semibold !text-rose-600 hover:underline">Forgot password?</Link>
               </div>
             </div>
-            <Button type="submit" size="lg" disabled={loading} className="h-9 w-full !bg-neutral-950 px-4 text-sm font-semibold !text-white shadow-none hover:!bg-neutral-800">
+            <Button type="submit" size="lg" disabled={loading} className="h-10 w-full !bg-neutral-950 px-4 text-sm font-semibold !text-white shadow-none hover:!bg-neutral-800">
               <span>{loading ? "Signing you in..." : "Sign in"}</span>
               {loading ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}
             </Button>
