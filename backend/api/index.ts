@@ -1,17 +1,20 @@
-import { Request, Response } from 'express';
-import app from '../src/app';
-import { prisma } from '../src/lib/prisma';
-import { provisionInitialAdmin } from '../src/services/adminProvisioning';
+import type { Express, Request, Response } from 'express';
 
 // Vercel does not run src/server.ts, so initialize the database and run the
 // idempotent bootstrap once per serverless instance before serving requests.
-let initialization: Promise<void> | undefined;
+let initialization: Promise<Express> | undefined;
 
-function initialize(): Promise<void> {
+function initialize(): Promise<Express> {
   if (!initialization) {
     initialization = (async () => {
+      const [{ prisma }, { provisionInitialAdmin }, appModule] = await Promise.all([
+        import('../src/lib/prisma'),
+        import('../src/services/adminProvisioning'),
+        import('../src/app'),
+      ]);
       await prisma.$connect();
       await provisionInitialAdmin();
+      return appModule.default;
     })().catch(error => {
       // Allow a later invocation to retry if the database was temporarily down.
       initialization = undefined;
@@ -23,10 +26,13 @@ function initialize(): Promise<void> {
 
 export default async function handler(req: Request, res: Response): Promise<void> {
   try {
-    await initialize();
+    const app = await initialize();
     app(req, res);
   } catch (error) {
-    console.error('Vercel API initialization failed:', error instanceof Error ? error.name : 'Unknown error');
+    console.error(
+      'Vercel API initialization failed:',
+      error instanceof Error ? error.message : 'Unknown error',
+    );
     res.status(503).json({ success: false, message: 'API initialization failed' });
   }
 }

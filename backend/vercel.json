@@ -1,7 +1,7 @@
 
 {
   "version": 2,
-  "buildCommand": "cd backend && npx prisma generate && npm run build",
+  "buildCommand": "npx prisma migrate deploy && npm run build",
   "builds": [
     {
       "src": "api/index.ts",
